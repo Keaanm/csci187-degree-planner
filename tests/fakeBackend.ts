@@ -49,12 +49,14 @@ const CREATED_AT = '2026-11-12T18:00:00.000Z';
 // `shareError` (turning a link on, or getting one that's on), `stopSharingError` (turning
 // it off) and `logOutError`. `coursesFailures` makes that many GET /api/courses fail as if
 // the server can't be reached. `saveFailures` makes that many PUTs fail (with
-// `saveError`, or "The server returned 500"), then lets them through. `shared` starts "Main plan" with its link on.
+// `saveError`, or "The server returned 500"), then lets them through. `loadDelayMs` makes loading a plan's courses take that long.
+// `shared` starts "Main plan" with its link on.
 export function fakeBackend({
   saved,
   saveError,
   saveDelayMs = 0,
   saveFailures = 0,
+  loadDelayMs = 0,
   loggedIn = true,
   extraPlans = [],
   programId = 2,
@@ -84,6 +86,7 @@ export function fakeBackend({
   saveError?: string;
   saveDelayMs?: number;
   saveFailures?: number;
+  loadDelayMs?: number;
   loggedIn?: boolean;
   extraPlans?: { name: string; courses?: SavedPlan['courses'] }[];
 } = {}) {
@@ -284,6 +287,7 @@ export function fakeBackend({
       plan.lastSaved = SAVED_AT;
       return json(200, { planId: plan.planId, lastSaved: SAVED_AT });
     }
+    await new Promise((resolve) => setTimeout(resolve, loadDelayMs));
     return json(200, { planId: plan.planId, lastSaved: plan.lastSaved, courses: plan.courses, credits: plan.credits });
   });
   return puts;

@@ -45,6 +45,15 @@ afterEach(() => {
 });
 
 describe('choosing an emphasis', () => {
+  it("says why the emphasis couldn't change, and keeps the old one", async () => {
+    fakeBackend({ updateError: 'The server returned 500' });
+    renderPanel();
+    await choose('Security');
+    expect(await screen.findByText("Couldn't change the emphasis: The server returned 500")).toBeTruthy();
+    const select = await emphasis();
+    expect(select.options[select.selectedIndex].text).toBe('Software');
+  });
+
   it('lists the four emphases', async () => {
     fakeBackend();
     renderPanel();
