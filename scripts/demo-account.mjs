@@ -86,7 +86,7 @@ async function main() {
 
   // A "what if": study abroad in Year 3 Fall, with that quarter's courses moved later and
   // the abroad program's Spanish credit standing in for SPAN 2.
-  const abroad = await call('POST', '/api/me/plans', { name: 'Study abroad, Fall 2026', copyFrom: main.planId });
+  const abroad = await call('POST', '/api/me/plans', { name: 'Study abroad, Fall 2026', copyFrom: main.planId, programId: 2 });
   await call('PUT', `/api/me/plans/${abroad.planId}`, {
     courses: courses.map((c) =>
       c.code === 'CSCI 169' ? { ...c, quarter: 8 } : c.code === 'CSCI 168' ? { ...c, quarter: 9 } : c,
