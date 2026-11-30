@@ -215,11 +215,10 @@ function NewPlanDialog({ copyable, onClose, onCreated }: {
             <DialogTitle>New plan</DialogTitle>
             <DialogDescription>Try a “what if” without changing your other plans.</DialogDescription>
           </DialogHeader>
-          <Field label="Name">
+          <Field label="Name" error={touched && problem ? problem : undefined}>
             <Input
               value={name}
               placeholder="What if I study abroad"
-              aria-invalid={touched && !!problem}
               onChange={(e) => setName(e.target.value)}
               autoFocus
             />
@@ -235,11 +234,6 @@ function NewPlanDialog({ copyable, onClose, onCreated }: {
               <span className="min-w-0 truncate">A copy of “{copyable.name}”</span>
             </label>
           </fieldset>
-          {touched && problem && (
-            <p className="text-sm text-destructive" role="alert">
-              {problem}
-            </p>
-          )}
           {waitingToCopy && (
             <p className="text-sm text-muted-foreground" role="status">
               Saving your changes first…
@@ -291,19 +285,13 @@ function RenameDialog({ planId, name: oldName, onClose }: { planId: number; name
             <DialogTitle>Rename plan</DialogTitle>
             <DialogDescription>Only the name changes. The courses stay the same.</DialogDescription>
           </DialogHeader>
-          <Field label="Name">
+          <Field label="Name" error={touched && problem ? problem : undefined}>
             <Input
               value={name}
-              aria-invalid={touched && !!problem}
               onChange={(e) => setName(e.target.value)}
               autoFocus
             />
           </Field>
-          {touched && problem && (
-            <p className="text-sm text-destructive" role="alert">
-              {problem}
-            </p>
-          )}
           {rename.isError && (
             <p className="text-sm text-destructive" role="alert">
               Couldn't rename the plan: {rename.error.message}

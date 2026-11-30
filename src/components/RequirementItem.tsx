@@ -58,7 +58,7 @@ export default function RequirementItem({ progress }: { progress: RequirementPro
         {state === 'missing' && !creditOnly && stillNeeded > 0 && (
           <>
             <div className="text-xs text-muted-foreground">
-              Add {stillNeeded === missing.length ? '' : `${stillNeeded} of `}
+              Add {stillNeeded === missing.length ? '' : `${stillNeeded === 1 ? 'one' : stillNeeded} of `}
               {stillNeeded === 1 && missing.length === 1 ? 'this course' : 'these courses'}:
             </div>
             <ul className="flex flex-wrap gap-1.5">
