@@ -77,6 +77,9 @@ json readJsonFile(const std::string& path) {
 // Same limit and quarter names as the frontend (src/DegreePlan.ts).
 constexpr int kMaxUnitsPerQuarter = 18;
 
+// Plenty for "what if" plans; stops someone filling the database with them.
+constexpr int kMaxPlans = 20;
+
 std::string quarterLabel(int quarter) {
   static const char* terms[] = {"Fall", "Winter", "Spring"};
   return "Year " + std::to_string(quarter / 3 + 1) + " " + terms[quarter % 3];
@@ -660,6 +663,10 @@ json Database::createPlan(int studentId, const std::string& name, std::optional<
   std::lock_guard<std::mutex> lock(mutex_);
   if (copyFrom && !ownsPlan(studentId, *copyFrom)) throw NotFound("Plan not found");
   checkEmphasis(programId);
+  Statement count(db_, "SELECT COUNT(*) FROM degree_plan WHERE student_id = ?");
+  count.bind(1, studentId);
+  count.step();
+  if (count.intAt(0) >= kMaxPlans) throw BadRequest("You can have at most " + std::to_string(kMaxPlans) + " plans");
   exec("BEGIN");
   try {
     Statement create(db_, "INSERT INTO degree_plan (student_id, last_saved, name, program_id) VALUES (?, ?, ?, ?)");

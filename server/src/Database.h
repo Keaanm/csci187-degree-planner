@@ -95,7 +95,7 @@ class Database {
   // shared is true while the plan has a share link.
   nlohmann::json plans(int studentId);
   // A new plan, empty or with copyFrom's courses and other credit. Returns it in the same
-  // shape as plans().
+  // shape as plans(). Throws BadRequest if the student already has 20 plans.
   nlohmann::json createPlan(int studentId, const std::string& name, std::optional<int> programId,
                             std::optional<int> copyFrom);
   nlohmann::json updatePlan(int studentId, int planId, const PlanChanges& changes);

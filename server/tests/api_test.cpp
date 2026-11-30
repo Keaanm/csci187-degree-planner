@@ -613,6 +613,22 @@ int main() {
     CHECK(body(alice->Get("/api/me/plans")).size() == 1);
   }
 
+  // A student can have at most 20 plans, copies included.
+  {
+    auto paz = newStudent("paz@scu.edu");
+    auto create = [&](const json& b) { return paz->Post("/api/me/plans", b.dump(), "application/json"); };
+    int mainId = body(paz->Get("/api/me/plans"))[0].value("planId", 0);
+    for (int i = 2; i <= 20; ++i) CHECK(status(create({{"name", "Plan " + std::to_string(i)}})) == 201);
+    auto tooMany = create({{"name", "Plan 21"}});
+    CHECK(status(tooMany) == 400);
+    CHECK(body(tooMany)["error"] == "You can have at most 20 plans");
+    CHECK(status(create({{"name", "Copy"}, {"copyFrom", mainId}})) == 400);
+    CHECK(body(paz->Get("/api/me/plans")).size() == 20);
+    // Deleting one makes room again.
+    CHECK(status(paz->Delete("/api/me/plans/" + std::to_string(mainId))) == 204);
+    CHECK(status(create({{"name", "Plan 21"}})) == 201);
+  }
+
   // ---- Other credit ----
   // GET /api/me/plans/:planId includes "credits", and PUT replaces them when it sends
   // "credits" and leaves them when it doesn't.
