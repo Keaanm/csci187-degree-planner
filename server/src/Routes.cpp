@@ -281,10 +281,9 @@ void registerRoutes(httplib::Server& server, Database& db) {
     sendJson(res, db.requirements());
   });
 
-  // The major, its emphases and the University Core.
-  server.Get("/api/programs", [&db](const httplib::Request& req, httplib::Response& res) {
-    int studentId;
-    if (!currentStudent(db, req, res, studentId)) return;
+  // The major, its emphases and the University Core. Needs no login, like courses and
+  // requirements, because a shared plan's page shows its emphasis to someone logged out.
+  server.Get("/api/programs", [&db](const httplib::Request&, httplib::Response& res) {
     sendJson(res, db.programs());
   });
 
@@ -478,6 +477,44 @@ void registerRoutes(httplib::Server& server, Database& db) {
     } catch (const NotFound& e) {
       sendError(res, 404, e.what());
     }
+  });
+
+  // ---- Share link ----
+
+  // Turns on the plan's read-only link. Sharing again returns the same token. It has no body,
+  // so unlike the other POSTs it doesn't need a JSON Content-Type (logout doesn't either).
+  // A form on another site can't use it: SameSite=Lax keeps the session cookie off
+  // cross-site POSTs, and the token only ever goes back to the student's own page.
+  server.Post(R"(/api/me/plans/(\d+)/share)", [&db](const httplib::Request& req, httplib::Response& res) {
+    int studentId;
+    if (!currentStudent(db, req, res, studentId)) return;
+    try {
+      int planId = planIdFrom(req);
+      sendJson(res, {{"shareToken", db.sharePlan(studentId, planId, auth::newSessionToken())}});
+    } catch (const NotFound& e) {
+      sendError(res, 404, e.what());
+    }
+  });
+
+  // Turns the link off. Also a 204 when the plan wasn't shared.
+  server.Delete(R"(/api/me/plans/(\d+)/share)", [&db](const httplib::Request& req, httplib::Response& res) {
+    int studentId;
+    if (!currentStudent(db, req, res, studentId)) return;
+    try {
+      db.unsharePlan(studentId, planIdFrom(req));
+      res.status = 204;
+    } catch (const NotFound& e) {
+      sendError(res, 404, e.what());
+    }
+  });
+
+  // A shared plan, read-only. Needs no login: the token in the link is what lets someone in.
+  server.Get(R"(/api/shared/([^/]+))", [&db](const httplib::Request& req, httplib::Response& res) {
+    auto plan = db.sharedPlan(req.matches[1]);
+    if (!plan) return sendError(res, 404, "This link was turned off or doesn't exist");
+    // Don't let a browser or proxy keep a copy after the link is turned off.
+    res.set_header("Cache-Control", "no-store");
+    sendJson(res, *plan);
   });
 
   // Anything that throws (e.g. a database error) becomes a 500 instead of crashing the server.
