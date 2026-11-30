@@ -283,7 +283,7 @@ Program ids are the program's position in `src/data/programs.json`, starting at 
 
 ## Tables
 
-Every column of every table, as `server/src/Database.cpp` creates them (FK is a foreign key, and the comment is the ER diagram's relationship):
+Every column of every table, as `server/src/DatabaseSchema.cpp` creates them (FK is a foreign key, and the comment is the ER diagram's relationship):
 
 ```sql
 student             (student_id PK, email UNIQUE, password_hash, start_year, confirmed_through)

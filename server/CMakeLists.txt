@@ -43,6 +43,8 @@ FetchContent_MakeAvailable(httplib json sqlite sodium)
 add_library(planner_core
   src/Auth.cpp
   src/Database.cpp
+  src/DatabaseSchema.cpp
+  src/Dates.cpp
   src/Routes.cpp)
 target_include_directories(planner_core PUBLIC src ${sqlite_SOURCE_DIR})
 target_link_libraries(planner_core PUBLIC httplib::httplib nlohmann_json::nlohmann_json SQLite3 sodium)

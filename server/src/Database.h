@@ -1,6 +1,5 @@
 #pragma once
 
-#include <ctime>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -9,6 +8,8 @@
 #include <vector>
 
 #include <nlohmann/json.hpp>
+
+#include "Dates.h"
 
 struct sqlite3;
 
@@ -44,18 +45,6 @@ struct SavedPlan {
   int planId;
   std::string lastSaved;
 };
-
-// A calendar day, for deciding which quarters have ended.
-struct Date {
-  int year;
-  int month;  // 1 to 12
-  int day;
-};
-
-// The date in Santa Clara (America/Los_Angeles) at Unix time `now`, whatever the server's
-// own time zone, so a quarter ends at midnight on SCU's calendar. The frontend uses the
-// same zone.
-Date santaClaraDate(std::time_t now);
 
 // One unit of other credit on a plan: AP, transfer, study abroad, or Core/elective units
 // that aren't courses in our catalog.
@@ -149,20 +138,25 @@ class Database {
 
  private:
   void exec(const std::string& sql);
+
+  // Schema and migrations (DatabaseSchema.cpp).
+  // Creates the tables, and brings an older database up to date. Run by the constructor.
+  void migrate();
   void createTables();
   void createPlanCourse(const std::string& table);
   bool hasColumn(const std::string& table, const std::string& column);
 
   void createProgramTable();
+  void addPlanColumns();
+  void neverReusePlanIds();
   void addStudentColumns();
   void createCreditTable();
   void addShareColumn();
   void addCreditCourseColumn();
+
+  // Callers must hold mutex_.
   // The codes of the courses planId's credits stand in for.
   std::set<std::string> creditCourses(int planId);
-  void addPlanColumns();
-  void neverReusePlanIds();
-  // Callers must hold mutex_.
   bool ownsPlan(int studentId, int planId);
   nlohmann::json planSummary(int planId);
   nlohmann::json planWithCourses(int planId);
