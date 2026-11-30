@@ -234,7 +234,7 @@ describe('accounts', () => {
     renderAppAt('/');
     await logOut();
     const alert = (await screen.findByText("Couldn't log out")).closest('[role=alert]') as HTMLElement;
-    expect(alert.textContent).toContain('The server returned 500');
+    expect(alert.textContent).toContain("The server returned 500. You're still logged in.");
     // It floats below the header instead of squeezing the navigation on a phone.
     expect(alert.closest('nav')).toBeNull();
     expect(screen.getByRole('heading', { name: 'My Plan' })).toBeTruthy();

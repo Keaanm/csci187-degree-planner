@@ -50,7 +50,7 @@ export default function AccountMenu({ student }: { student: Student }) {
         <Alert variant="destructive" className="absolute top-full right-0 z-30 mt-3 w-72 max-w-[calc(100vw-2rem)] pr-10 shadow-md">
           <CircleAlert />
           <AlertTitle>Couldn't log out</AlertTitle>
-          <AlertDescription>{logOut.error.message}. You're still logged in.</AlertDescription>
+          <AlertDescription>{logOut.error.message.replace(/\.?$/, '.')} You're still logged in.</AlertDescription>
           <Button
             variant="ghost"
             size="icon"
