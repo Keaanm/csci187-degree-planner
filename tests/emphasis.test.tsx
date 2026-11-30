@@ -63,17 +63,17 @@ describe('choosing an emphasis', () => {
     expect(has('Software emphasis')).toBe(true);
     expect(has('Lower-division computer science')).toBe(true);
     expect(has('Security emphasis')).toBe(false);
-    expect(has('Core:')).toBe(false);
-    expect(screen.getByText(/University Core requirements aren't checked yet/)).toBeTruthy();
-    expect(screen.getByText(/0 of 7 requirements completed/)).toBeTruthy();
+    // The University Core is checked for every plan.
+    expect(has('Core: Ethics')).toBe(true);
+    expect(screen.getByText(/0 of 27 requirements completed/)).toBeTruthy();
   });
 
-  it('asks for an emphasis and only checks the major until one is chosen', async () => {
+  it("asks for an emphasis and only checks the major's and the Core's until one is chosen", async () => {
     fakeBackend({ programId: null });
     renderPanel();
     expect(await screen.findByText(/Choose your emphasis to see its requirements/)).toBeTruthy();
     expect(has('Software emphasis')).toBe(false);
-    expect(screen.getByText(/0 of 5 requirements completed/)).toBeTruthy();
+    expect(screen.getByText(/0 of 25 requirements completed/)).toBeTruthy();
   });
 
   it('saves the choice to the plan and checks the new requirements', async () => {

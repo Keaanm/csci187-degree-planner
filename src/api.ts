@@ -1,6 +1,6 @@
 import { Course } from './Course';
 import { DegreePlan } from './DegreePlan';
-import type { PlanCourse } from './DegreePlan';
+import type { Credit, PlanCourse } from './DegreePlan';
 import { DegreeRequirement } from './DegreeRequirement';
 
 // Routes and JSON shapes are in API.md. The session cookie is sent automatically, so the
@@ -57,6 +57,8 @@ interface PlanJson {
   planId: number;
   lastSaved: string | null;
   courses: PlanCourse[];
+  // Left out by a backend from before other credit.
+  credits?: Credit[];
 }
 
 // One of the student's plans, without its courses.
@@ -84,7 +86,9 @@ export async function fetchCourses(fetchFn: Fetch = fetch): Promise<Course[]> {
 // (usePlanRequirements in queries.ts).
 export async function fetchRequirements(fetchFn: Fetch = fetch): Promise<DegreeRequirement[]> {
   const requirements = await getJson<RequirementJson[]>(fetchFn, '/api/requirements');
-  return requirements.map((r) => new DegreeRequirement(r.description, r.courses, r.count, r.programId));
+  return requirements.map(
+    (r) => new DegreeRequirement(r.description, r.courses, r.count, r.programId, r.requirementId, r.units),
+  );
 }
 
 // The major, its emphases and the University Core.
@@ -155,12 +159,15 @@ export async function deletePlan(planId: number, fetchFn: Fetch = fetch): Promis
 // One of the student's plans. `offered` is the course list from fetchCourses.
 export async function fetchPlan(planId: number, offered: readonly Course[], fetchFn: Fetch = fetch): Promise<LoadedPlan> {
   const saved = await getJson<PlanJson>(fetchFn, `/api/me/plans/${planId}`);
-  return { plan: DegreePlan.fromRows(saved.courses, offered), lastSaved: saved.lastSaved };
+  return { plan: DegreePlan.fromRows(saved.courses, offered, saved.credits ?? []), lastSaved: saved.lastSaved };
 }
 
 // Replaces everything saved in one of the student's plans.
 export async function savePlan(planId: number, plan: DegreePlan, fetchFn: Fetch = fetch): Promise<string> {
-  const response = await sendJson(fetchFn, 'PUT', `/api/me/plans/${planId}`, { courses: plan.toRows() });
+  const response = await sendJson(fetchFn, 'PUT', `/api/me/plans/${planId}`, {
+    courses: plan.toRows(),
+    credits: plan.credits,
+  });
   const saved = await readJson<{ planId: number; lastSaved: string }>(response);
   return saved.lastSaved;
 }

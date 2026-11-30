@@ -38,7 +38,7 @@ describe('plan page', () => {
   it('tells a new student where to start', async () => {
     renderPage();
     expect(await screen.findByText(/Start by adding the courses you have already taken/)).toBeTruthy();
-    expect(screen.getByText('0 of 7 requirements completed')).toBeTruthy();
+    expect(screen.getByText('0 of 27 requirements completed')).toBeTruthy();
   });
 
   it('marks a course completed and counts it in the summary and requirements', async () => {
@@ -51,7 +51,7 @@ describe('plan page', () => {
 
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-label')).toBe('CHEM 11 status: Completed');
-    expect(screen.getByText('1 of 7 requirements completed')).toBeTruthy();
+    expect(screen.getByText('1 of 27 requirements completed')).toBeTruthy();
     expect(screen.getByText(/5 units completed/)).toBeTruthy();
     expect(within(requirement('Natural science (one course)')).getByText('Completed')).toBeTruthy();
   });

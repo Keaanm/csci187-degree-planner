@@ -76,7 +76,7 @@ describe('autosaving the plan', () => {
     await click('Add CSCI 10');
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
     expect(await screen.findByText(/^Saved /, {}, { timeout: 2000 })).toBeTruthy();
-    expect([...puts]).toEqual([{ courses: [{ code: 'CSCI 10', quarter: 0, status: 'completed' }] }]);
+    expect([...puts]).toEqual([{ courses: [{ code: 'CSCI 10', quarter: 0, status: 'completed' }], credits: [] }]);
   });
 
   it('saves once after several quick edits', async () => {
@@ -91,6 +91,7 @@ describe('autosaving the plan', () => {
           { code: 'CSCI 10', quarter: 0, status: 'completed' },
           { code: 'MATH 11', quarter: 0, status: 'planned' },
         ],
+        credits: [],
       },
     ]);
   });
@@ -119,6 +120,7 @@ describe('autosaving the plan', () => {
         { code: 'CSCI 10', quarter: 0, status: 'completed' },
         { code: 'MATH 11', quarter: 0, status: 'planned' },
       ],
+      credits: [],
     });
   });
 

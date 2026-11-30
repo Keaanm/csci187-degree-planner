@@ -102,6 +102,7 @@ describe('confirming results', () => {
         { code: 'MATH 11', quarter: 1, status: 'completed' },
         { code: 'CSCI 60', quarter: 3, status: 'planned' },
       ],
+      credits: [],
     });
     expect(backend.plans()[1].courses).toEqual([
       { code: 'CSCI 10', quarter: 0, status: 'failed' },

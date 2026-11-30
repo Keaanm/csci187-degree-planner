@@ -40,8 +40,13 @@ export interface PrerequisiteWarning {
 export interface RequirementStatus {
   requirement: DegreeRequirement;
   satisfied: boolean;
+  // Courses (or credits) still needed.
   stillNeeded: number;
   missing: string[];
+  // Units still needed, for a requirement with a units minimum (the Core Pathway).
+  unitsShort: number;
+  // The other credit that counts toward it.
+  credits: Credit[];
 }
 
 // completed: the completed courses meet it. planned: the rest of the plan covers it.
@@ -64,6 +69,42 @@ export interface Attempt {
   status: CourseStatus;
 }
 
+export const CREDIT_KINDS = ['core', 'elective', 'ap', 'transfer', 'abroad'] as const;
+export type CreditKind = (typeof CREDIT_KINDS)[number];
+export const CREDIT_KIND_LABELS: Record<CreditKind, string> = {
+  core: 'Core class',
+  elective: 'Elective',
+  ap: 'AP',
+  transfer: 'Transfer',
+  abroad: 'Study abroad',
+};
+export const MAX_CREDITS = 100;
+export const MAX_CREDIT_DESCRIPTION_LENGTH = 100;
+export const MAX_CREDIT_UNITS = 60;
+
+// Units that aren't a course in our catalog: a Core or elective class, AP or transfer
+// credit, or study abroad. It counts as completed, and as one course toward
+// `requirementId` (null for none). The same shape as the API's.
+export interface Credit {
+  kind: CreditKind;
+  description: string;
+  units: number;
+  requirementId: number | null;
+}
+
+// Why a credit can't be added, as the server checks it, or null if it can.
+export function creditProblem(credit: Credit): string | null {
+  const description = credit.description.trim();
+  if (!description) return 'Describe the credit, like "AP Calculus BC"';
+  if ([...description].length > MAX_CREDIT_DESCRIPTION_LENGTH) {
+    return `Use at most ${MAX_CREDIT_DESCRIPTION_LENGTH} characters`;
+  }
+  if (!Number.isInteger(credit.units) || credit.units < 1 || credit.units > MAX_CREDIT_UNITS) {
+    return `Units must be a whole number from 1 to ${MAX_CREDIT_UNITS}`;
+  }
+  return null;
+}
+
 // One course in the plan, as sent to and from the API.
 export interface PlanCourse {
   code: string;
@@ -79,19 +120,41 @@ export class DegreePlan {
   // "quarter|code" -> status, for every course that isn't planned.
   private readonly statuses: ReadonlyMap<string, Exclude<CourseStatus, 'planned'>>;
   private readonly offered: readonly Course[];
+  // Other credit, in the order it was added.
+  readonly credits: readonly Credit[];
 
   private constructor(
     offered: readonly Course[],
     quarters: readonly (readonly Course[])[],
     statuses: ReadonlyMap<string, Exclude<CourseStatus, 'planned'>>,
+    credits: readonly Credit[],
   ) {
     this.offered = offered;
     this.quarters = quarters;
     this.statuses = statuses;
+    this.credits = credits;
   }
 
   static empty(offered: readonly Course[]): DegreePlan {
-    return new DegreePlan(offered, Array.from({ length: QUARTER_COUNT }, () => []), new Map());
+    return new DegreePlan(offered, Array.from({ length: QUARTER_COUNT }, () => []), new Map(), []);
+  }
+
+  // Adds other credit, trimming its description. Throws if the server would reject it.
+  addCredit(credit: Credit): DegreePlan {
+    const problem = creditProblem(credit);
+    if (problem) throw new Error(problem);
+    if (this.credits.length >= MAX_CREDITS) throw new Error(`A plan can have at most ${MAX_CREDITS} credits`);
+    const added = { ...credit, description: credit.description.trim() };
+    return new DegreePlan(this.offered, this.quarters, this.statuses, [...this.credits, added]);
+  }
+
+  // Removes the credit at that position in `credits`.
+  removeCredit(index: number): DegreePlan {
+    return new DegreePlan(this.offered, this.quarters, this.statuses, this.credits.filter((_, i) => i !== index));
+  }
+
+  creditUnits(): number {
+    return this.credits.reduce((sum, c) => sum + c.units, 0);
   }
 
   coursesIn(quarter: number): readonly Course[] {
@@ -152,6 +215,7 @@ export class DegreePlan {
       this.offered,
       this.quarters.map((q, i) => (i === quarter ? q.filter((c) => c.code !== code) : q)),
       statuses,
+      this.credits,
     );
   }
 
@@ -167,7 +231,7 @@ export class DegreePlan {
     const statuses = new Map(this.statuses);
     if (status === 'planned') statuses.delete(key(quarter, code));
     else statuses.set(key(quarter, code), status);
-    return new DegreePlan(this.offered, this.quarters, statuses);
+    return new DegreePlan(this.offered, this.quarters, statuses, this.credits);
   }
 
   // Whether any attempt was passed.
@@ -249,11 +313,11 @@ export class DegreePlan {
 
   // Counts planned and completed courses.
   requirementStatus(requirements: readonly DegreeRequirement[]): RequirementStatus[] {
-    return statusFor(requirements, this.courseCodes());
+    return statusFor(requirements, this.courseCodes(), this.credits, this.offered);
   }
 
   completedRequirementStatus(requirements: readonly DegreeRequirement[]): RequirementStatus[] {
-    return statusFor(requirements, this.completedCodes());
+    return statusFor(requirements, this.completedCodes(), this.credits, this.offered);
   }
 
   // stillNeeded and missing count the whole plan.
@@ -278,9 +342,9 @@ export class DegreePlan {
       .map((e) => e.course.code);
   }
 
-  // Same courses in the same quarters and order, with the same statuses.
+  // Same courses in the same quarters and order, with the same statuses and other credit.
   sameAs(other: DegreePlan): boolean {
-    return JSON.stringify(this.toRows()) === JSON.stringify(other.toRows());
+    return JSON.stringify([this.toRows(), this.credits]) === JSON.stringify([other.toRows(), other.credits]);
   }
 
   toRows(): PlanCourse[] {
@@ -289,8 +353,15 @@ export class DegreePlan {
 
   // Rows can be in any order. Rows that are no longer valid (a course that isn't offered,
   // a bad quarter, or a retake that breaks the rule) are skipped.
-  static fromRows(rows: readonly PlanCourse[], offered: readonly Course[]): DegreePlan {
+  static fromRows(rows: readonly PlanCourse[], offered: readonly Course[], credits: readonly Credit[] = []): DegreePlan {
     let plan = DegreePlan.empty(offered);
+    for (const credit of credits) {
+      try {
+        plan = plan.addCredit(credit);
+      } catch {
+        // Skip credits that are no longer valid.
+      }
+    }
     const byQuarter = [...rows].sort((a, b) => a.quarter - b.quarter);
     for (const row of byQuarter) {
       try {
@@ -313,7 +384,12 @@ export class DegreePlan {
   }
 
   private withQuarter(quarter: number, courses: Course[]): DegreePlan {
-    return new DegreePlan(this.offered, this.quarters.map((q, i) => (i === quarter ? courses : q)), this.statuses);
+    return new DegreePlan(
+      this.offered,
+      this.quarters.map((q, i) => (i === quarter ? courses : q)),
+      this.statuses,
+      this.credits,
+    );
   }
 
   private checkQuarter(quarter: number): void {
@@ -323,10 +399,33 @@ export class DegreePlan {
   }
 }
 
-function statusFor(requirements: readonly DegreeRequirement[], codes: string[]): RequirementStatus[] {
+// Other credit always counts, since it's already earned.
+function statusFor(
+  requirements: readonly DegreeRequirement[],
+  codes: string[],
+  credits: readonly Credit[],
+  offered: readonly Course[],
+): RequirementStatus[] {
+  const have = new Set(codes);
   return requirements.map((requirement) => {
-    const stillNeeded = requirement.stillNeeded(codes);
-    return { requirement, satisfied: stillNeeded === 0, stillNeeded, missing: requirement.missingCourses(codes) };
+    const toward = credits.filter((c) => c.requirementId !== null && c.requirementId === requirement.requirementId);
+    const stillNeeded = requirement.stillNeeded(codes, toward.length);
+    let unitsShort = 0;
+    if (requirement.units !== null) {
+      const courseUnits = requirement.courses
+        .filter((code) => have.has(code))
+        .reduce((sum, code) => sum + (offered.find((c) => c.code === code)?.units ?? 0), 0);
+      const creditUnits = toward.reduce((sum, c) => sum + c.units, 0);
+      unitsShort = Math.max(0, requirement.units - courseUnits - creditUnits);
+    }
+    return {
+      requirement,
+      satisfied: stillNeeded === 0 && unitsShort === 0,
+      stillNeeded,
+      missing: requirement.missingCourses(codes),
+      unitsShort,
+      credits: toward,
+    };
   });
 }
 

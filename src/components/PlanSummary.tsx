@@ -37,9 +37,10 @@ export default function PlanSummary() {
           <span>
             {unplanned} not planned yet, of the {units.needed} units these requirements need
           </span>
+          {plan.credits.length > 0 && <span>{plan.creditUnits()} units of other credit</span>}
         </div>
         <p className="text-sm text-muted-foreground">
-          {plan.toRows().length === 0 && 'Start by adding the courses you have already taken. '}
+          {plan.toRows().length === 0 && plan.credits.length === 0 && 'Start by adding the courses you have already taken. '}
           Click the circle next to a course to mark it completed or failed. A failed course can be retaken in a later quarter.
         </p>
       </CardContent>

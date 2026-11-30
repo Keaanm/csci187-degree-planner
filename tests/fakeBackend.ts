@@ -8,6 +8,7 @@ import requirementData from '../src/data/requirements.json';
 export interface SavedPlan {
   lastSaved: string;
   courses: { code: string; quarter: number; status: string }[];
+  credits?: unknown[];
 }
 
 // The one account that exists, and its password.
@@ -20,6 +21,7 @@ export interface FakePlan {
   programId: number | null;
   lastSaved: string | null;
   courses: SavedPlan['courses'];
+  credits: unknown[];
 }
 
 const SAVED_AT = '2026-11-02T20:00:00.000Z';
@@ -74,12 +76,13 @@ export function fakeBackend({
     programId: emphasis,
     lastSaved,
     courses,
+    credits: [],
   });
   const plansByEmail = new Map<string, FakePlan[]>([
     [
       ACCOUNT.email,
       [
-        newPlan('Main plan', saved?.courses, saved?.lastSaved ?? null, programId),
+        { ...newPlan('Main plan', saved?.courses, saved?.lastSaved ?? null, programId), credits: saved?.credits ?? [] },
         ...extraPlans.map((p) => newPlan(p.name, p.courses, SAVED_AT)),
       ],
     ],
@@ -89,7 +92,7 @@ export function fakeBackend({
     if (!plansByEmail.has(me.email)) plansByEmail.set(me.email, [newPlan('Main plan')]);
     return plansByEmail.get(me.email) as FakePlan[];
   };
-  const info = ({ courses: _courses, ...p }: FakePlan) => ({ ...p, shared: false });
+  const info = ({ courses: _courses, credits: _credits, ...p }: FakePlan) => ({ ...p, shared: false });
   const puts = Object.assign([] as unknown[], {
     mostAtOnce: 0,
     posts: [] as { url: string; body: unknown }[],
@@ -177,6 +180,7 @@ export function fakeBackend({
       const from = body.copyFrom === undefined ? undefined : plans.find((p) => p.planId === body.copyFrom);
       if (body.copyFrom !== undefined && !from) return json(404, { error: 'Plan not found' });
       const created = newPlan(body.name.trim(), from ? [...from.courses] : [], CREATED_AT, body.programId ?? null);
+      if (from) created.credits = [...from.credits];
       plans.push(created);
       return json(201, info(created));
     }
@@ -209,10 +213,12 @@ export function fakeBackend({
       inFlight--;
       if (saveError) return json(400, { error: saveError });
       plan.courses = body.courses;
+      // Like the server, a PUT without credits keeps them.
+      if (body.credits !== undefined) plan.credits = body.credits;
       plan.lastSaved = SAVED_AT;
       return json(200, { planId: plan.planId, lastSaved: SAVED_AT });
     }
-    return json(200, { planId: plan.planId, lastSaved: plan.lastSaved, courses: plan.courses });
+    return json(200, { planId: plan.planId, lastSaved: plan.lastSaved, courses: plan.courses, credits: plan.credits });
   });
   return puts;
 }

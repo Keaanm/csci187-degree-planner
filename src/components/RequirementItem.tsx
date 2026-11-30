@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { Circle, CircleCheck, CircleDashed } from 'lucide-react';
 import AddToPlan from '@/components/AddToPlan';
 import CourseLink from '@/components/CourseLink';
+import { CreditDialog } from '@/components/OtherCredit';
+import { Button } from '@/components/ui/button';
 import type { RequirementProgress } from '@/DegreePlan';
 
 const icons = {
@@ -10,7 +13,10 @@ const icons = {
 };
 
 export default function RequirementItem({ progress }: { progress: RequirementProgress }) {
-  const { requirement, state, stillNeeded, missing } = progress;
+  const { requirement, state, stillNeeded, missing, unitsShort, credits } = progress;
+  const [adding, setAdding] = useState(false);
+  // A University Core requirement lists no courses, so only other credit meets it.
+  const creditOnly = requirement.courses.length === 0;
 
   return (
     <li className="flex gap-2 text-sm">
@@ -19,7 +25,19 @@ export default function RequirementItem({ progress }: { progress: RequirementPro
         <div className="font-medium">{requirement.description}</div>
         {state === 'completed' && <div className="text-muted-foreground">Completed</div>}
         {state === 'planned' && <div className="text-muted-foreground">Covered by your plan</div>}
-        {state === 'missing' && (
+        {credits.length > 0 && (
+          <div className="text-xs text-muted-foreground">With {credits.map((c) => c.description).join(', ')}</div>
+        )}
+        {state === 'missing' && creditOnly && (
+          <div className="text-muted-foreground">
+            {stillNeeded > 0
+              ? `Needs ${stillNeeded === 1 ? 'a' : stillNeeded} Core, AP or transfer credit${stillNeeded === 1 ? '' : 's'}`
+              : ''}
+            {stillNeeded > 0 && unitsShort > 0 && ', and '}
+            {unitsShort > 0 && `${stillNeeded > 0 ? '' : 'Needs '}${unitsShort} more units`}
+          </div>
+        )}
+        {state === 'missing' && !creditOnly && stillNeeded > 0 && (
           <>
             <div className="text-muted-foreground">
               Add {stillNeeded === missing.length ? '' : `${stillNeeded} of `}
@@ -35,6 +53,18 @@ export default function RequirementItem({ progress }: { progress: RequirementPro
             </ul>
           </>
         )}
+        {state === 'missing' && requirement.requirementId !== null && (
+          <Button
+            variant="link"
+            size="sm"
+            className="h-auto p-0 text-xs"
+            aria-label={`Add credit for ${requirement.description}`}
+            onClick={() => setAdding(true)}
+          >
+            {creditOnly ? 'Add credit' : 'Or add AP or transfer credit'}
+          </Button>
+        )}
+        {adding && <CreditDialog requirementId={requirement.requirementId} onClose={() => setAdding(false)} />}
       </div>
     </li>
   );
