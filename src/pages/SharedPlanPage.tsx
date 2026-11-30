@@ -100,7 +100,7 @@ function SharedPlan({ plan, name, programId, startYear, lastSaved }: SharedPlanD
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="space-y-6">
           {Array.from({ length: YEARS }, (_, year) => {
             const quarters = TERMS.map((_, t) => year * TERMS.length + t);
@@ -115,7 +115,7 @@ function SharedPlan({ plan, name, programId, startYear, lastSaved }: SharedPlanD
                     <span className="ml-auto text-sm font-normal text-muted-foreground">{afterGraduationText(units)}</span>
                   )}
                 </h2>
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {TERMS.map((term, t) => {
                     const q = year * TERMS.length + t;
                     return (

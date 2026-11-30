@@ -77,7 +77,7 @@ export default function OtherCredit() {
         {plan.credits.length === 0 ? (
           <p className="text-sm text-muted-foreground">No other credit yet.</p>
         ) : (
-          <ul className="grid gap-1.5 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {shown.map((credit, i) => {
               // Looked up in the open plan's requirements, so it never names one the plan doesn't check.
               const toward = core.find((r) => r.requirementId === credit.requirementId);

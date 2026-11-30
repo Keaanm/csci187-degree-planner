@@ -57,12 +57,12 @@ function PlanSkeleton({ shared = false }: { shared?: boolean }) {
             <Skeleton className="h-4 w-64" />
           </CardContent>
         </Card>
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
           <div className="space-y-6">
             {[0, 1].map((year) => (
               <div key={year} className="space-y-2">
                 <Skeleton className="h-6 w-20" />
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {[0, 1, 2].map((q) => (
                     <Card key={q} className="gap-3 py-3">
                       <CardContent className="space-y-2 px-3">
@@ -107,7 +107,7 @@ function CoursesSkeleton() {
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-9 w-full max-w-md" />
         <Skeleton className="h-4 w-28" />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 9 }, (_, i) => (
             <Card key={i} className="gap-2">
               <CardHeader className="space-y-2">
@@ -133,7 +133,7 @@ function CourseSkeleton() {
           <Skeleton className="h-5 w-40" />
         </div>
         <Skeleton className="h-12 w-full max-w-prose" />
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {[0, 1].map((i) => (
             <Card key={i}>
               <CardContent className="space-y-3">
