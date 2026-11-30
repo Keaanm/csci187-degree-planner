@@ -112,7 +112,12 @@ function useStartSession() {
 export function useLogIn() {
   const startSession = useStartSession();
   return useMutation({
-    mutationFn: ({ email, password }: { email: string; password: string }) => logIn(email, password),
+    // Log-in answers with the email and start year only, so the student is loaded again for
+    // the rest (which quarters they've confirmed).
+    mutationFn: async ({ email, password }: { email: string; password: string }) => {
+      const student = await logIn(email, password);
+      return (await fetchMe()) ?? student;
+    },
     onSuccess: startSession,
   });
 }
@@ -291,11 +296,16 @@ export function useStopSharing() {
   });
 }
 
-// A plan someone shared. Not under 'plan', so it isn't tied to who is logged in.
+// A plan someone shared, or null for a link that was turned off or never existed. Not
+// under 'plan', so it isn't tied to who is logged in.
 export function useSharedPlan(shareToken: string) {
   const courses = useCourses();
   return useSuspenseQuery({
     queryKey: ['shared', shareToken],
-    queryFn: () => fetchSharedPlan(shareToken, courses),
+    queryFn: () =>
+      fetchSharedPlan(shareToken, courses).catch((e: unknown) => {
+        if (e instanceof ApiError && e.status === 404) return null;
+        throw e;
+      }),
   }).data;
 }

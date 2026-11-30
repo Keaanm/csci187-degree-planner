@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import PlansProvider from '../src/components/PlansProvider';
 import PlanPage from '../src/pages/PlanPage';
 import { ACCOUNT, fakeBackend } from './fakeBackend';
+import { setStatus } from './menus';
 import type { SavedPlan } from './fakeBackend';
 
 function renderPage(saved?: SavedPlan) {
@@ -38,16 +39,16 @@ afterEach(() => {
 });
 
 describe('failing and retaking a course', () => {
-  it('goes planned, completed, failed, then planned again', async () => {
+  it('sets a course planned, completed or failed from its status menu', async () => {
     renderPage({ lastSaved: SAVED, courses: [{ code: 'CHEM 11', quarter: 0, status: 'planned' }] });
     const status = await screen.findByRole('button', { name: 'CHEM 11 status: Planned' });
-    fireEvent.click(status);
+    await setStatus('CHEM 11', 'Completed');
     expect(status.getAttribute('aria-label')).toBe('CHEM 11 status: Completed');
-    fireEvent.click(status);
+    await setStatus('CHEM 11', 'Failed');
     expect(status.getAttribute('aria-label')).toBe('CHEM 11 status: Failed');
     expect(within(requirement('Natural science (one course)')).queryByText('Covered by your plan')).toBeNull();
     expect(screen.getByText(/0 units completed/)).toBeTruthy();
-    fireEvent.click(status);
+    await setStatus('CHEM 11', 'Planned');
     expect(status.getAttribute('aria-label')).toBe('CHEM 11 status: Planned');
     expect(within(requirement('Natural science (one course)')).getByText('Covered by your plan')).toBeTruthy();
   });
@@ -60,13 +61,13 @@ describe('failing and retaking a course', () => {
     expect(screen.queryByRole('button', { name: /^Year 1 Fall/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Year 2 Fall/ }));
 
-    const retake = within(year(2)).getByRole('button', { name: 'CSCI 10 status: Planned' });
+    within(year(2)).getByRole('button', { name: 'CSCI 10 status: Planned' });
     const first = within(year(1)).getByRole('button', { name: 'CSCI 10 status: Failed' }) as HTMLButtonElement;
     expect(first.disabled).toBe(true);
     expect(within(year(1)).getByText('Failed, retaken in Year 2 Fall')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Retake CSCI 10' })).toBeNull();
 
-    fireEvent.click(retake);
+    await setStatus('CSCI 10', 'Completed', year(2));
     expect(await screen.findByText(/^Saved /, {}, { timeout: 2000 })).toBeTruthy();
     expect(backend.at(-1)).toEqual({
       courses: [

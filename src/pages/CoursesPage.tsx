@@ -1,5 +1,5 @@
 import { Link, useLocation, useSearchParams } from 'react-router';
-import { Badge } from '@/components/ui/badge';
+import StatusBadge from '@/components/StatusBadge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { usePlan } from '@/PlanContext';
@@ -19,7 +19,7 @@ export default function CoursesPage() {
       <h1 className="text-2xl font-semibold">Course Lookup</h1>
       <Input
         type="search"
-        placeholder="Search by code, title or description, e.g. CSCI 61 or data structures"
+        placeholder="Code, title or description"
         value={search}
         onChange={(e) => setSearchParams(e.target.value ? { q: e.target.value } : {}, { replace: true })}
         aria-label="Search courses"
@@ -41,12 +41,12 @@ export default function CoursesPage() {
                 <CardTitle className="flex items-center justify-between gap-2 text-base">
                   {c.code}
                   {plan.isCompleted(c.code) ? (
-                    <Badge>Completed</Badge>
+                    <StatusBadge status="completed">Completed</StatusBadge>
                   ) : (
                     plan.hasCourse(c.code) ? (
-                      <Badge variant="secondary">In plan</Badge>
+                      <StatusBadge status="planned">In plan</StatusBadge>
                     ) : (
-                      plan.attempts(c.code).length > 0 && <Badge variant="destructive">Failed</Badge>
+                      plan.attempts(c.code).length > 0 && <StatusBadge status="failed">Failed</StatusBadge>
                     )
                   )}
                 </CardTitle>

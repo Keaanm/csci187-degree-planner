@@ -121,4 +121,9 @@
   body {
     @apply bg-background text-foreground;
     }
+  /* Always leave room for the scrollbar, so the page doesn't shift sideways when its
+     height changes (opening a group, folding a year). */
+  html {
+    scrollbar-gutter: stable;
+  }
 }

@@ -114,7 +114,8 @@ describe('confirming results', () => {
     expect(fall.queryByRole('button', { name: 'Add a course to Year 1 Fall' })).toBeNull();
     expect(fall.queryByRole('button', { name: 'Remove CSCI 10 from Year 1 Fall' })).toBeNull();
     expect((fall.getByRole('button', { name: 'CSCI 10 status: Failed' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(fall.getAllByText(/Confirmed ·/)).toHaveLength(3);
+    // The year and each of its quarters say so. It stays open, since the student just confirmed it.
+    expect(fall.getAllByText(/Confirmed ·/)).toHaveLength(4);
     expect(within(year(2)).getByRole('button', { name: 'Add a course to Year 2 Fall' })).toBeTruthy();
     expect(within(year(2)).getByRole('button', { name: 'Remove CSCI 60 from Year 2 Fall' })).toBeTruthy();
 
@@ -124,8 +125,8 @@ describe('confirming results', () => {
     expect(screen.getByRole('button', { name: /^Year 2 Fall/ })).toBeTruthy();
   });
 
-  it("shows the server's reason and confirms nothing when it fails", async () => {
-    fakeBackend({ saved, confirmError: 'In "Abroad": CSCI 62 is in the plan more than once' });
+  it("shows the server's reason and confirms nothing when it fails, putting the results back", async () => {
+    const puts = fakeBackend({ saved, confirmError: 'In "Abroad": CSCI 62 is in the plan more than once' });
     renderPlan(SUMMER_2026);
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm results' }));
     choose('CSCI 10 in Year 1 Fall', 'Passed');
@@ -133,9 +134,13 @@ describe('confirming results', () => {
     expect(
       await within(dialog()).findByText('Couldn\'t confirm: In "Abroad": CSCI 62 is in the plan more than once'),
     ).toBeTruthy();
+    // The results were saved before confirming, so they're put back and saved again: the
+    // plan's past stays the same as the other plans'.
+    await waitFor(() => expect(puts.at(-1)).toEqual({ courses: saved.courses, credits: [] }));
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Not now' }));
     expect(screen.getByRole('button', { name: 'Confirm results' })).toBeTruthy();
     expect(within(year(1)).getByRole('button', { name: 'Add a course to Year 1 Fall' })).toBeTruthy();
+    expect(within(year(1)).getByRole('button', { name: 'CSCI 10 status: Planned' })).toBeTruthy();
   });
 
   it("keeps a retaken attempt failed in the dialog", async () => {
@@ -176,5 +181,21 @@ describe('confirming results', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(backend.plans()[0].courses).toEqual([{ code: 'CSCI 10', quarter: 0, status: 'failed' }]);
     expect(backend.requests.filter((r) => r === 'PATCH /api/me')).toHaveLength(2);
+  });
+
+  it('folds a confirmed year into one line that opens on click', async () => {
+    fakeBackend({
+      confirmedThrough: 2,
+      saved: { lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 0, status: 'completed' }] },
+    });
+    renderPlan(SUMMER_2026);
+    const toggle = await screen.findByRole('button', { name: 'Year 1, confirmed' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(within(year(1)).getByText('Confirmed · 5 units')).toBeTruthy();
+    expect(within(year(1)).queryByText('CSCI 10')).toBeNull();
+    fireEvent.click(toggle);
+    expect(within(year(1)).getByRole('button', { name: 'CSCI 10 status: Completed' })).toBeTruthy();
+    // A year that isn't confirmed has no fold.
+    expect(screen.queryByRole('button', { name: 'Year 2, confirmed' })).toBeNull();
   });
 });

@@ -7,6 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { createQueryClient } from '../src/queries';
 import { ACCOUNT, PASSWORD, fakeBackend } from './fakeBackend';
+import { logOut, openMenu } from './menus';
 
 beforeAll(() => {
   // cmdk (the course picker) and Radix need these, which jsdom doesn't have.
@@ -53,7 +54,24 @@ describe('accounts', () => {
     expect(screen.queryByText('My Plan')).toBeNull();
   });
 
-  it('logs in and shows the plan with the email and a Log out button', async () => {
+  it('keeps the confirmed quarters locked after logging in again', async () => {
+    // Log-in's answer has no confirmedThrough; the app loads the student again for it.
+    fakeBackend({
+      loggedIn: false,
+      confirmedThrough: 0,
+      saved: { lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 0, status: 'completed' }] },
+    });
+    renderAppAt('/login');
+    await screen.findByRole('heading', { name: 'Log in' });
+    type('Email', ACCOUNT.email);
+    type('Password', PASSWORD);
+    submit('Log in');
+    // Year 1 Fall stays confirmed: only the quarters after it are asked about.
+    expect(await screen.findByText(/^Year 1 Winter to /)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add a course to Year 1 Fall' })).toBeNull();
+  });
+
+  it('logs in and shows the plan, with an account menu that has the email and Log out', async () => {
     fakeBackend({ loggedIn: false });
     renderAppAt('/login');
     await screen.findByRole('heading', { name: 'Log in' });
@@ -61,8 +79,12 @@ describe('accounts', () => {
     type('Password', PASSWORD);
     submit('Log in');
     expect(await screen.findByRole('heading', { name: 'My Plan' })).toBeTruthy();
-    expect(screen.getByText(ACCOUNT.email)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Log out' })).toBeTruthy();
+    const account = screen.getByRole('button', { name: `Account: ${ACCOUNT.email}` });
+    expect(account.textContent).toBe(ACCOUNT.email.charAt(0).toUpperCase());
+    const menu = await openMenu(account);
+    expect(within(menu).getByText(ACCOUNT.email)).toBeTruthy();
+    expect(within(menu).getByText('Started Fall 2025')).toBeTruthy();
+    expect(within(menu).getByRole('menuitem', { name: 'Log out' })).toBeTruthy();
     expect(window.location.pathname).toBe('/');
   });
 
@@ -97,10 +119,36 @@ describe('accounts', () => {
     type('First quarter at SCU', '2025');
     submit('Create account');
     expect(await screen.findByRole('heading', { name: 'My Plan' })).toBeTruthy();
-    expect(screen.getByText('ben@scu.edu')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Account: ben@scu.edu' })).toBeTruthy();
     expect(backend.posts).toEqual([
       { url: '/api/signup', body: { email: 'ben@scu.edu', password: 'a long password', startYear: 2025 } },
     ]);
+  });
+
+  it('points out empty log-in fields without asking the server', async () => {
+    const backend = fakeBackend({ loggedIn: false });
+    renderAppAt('/login');
+    await screen.findByRole('heading', { name: 'Log in' });
+    submit('Log in');
+    expect(await screen.findByText('Enter your email')).toBeTruthy();
+    expect(screen.getByText('Enter your password')).toBeTruthy();
+    expect(screen.getByLabelText('Email').getAttribute('aria-invalid')).toBe('true');
+    expect(backend.posts).toEqual([]);
+    type('Email', ACCOUNT.email);
+    expect(screen.queryByText('Enter your email')).toBeNull();
+  });
+
+  it('points out every sign-up problem at once, before asking the server', async () => {
+    const backend = fakeBackend({ loggedIn: false });
+    renderAppAt('/signup');
+    await screen.findByRole('heading', { name: 'Create an account' });
+    submit('Create account');
+    expect(await screen.findByText('Enter your email')).toBeTruthy();
+    expect(screen.getByText('Use at least 8 characters')).toBeTruthy();
+    expect(screen.getByText('Choose the quarter you started at SCU')).toBeTruthy();
+    type('Email', 'ben');
+    expect(screen.getByText('Enter an email like name@scu.edu')).toBeTruthy();
+    expect(backend.posts).toEqual([]);
   });
 
   it('asks for the start quarter before sending a sign-up', async () => {
@@ -144,7 +192,7 @@ describe('accounts', () => {
   it('logs out straight away when everything is saved', async () => {
     const backend = fakeBackend();
     renderAppAt('/');
-    fireEvent.click(await screen.findByRole('button', { name: 'Log out' }));
+    await logOut();
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeTruthy();
     expect(backend.posts).toEqual([{ url: '/api/logout', body: undefined }]);
   });
@@ -153,7 +201,7 @@ describe('accounts', () => {
     const backend = fakeBackend();
     renderAppAt('/');
     await editPlan();
-    fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
+    await logOut();
     expect(await screen.findByRole('heading', { name: 'Your changes are still saving' })).toBeTruthy();
     // The autosave finishes, and only then does it log out.
     expect(await screen.findByRole('heading', { name: 'Log in' }, { timeout: 3000 })).toBeTruthy();
@@ -165,7 +213,7 @@ describe('accounts', () => {
     const backend = fakeBackend();
     renderAppAt('/');
     await editPlan();
-    fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
+    await logOut();
     fireEvent.click(await screen.findByRole('button', { name: 'Log out now' }));
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeTruthy();
     expect(backend).toHaveLength(0);
@@ -175,7 +223,7 @@ describe('accounts', () => {
     const backend = fakeBackend();
     renderAppAt('/');
     await editPlan();
-    fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
+    await logOut();
     fireEvent.click(await screen.findByRole('button', { name: 'Stay logged in' }));
     await screen.findByText(/^Saved /, {}, { timeout: 3000 });
     expect(screen.getByRole('heading', { name: 'My Plan' })).toBeTruthy();
@@ -187,14 +235,14 @@ describe('accounts', () => {
     renderAppAt('/');
     await editPlan();
     await screen.findByText(/Couldn't save/, {}, { timeout: 3000 });
-    fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
+    await logOut();
     expect(await screen.findByRole('heading', { name: 'Log out without saving?' })).toBeTruthy();
   });
 
   it("doesn't send the next student to the last student's page after a logout", async () => {
     fakeBackend();
     renderAppAt('/courses');
-    fireEvent.click(await screen.findByRole('button', { name: 'Log out' }));
+    await logOut();
     await screen.findByRole('heading', { name: 'Log in' });
     type('Email', ACCOUNT.email);
     type('Password', PASSWORD);
@@ -240,7 +288,7 @@ describe('accounts', () => {
     fakeBackend({ saved: { lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 0, status: 'planned' }] } });
     renderAppAt('/');
     expect(within(await screen.findByRole('region', { name: 'Year 1' })).getByText('CSCI 10')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
+    await logOut();
     await screen.findByRole('link', { name: 'Create an account' });
 
     // A different student, on the same browser, with no saved plan of their own.
@@ -250,7 +298,7 @@ describe('accounts', () => {
     type('Password', 'a long password');
     type('First quarter at SCU', '2025');
     submit('Create account');
-    expect(await screen.findByText(/Start by adding the courses you have already taken/)).toBeTruthy();
+    expect(await screen.findByText(/Start by adding the courses you've already taken/)).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Year 1' })).queryByText('CSCI 10')).toBeNull();
     expect(screen.queryByText(/You were logged out/)).toBeNull();
   });

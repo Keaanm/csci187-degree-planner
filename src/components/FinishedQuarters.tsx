@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CalendarCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   Dialog,
   DialogContent,
@@ -19,7 +19,7 @@ import { useConfirmQuarters, useConfirmedThrough, useMe } from '@/queries';
 type Result = 'completed' | 'failed';
 const key = (quarter: number, code: string) => `${quarter}|${code}`;
 
-// Finished quarters: once quarters have ended, asks the student which courses in them they
+// Finished quarters, shown in the plan's summary: once quarters have ended, asks the student which courses in them they
 // passed. Confirming saves the results, copies those quarters into every plan, and locks
 // them. `today` is for the tests; otherwise it's the day the page opened.
 export default function FinishedQuarters({ today: todayProp }: { today?: Date }) {
@@ -35,20 +35,20 @@ export default function FinishedQuarters({ today: todayProp }: { today?: Date })
   return (
     <>
       {unconfirmed ? (
-        <Card className="gap-3 border-primary/40 py-4">
-          <CardContent className="flex flex-wrap items-center justify-between gap-3">
-            <p className="flex items-center gap-2 text-sm">
-              <CalendarCheck className="size-4 shrink-0" />
-              {confirmed + 1 === last
-                ? `${quarterLabel(last)} has ended.`
-                : `${quarterLabel(confirmed + 1)} to ${quarterLabel(last)} have ended.`}{' '}
-              Confirm which courses you passed, so they count as completed in all your plans.
-            </p>
+        <Alert>
+          <CalendarCheck />
+          <AlertTitle>
+            {confirmed + 1 === last
+              ? `${quarterLabel(last)} has ended`
+              : `${quarterLabel(confirmed + 1)} to ${quarterLabel(last)} have ended`}
+          </AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+            Confirm which courses you passed, so they count as completed in all your plans.
             <Button size="sm" onClick={() => setEditing('new')}>
               Confirm results
             </Button>
-          </CardContent>
-        </Card>
+          </AlertDescription>
+        </Alert>
       ) : (
         <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
           Results confirmed through {quarterLabel(confirmed)}.
@@ -85,22 +85,34 @@ function ConfirmDialog({ first, last, onClose }: { first: number; last: number; 
     }
     return start;
   });
-  // The results are saved to the plan first, then confirmed.
+  // The results are saved to the plan first, then confirmed. If confirming fails, the plan
+  // they came from is put back (and saved again), so nothing is confirmed and this plan's
+  // past stays the same as the other plans'.
   const [waiting, setWaiting] = useState(false);
+  const before = useRef<DegreePlan | null>(null);
   const missing = quarters.flatMap((q) => plan.coursesIn(q).filter((c) => !results.has(key(q, c.code))));
 
   useEffect(() => {
     if (!waiting) return;
     if (saved) {
       setWaiting(false);
-      mutate({ confirmedThrough: last, planId }, { onSuccess: onClose });
+      mutate(
+        { confirmedThrough: last, planId },
+        {
+          onSuccess: onClose,
+          onError: () => {
+            if (before.current) changePlan(before.current);
+          },
+        },
+      );
     } else if (saveError) {
       setWaiting(false);
     }
-  }, [waiting, saved, saveError, mutate, last, planId, onClose]);
+  }, [waiting, saved, saveError, mutate, last, planId, onClose, changePlan]);
 
   const submit = () => {
     if (missing.length > 0 || waiting || confirm.isPending) return;
+    before.current = plan;
     changePlan(withResults(plan, results));
     setWaiting(true);
   };

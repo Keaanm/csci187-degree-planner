@@ -1,10 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { ChevronDown, Link2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { MAX_PLAN_NAME_LENGTH } from '@/api';
 import type { PlanInfo } from '@/api';
 import Field from '@/components/Field';
 import ShareDialog from '@/components/ShareDialog';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   Dialog,
   DialogContent,
@@ -20,12 +31,15 @@ import { useCreatePlan, useDeletePlan, useUpdatePlan } from '@/queries';
 
 type OpenDialog = 'new' | 'rename' | 'delete' | 'share' | null;
 
-// Picks which of the student's plans is open, and makes, copies, renames and deletes plans.
+// The open plan's name, as a menu: it lists the student's plans to switch between, and
+// makes, renames, shares and deletes plans, each in its own dialog.
 // Opening another plan waits until the open plan's changes are saved, so none are lost.
 export default function PlanSwitcher() {
   const { plans, openPlan: current, planId, selectPlan, opening } = usePlans();
   const { saved, saveError } = usePlan();
   const [dialog, setDialog] = useState<OpenDialog>(null);
+  // The dialog picked from the menu, opened when the menu has closed.
+  const chosen = useRef<OpenDialog>(null);
   // A plan to open as soon as the open plan's changes are saved.
   const [waitingFor, setWaitingFor] = useState<number | null>(null);
 
@@ -43,41 +57,58 @@ export default function PlanSwitcher() {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <label htmlFor="plan-switcher" className="sr-only">
-        Plan
-      </label>
-      <select
-        id="plan-switcher"
-        className="h-8 max-w-56 truncate rounded-md border bg-background px-2 text-sm"
-        value={planId}
-        disabled={opening}
-        onChange={(e) => open(Number(e.target.value))}
-      >
-        {plans.map((p) => (
-          <option key={p.planId} value={p.planId}>
-            {p.name}
-          </option>
-        ))}
-      </select>
-      <Button size="sm" variant="outline" onClick={() => setDialog('new')}>
-        New plan
-      </Button>
-      <Button size="sm" variant="outline" onClick={() => setDialog('rename')}>
-        Rename
-      </Button>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={plans.length === 1}
-        title={plans.length === 1 ? 'You need at least one plan' : undefined}
-        onClick={() => setDialog('delete')}
-      >
-        Delete
-      </Button>
-      <Button size="sm" variant="outline" onClick={() => setDialog('share')}>
-        {current.shared ? 'Shared' : 'Share'}
-      </Button>
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      {/* Not modal, so a dialog opened from it gets focus and clicks normally. */}
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            className="h-9 max-w-full gap-1 px-2 text-xl font-semibold"
+            aria-label={`Plan: ${current.name}`}
+            disabled={opening}
+          >
+            <span className="truncate">{current.name}</span>
+            <ChevronDown className="size-4 text-muted-foreground" />
+          </Button>
+        </DropdownMenuTrigger>
+        {/* A dialog chosen from the menu opens once the menu has closed, so the two don't
+            fight over focus; then the dialog focuses its own first field. */}
+        <DropdownMenuContent
+          align="start"
+          className="max-w-80"
+          onCloseAutoFocus={(e) => {
+            if (!chosen.current) return;
+            e.preventDefault();
+            setDialog(chosen.current);
+            chosen.current = null;
+          }}
+        >
+          <DropdownMenuLabel>Your plans</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={String(planId)} onValueChange={(id) => open(Number(id))}>
+            {plans.map((p) => (
+              <DropdownMenuRadioItem key={p.planId} value={String(p.planId)}>
+                <span className="truncate">{p.name}</span>
+                {p.shared && <span className="ml-auto text-xs text-muted-foreground">Shared</span>}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => (chosen.current = 'new')}>
+            <Plus /> New plan…
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => (chosen.current = 'rename')}>
+            <Pencil /> Rename…
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => (chosen.current = 'share')}>
+            <Link2 /> {current.shared ? 'Sharing…' : 'Share…'}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" disabled={plans.length === 1} onSelect={() => (chosen.current = 'delete')}>
+            <Trash2 /> Delete…
+            {plans.length === 1 && <span className="ml-auto text-xs">Your only plan</span>}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       {opening && (
         <span className="text-sm text-muted-foreground" role="status">
           Opening…
@@ -184,11 +215,10 @@ function NewPlanDialog({ copyable, onClose, onCreated }: {
             <DialogTitle>New plan</DialogTitle>
             <DialogDescription>Try a “what if” without changing your other plans.</DialogDescription>
           </DialogHeader>
-          <Field label="Name">
+          <Field label="Name" error={touched && problem ? problem : undefined}>
             <Input
               value={name}
               placeholder="What if I study abroad"
-              aria-invalid={touched && !!problem}
               onChange={(e) => setName(e.target.value)}
               autoFocus
             />
@@ -204,11 +234,6 @@ function NewPlanDialog({ copyable, onClose, onCreated }: {
               <span className="min-w-0 truncate">A copy of “{copyable.name}”</span>
             </label>
           </fieldset>
-          {touched && problem && (
-            <p className="text-sm text-destructive" role="alert">
-              {problem}
-            </p>
-          )}
           {waitingToCopy && (
             <p className="text-sm text-muted-foreground" role="status">
               Saving your changes first…
@@ -260,19 +285,13 @@ function RenameDialog({ planId, name: oldName, onClose }: { planId: number; name
             <DialogTitle>Rename plan</DialogTitle>
             <DialogDescription>Only the name changes. The courses stay the same.</DialogDescription>
           </DialogHeader>
-          <Field label="Name">
+          <Field label="Name" error={touched && problem ? problem : undefined}>
             <Input
               value={name}
-              aria-invalid={touched && !!problem}
               onChange={(e) => setName(e.target.value)}
               autoFocus
             />
           </Field>
-          {touched && problem && (
-            <p className="text-sm text-destructive" role="alert">
-              {problem}
-            </p>
-          )}
           {rename.isError && (
             <p className="text-sm text-destructive" role="alert">
               Couldn't rename the plan: {rename.error.message}

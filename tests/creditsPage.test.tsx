@@ -30,7 +30,9 @@ function renderPage(saved?: SavedPlan) {
 }
 
 const requirement = (name: string) => screen.getByText(name).closest('li') as HTMLElement;
-const core = () => screen.getByRole('region', { name: /^University Core/ });
+// The University Core's group starts folded.
+const openCore = async () => fireEvent.click(await screen.findByRole('button', { name: /^University Core/ }));
+const coreCount = () => screen.getByRole('button', { name: /^University Core/ }).textContent;
 const dialog = () => within(screen.getByRole('dialog'));
 const type = (label: string, value: string) => fireEvent.change(dialog().getByLabelText(label), { target: { value } });
 
@@ -42,16 +44,18 @@ afterEach(() => {
 describe('other credit', () => {
   it('checks the University Core, which only other credit meets', async () => {
     renderPage();
-    expect(await screen.findByText('0 of 20 completed')).toBeTruthy();
-    const ethics = within(requirement('Core: Ethics'));
-    expect(ethics.getByText('Needs a Core, AP or transfer credit')).toBeTruthy();
+    await openCore();
+    expect(coreCount()).toContain('0 of 20 completed');
+    // Inside the group, names drop the "Core:" the group already says.
+    const ethics = within(requirement('Ethics'));
     expect(ethics.getByRole('button', { name: 'Add credit for Core: Ethics' })).toBeTruthy();
-    expect(within(requirement('Core: Pathway (four courses, at least 16 units)')).getByText('Needs 4 Core, AP or transfer credits, and 16 more units')).toBeTruthy();
+    expect(within(requirement('Pathway (four courses, at least 16 units)')).getByText('4 more credits, 16 more units')).toBeTruthy();
     expect(screen.getByText('No other credit yet.')).toBeTruthy();
   });
 
   it('adds a credit for a Core area, counts it, saves it, and removes it', async () => {
     const backend = renderPage();
+    await openCore();
     fireEvent.click(await screen.findByRole('button', { name: 'Add credit for Core: Ethics' }));
     expect((dialog().getByLabelText('Counts toward') as HTMLSelectElement).selectedOptions[0].text).toBe('Core: Ethics');
     expect((dialog().getByLabelText('Kind') as HTMLSelectElement).value).toBe('core');
@@ -59,12 +63,13 @@ describe('other credit', () => {
     fireEvent.click(dialog().getByRole('button', { name: 'Add credit' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(within(requirement('Core: Ethics')).getByText('Completed')).toBeTruthy();
-    expect(within(requirement('Core: Ethics')).getByText('With PHIL 6')).toBeTruthy();
-    expect(within(core()).getByText('1 of 20 completed')).toBeTruthy();
+    expect(within(requirement('Ethics')).getByText('Completed')).toBeTruthy();
+    expect(within(requirement('Ethics')).getByText('With PHIL 6')).toBeTruthy();
+    expect(coreCount()).toContain('1 of 20 completed');
     expect(screen.getByText('1 of 27 requirements completed')).toBeTruthy();
     expect(screen.getByText('Counts toward Core: Ethics')).toBeTruthy();
-    expect(screen.getByText('4 units of other credit')).toBeTruthy();
+    // Other credit counts as completed units in the summary.
+    expect(screen.getByText(/4 units completed/)).toBeTruthy();
 
     expect(await screen.findByText(/^Saved /, {}, { timeout: 2000 })).toBeTruthy();
     expect(backend.at(-1)).toEqual({
@@ -73,7 +78,7 @@ describe('other credit', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove PHIL 6' }));
-    expect(within(requirement('Core: Ethics')).queryByText('Completed')).toBeNull();
+    expect(within(requirement('Ethics')).queryByText('Completed')).toBeNull();
     expect(screen.getByText('No other credit yet.')).toBeTruthy();
   });
 
@@ -95,8 +100,12 @@ describe('other credit', () => {
 
   it('counts AP credit toward a course requirement', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Add credit for Natural science (one course)' }));
+    // Credit for a course requirement is added from the Other credit card.
+    fireEvent.click(await screen.findByRole('button', { name: 'Add credit' }));
     type('Description', 'AP Chemistry');
+    const toward = dialog().getByLabelText('Counts toward') as HTMLSelectElement;
+    const science = [...toward.options].find((o) => o.text === 'Natural science (one course)')!;
+    fireEvent.change(toward, { target: { value: science.value } });
     fireEvent.click(dialog().getByRole('button', { name: 'Add credit' }));
     expect(within(requirement('Natural science (one course)')).getByText('Completed')).toBeTruthy();
   });
@@ -109,6 +118,7 @@ describe('other credit', () => {
     });
     expect(await screen.findByText('De Anza ENGL 1A')).toBeTruthy();
     expect(screen.getByText(/Transfer · 5u/)).toBeTruthy();
-    expect(within(requirement('Core: Critical Thinking & Writing 1')).getByText('Completed')).toBeTruthy();
+    await openCore();
+    expect(within(requirement('Critical Thinking & Writing 1')).getByText('Completed')).toBeTruthy();
   });
 });

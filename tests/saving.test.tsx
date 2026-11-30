@@ -51,15 +51,15 @@ describe('autosaving the plan', () => {
   it('has no save button', async () => {
     fakeBackend();
     renderApp();
-    await screen.findByText('Not saved yet');
+    await screen.findByText('empty');
     expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
   });
 
   it('starts with an empty plan and saves nothing until it changes', async () => {
     const puts = fakeBackend();
     renderApp();
-    expect(await screen.findByText('Not saved yet')).toBeTruthy();
-    expect(screen.getByText('empty')).toBeTruthy();
+    expect(await screen.findByText('empty')).toBeTruthy();
+    expect(screen.getByRole('status', { name: 'Save status' }).textContent).toBe('');
     await wait(DELAY * 3);
     expect([...puts]).toEqual([]);
   });
@@ -101,7 +101,7 @@ describe('autosaving the plan', () => {
     renderApp();
     await click('Add CSCI 10');
     await click('Undo');
-    expect(screen.getByText('Not saved yet')).toBeTruthy();
+    expect(screen.getByRole('status', { name: 'Save status' }).textContent).toBe('');
     await wait(DELAY * 3);
     expect([...puts]).toEqual([]);
   });

@@ -1,3 +1,4 @@
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { usePlans } from '@/PlansContext';
 import { usePrograms, useUpdatePlan } from '@/queries';
 
@@ -16,22 +17,22 @@ export default function EmphasisPicker() {
       <label htmlFor="emphasis-picker" className="text-sm font-medium">
         Emphasis
       </label>
-      <select
+      <NativeSelect
         id="emphasis-picker"
-        className="h-8 w-full rounded-md border bg-background px-2 text-sm"
+        size="sm"
         value={shown ?? ''}
         disabled={update.isPending}
         onChange={(e) => update.mutate({ planId, programId: e.target.value ? Number(e.target.value) : null })}
       >
-        <option value="">Choose an emphasis</option>
+        <NativeSelectOption value="">Choose an emphasis</NativeSelectOption>
         {emphases.map((p) => (
-          <option key={p.programId} value={p.programId}>
+          <NativeSelectOption key={p.programId} value={p.programId}>
             {p.name}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
+      </NativeSelect>
       {current === null && !update.isPending && (
-        <p className="text-sm text-muted-foreground">Choose your emphasis to see its requirements. Until then, only the major's and the University Core's requirements are checked.</p>
+        <p className="text-sm text-muted-foreground">Choose your emphasis to see its requirements.</p>
       )}
       {update.isError && (
         <p className="text-sm text-destructive" role="alert">

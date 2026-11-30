@@ -62,4 +62,10 @@ describe('meeting everything to graduate', () => {
     // A failed course doesn't meet a requirement or count its units.
     expect(enough(both).setStatus(1, 'CSCI 60', 'failed').graduation([intro, ethics])).toBeNull();
   });
+
+  it('is not met without an emphasis, since the B.S. needs one', () => {
+    expect(enough(both).graduation([intro, ethics], false)).toBeNull();
+    const done = enough(both).markCompleted('CSCI 10').markCompleted('CSCI 60');
+    expect(done.graduation([intro, ethics], false)).toBeNull();
+  });
 });
