@@ -2,7 +2,7 @@
 
 CSCI 187 Group 6: Darren Hu, Keaan Mirchandani, William Tran-Nguyen
 
-We ran two usability tests of the finished app, each with two of us interviewing one SCU student. Everyone interviewed at least once, and nobody led more than one test. Each test took about 25 minutes on the participant's own laptop.
+We ran two usability tests of the finished app, each with two of us interviewing one SCU student. Everyone interviewed at least once, and nobody led more than one test. Each test took about 25 minutes, on one of our laptops running the app.
 
 | Test | Lead interviewer | Note-taker | Participant |
 | --- | --- | --- | --- |
