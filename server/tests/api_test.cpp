@@ -953,6 +953,34 @@ int main() {
     CHECK(status(client.Get("/api/shared/" + newToken.get<std::string>().substr(0, 63))) == 404);
   }
 
+  // A plan nobody has saved has no save time, so the app doesn't say "Saved" for it. Saving
+  // gives it one, and a copy has one because its courses are saved.
+  {
+    auto nora = newStudent("nora@scu.edu");
+    auto plans = [&] { return body(nora->Get("/api/me/plans")); };
+    auto planUrl = [](int id) { return "/api/me/plans/" + std::to_string(id); };
+    int mainId = plans()[0].value("planId", 0);
+    CHECK(plans()[0]["lastSaved"].is_null());
+    CHECK(body(nora->Get(planUrl(mainId)))["lastSaved"].is_null());
+
+    json fresh = body(nora->Post("/api/me/plans", R"({"name": "Fresh"})", "application/json"));
+    CHECK(fresh.contains("lastSaved") && fresh["lastSaved"].is_null());
+
+    auto saved = nora->Put(planUrl(mainId), R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "planned"}]})", "application/json");
+    CHECK(status(saved) == 200);
+    CHECK(body(saved)["lastSaved"].is_string());
+    CHECK(plans()[0]["lastSaved"] == body(saved)["lastSaved"]);
+
+    json copy = body(nora->Post("/api/me/plans", json{{"name", "Copy"}, {"copyFrom", mainId}}.dump(), "application/json"));
+    CHECK(copy["lastSaved"].is_string());
+
+    // A shared plan that was never saved says so too.
+    int freshId = fresh.value("planId", 0);
+    json token = body(nora->Post(planUrl(freshId) + "/share", "", ""))["shareToken"];
+    CHECK(token.is_string());
+    if (token.is_string()) CHECK(body(client.Get("/api/shared/" + token.get<std::string>()))["lastSaved"].is_null());
+  }
+
   server.stop();
   thread.join();
 

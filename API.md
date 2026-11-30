@@ -130,7 +130,7 @@ A student can have several plans, for example a copy to try a "what if". Every r
 
 ### `GET /api/me/plans`
 
-The student's plans, oldest first. `programId` is the emphasis the plan follows, or `null` until one is chosen. `shared` is `true` while the plan has a share link (see "Share link" below).
+The student's plans, oldest first. `programId` is the emphasis the plan follows, or `null` until one is chosen. `lastSaved` is `null` until the plan is first saved (a copy made with `copyFrom` counts as saved). `shared` is `true` while the plan has a share link (see "Share link" below).
 
 ```json
 [{ "planId": 3, "name": "Main plan", "programId": 2, "lastSaved": "2026-11-12T18:00:00.000Z", "shared": false }]
