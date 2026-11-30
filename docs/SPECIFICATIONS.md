@@ -2,7 +2,7 @@
 
 CSCI 187 Group 6: Darren Hu, Henry Packer, Keaan Mirchandani, William Tran-Nguyen
 
-These specifications cover what is built so far, and change as we build the final project. The plan logic lives in `src/DegreePlan.ts`, the pages are in `src/pages/`, and the backend that saves the plan is in `server/` (routes in [API.md](API.md)).
+These specifications cover the final project as built. The plan logic lives in `src/DegreePlan.ts`, the pages are in `src/pages/`, and the backend that saves the plan is in `server/` (routes in [API.md](../API.md)).
 
 ## The plan
 

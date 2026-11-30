@@ -1,6 +1,6 @@
 # SCU CS Degree Planner
 
-CSCI 187 Group 6: Darren Hu, Henry Packer, Keaan Mirchandani, William Tran-Nguyen
+CSCI 187 Group 6: Darren Hu, Keaan Mirchandani, William Tran-Nguyen (Henry Packer was in the group until after the proposal)
 
 Plan your 4-year schedule and track your progress toward the SCU Computer Science degree, with any of its four emphases. The app replaces PDF requirement sheets and hand-made spreadsheets: it checks prerequisites and checks off requirements for you.
 
@@ -57,7 +57,7 @@ To start over with no accounts or plans, stop the server and delete `server/degr
 2. Start the API: `server\build\Release\degree_planner_server.exe --db server\degree_planner.db` (or `server\build\Debug\...`).
 3. In a second terminal, run `npm run dev:web`.
 
-## What the app covers so far
+## What the app does
 
 - The B.S. in Computer Science with the Software, Algorithms and Complexity, Data Science or Security emphasis, chosen per plan. Our team preloads the courses and requirements, including the University Core's areas.
 - Student accounts. A student signs up with their email, a password and the fall they started at SCU, and their plans are saved to their account in the backend's SQLite database.
@@ -68,25 +68,32 @@ To start over with no accounts or plans, stop the server and delete `server/degr
 - A course's chain of prerequisites as a graph.
 - A read-only link to a plan, for example for an advisor, that needs no login.
 
-The user requirements are in [REQUIREMENTS.md](REQUIREMENTS.md). The functional specifications are in [SPECIFICATIONS.md](SPECIFICATIONS.md). The API routes are in [API.md](API.md).
+## Documentation
+
+Everything for the final project is in [`docs/`](docs):
+
+| Document | Contents |
+| --- | --- |
+| [Proposal and interviews](docs/proposal-and-interviews.md) | The proposal, what we built against it, and the two interviews we ran before building |
+| [User requirements](docs/REQUIREMENTS.md) | What a student can do, as built, and what we left for later |
+| [Specifications](docs/SPECIFICATIONS.md) | Exactly how each feature behaves, including its error messages |
+| [CRC diagram](docs/crc-diagram-v6.png) | The domain classes ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fcrc-diagram-v6.drawio)) |
+| [ER diagram](docs/er-diagram-v4.png) | The database ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fer-diagram-v4.drawio)) |
+| [Usability tests](docs/usability-tests.md) | Our two usability tests: questions, notes, consent and what we learned |
+| [Demo video](docs/demo-video.md) | A 5-minute walkthrough |
+| [API.md](API.md) | Every backend route, its errors, and the database tables |
 
 ## Design
 
-Final project design:
+![CRC diagram](docs/crc-diagram-v6.png)
 
-- [ER diagram V3](docs/er-diagram-v3.drawio): the database for the final project. Adds students, sessions, programs (major, emphases, University Core), other credit, and retakes.
-- [CRC diagram V5](docs/crc-diagram-v5.drawio): the domain classes for the final project. Adds Student, Program, PlannedCourse and OtherCredit.
+The CRC diagram ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fcrc-diagram-v6.drawio)) shows the domain classes, their responsibilities and what each one knows. In the code, `DegreePlan`, `Catalog`, `DegreeRequirement` and `Course` are classes in `src/`. PlannedCourse and OtherCredit are `Attempt` and `Credit` in `src/DegreePlan.ts`, and Student and Program come from the backend (`src/api.ts`).
 
-Every table in ER V3 is built. `API.md` lists the tables exactly as they are in `server/src/Database.cpp`.
+![ER diagram](docs/er-diagram-v4.png)
 
-The MVP diagrams:
+The ER diagram ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fer-diagram-v4.drawio)) matches the SQLite tables in `server/src/Database.cpp`. [API.md](API.md) lists every table and column.
 
-- [ER diagram V2](docs/er-diagram-v2.drawio): the MVP database tables.
-- [CRC diagram V4](docs/crc-diagram-v4.drawio): the domain classes, their responsibilities, and what each one knows.
-
-Once the final project is built, the V2 and V4 diagrams will be removed.
-
-To view a diagram, open [app.diagrams.net](https://app.diagrams.net) and choose **File → Open from → Device**.
+The `.drawio` files in `docs/` are the sources; the PNGs are exported from them. Earlier versions are in the git history.
 
 ## Project layout
 
@@ -96,7 +103,7 @@ To view a diagram, open [app.diagrams.net](https://app.diagrams.net) and choose 
 | `src/api.ts` | The only file that calls the backend |
 | `src/queries.ts` | TanStack Query hooks around `api.ts` |
 | `src/pages/`, `src/components/` | Pages and components, one per file. `src/components/ui/` holds the shadcn/ui components |
-| `src/App.tsx` | Routes: `/login` and `/signup` (the only pages when logged out), `/` (the plan and progress), `/courses` (course lookup), `/courses/:code` (one course) |
+| `src/App.tsx` | Routes: `/login` and `/signup` (the only pages when logged out), `/` (the plan and progress), `/courses` (course lookup), `/courses/:code` (one course), and `/shared/:token` (a shared plan, read-only, with no login) |
 | `src/data/` | Preloaded course and requirement data (see [Course data](#course-data)) |
 | `server/src/` | C++ backend. `Database.cpp` creates and seeds the SQLite tables, `Routes.cpp` has the HTTP routes, `Auth.cpp` hashes passwords and makes session tokens, `main.cpp` starts the server |
 | `server/tests/api_test.cpp` | Starts the server with an in-memory database and calls every route |
