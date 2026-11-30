@@ -22,22 +22,39 @@ export function calendarTerm(startYear: number, quarter: number): string {
   return `${term} ${term === 'Fall' ? fallYear : fallYear + 1}`;
 }
 
-// The day a quarter ends, for a student who started in Fall of startYear: Dec 15 (Fall),
-// Mar 25 (Winter) or Jun 15 (Spring) of its school year. The server uses the same dates.
-export function quarterEnd(startYear: number, quarter: number): Date {
+// The day a quarter ends, as "YYYY-MM-DD", for a student who started in Fall of startYear:
+// Dec 15 (Fall), Mar 25 (Winter) or Jun 15 (Spring) of its school year. The server uses
+// the same dates.
+export function quarterEnd(startYear: number, quarter: number): string {
   const fallYear = startYear + Math.floor(quarter / TERMS.length);
-  if (quarter % TERMS.length === 0) return new Date(fallYear, 11, 15);
-  if (quarter % TERMS.length === 1) return new Date(fallYear + 1, 2, 25);
-  return new Date(fallYear + 1, 5, 15);
+  if (quarter % TERMS.length === 0) return `${fallYear}-12-15`;
+  if (quarter % TERMS.length === 1) return `${fallYear + 1}-03-25`;
+  return `${fallYear + 1}-06-15`;
 }
 
-// The last quarter that has ended by `today` (from its last day on), or null if none has.
-export function lastEndedQuarter(startYear: number, today: Date): number | null {
+// The last quarter that has ended at the moment `now` (from its last day on), or null if
+// none has.
+export function lastEndedQuarter(startYear: number, now: Date): number | null {
+  const today = californiaDate(now);
   let last: number | null = null;
   for (let q = 0; q < QUARTER_COUNT; q++) {
     if (today >= quarterEnd(startYear, q)) last = q;
   }
   return last;
+}
+
+// The date at SCU when it's `now`, as "YYYY-MM-DD". The server decides which quarters have
+// ended in California time, so a browser in another time zone must too, or it would offer
+// to confirm a quarter the server says hasn't ended.
+function californiaDate(now: Date): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Los_Angeles',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
 export interface PrerequisiteWarning {
