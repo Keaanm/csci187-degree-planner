@@ -117,9 +117,9 @@ class Database {
   // Records that the student confirmed every quarter up to and including `quarter`, using
   // planId's courses and results, and copies those quarters into the student's other plans.
   // All or nothing. Throws NotFound if planId isn't the student's, and BadRequest if the
-  // quarter hasn't ended by `today` or is before the student's confirmedThrough, a course in
-  // a confirmed quarter is still "planned", or another plan would then have a course again
-  // after passing it, or both a course and a credit standing in for it.
+  // quarter hasn't ended by `today`, a course in a confirmed quarter is still "planned", or
+  // another plan would then have a course again after passing it, or both a course and a
+  // credit standing in for it.
   void confirmQuarters(int studentId, int planId, int quarter, const Date& today);
 
   // Share link. Turns on planId's read-only link and returns its token: newToken if the plan
