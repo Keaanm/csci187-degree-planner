@@ -36,7 +36,7 @@ The user should also be able to:
 3. Have courses in quarters that have ended count as completed, after confirming which ones they passed (built)
 4. Mark a course as failed and retake it in a later quarter (built)
 5. Add University Core, elective, AP/transfer and study abroad units (built)
-6. See when their plan finishes and when they have met every requirement
+6. See when their plan finishes and when they have met every requirement (built)
 7. See a course's chain of prerequisites as a graph
 8. Share a read-only link to a plan with their advisor
 
