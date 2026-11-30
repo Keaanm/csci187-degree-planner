@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-query';
 import {
   ApiError,
+  confirmQuarters,
   createPlan,
   deletePlan,
   fetchCourses,
@@ -234,5 +235,25 @@ export function useDeletePlan() {
       await deletePlan(planId);
     },
     onSuccess: (_, { planId }) => updatePlanList(planId, () => null),
+  });
+}
+
+// The last quarter the student confirmed, or -1 if none. Quarters up to it are locked.
+export function useConfirmedThrough(): number {
+  return useMe()?.confirmedThrough ?? -1;
+}
+
+// Confirms quarters through `confirmedThrough` using one plan. The server copies them into
+// the student's other plans, so every plan is loaded again.
+export function useConfirmQuarters() {
+  const queryClient = useQueryClient();
+  const student = useMe();
+  return useMutation({
+    mutationFn: ({ confirmedThrough, planId }: { confirmedThrough: number; planId: number }) =>
+      confirmQuarters(confirmedThrough, planId),
+    onSuccess: (me) => {
+      queryClient.setQueryData<Student | null>(meKey, me);
+      void queryClient.invalidateQueries({ queryKey: ['plan', student?.email ?? null] });
+    },
   });
 }

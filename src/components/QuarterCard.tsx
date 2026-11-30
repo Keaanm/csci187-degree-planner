@@ -5,9 +5,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { MAX_UNITS_PER_QUARTER, TERMS, quarterLabel } from '@/DegreePlan';
 import type { DegreePlan, PrerequisiteWarning } from '@/DegreePlan';
 import { usePlan } from '@/PlanContext';
+import { useConfirmedThrough } from '@/queries';
 
 export default function QuarterCard({ quarter, warnings }: { quarter: number; warnings: PrerequisiteWarning[] }) {
   const { plan, changePlan } = usePlan();
+  // A confirmed quarter is the same in every plan, so it can't be changed here.
+  const locked = quarter <= useConfirmedThrough();
   // The error belongs to the plan it happened on, so any later change clears it.
   const [error, setError] = useState<{ plan: DegreePlan; message: string } | null>(null);
 
@@ -24,6 +27,7 @@ export default function QuarterCard({ quarter, warnings }: { quarter: number; wa
       <CardHeader className="flex items-baseline justify-between px-3">
         <CardTitle className="text-sm">{TERMS[quarter % TERMS.length]}</CardTitle>
         <CardDescription className="text-xs">
+          {locked && 'Confirmed · '}
           {plan.unitsIn(quarter)}/{MAX_UNITS_PER_QUARTER} units
         </CardDescription>
       </CardHeader>
@@ -35,12 +39,13 @@ export default function QuarterCard({ quarter, warnings }: { quarter: number; wa
               course={c}
               quarter={quarter}
               warning={warnings.find((w) => w.quarter === quarter && w.course.code === c.code)}
+              locked={locked}
             />
           ))}
         </ul>
         {/* mt-auto lines the pickers up across a row. */}
         <div className="mt-auto space-y-2">
-          <CoursePicker label={`Add a course to ${quarterLabel(quarter)}`} onPick={add} />
+          {!locked && <CoursePicker label={`Add a course to ${quarterLabel(quarter)}`} onPick={add} />}
           {error?.plan === plan && (
             <p className="text-xs text-destructive" role="alert">
               {error.message}

@@ -11,10 +11,12 @@ import { usePlan } from '@/PlanContext';
 const NEXT: Record<CourseStatus, CourseStatus> = { planned: 'completed', completed: 'failed', failed: 'planned' };
 const LABEL: Record<CourseStatus, string> = { planned: 'Planned', completed: 'Completed', failed: 'Failed' };
 
-export default function PlannedCourse({ course, quarter, warning }: {
+// `locked` is for a confirmed quarter: its results change with "Change results" instead.
+export default function PlannedCourse({ course, quarter, warning, locked = false }: {
   course: Course;
   quarter: number;
   warning?: PrerequisiteWarning;
+  locked?: boolean;
 }) {
   const { plan, changePlan } = usePlan();
   const status = plan.statusIn(quarter, course.code);
@@ -32,9 +34,11 @@ export default function PlannedCourse({ course, quarter, warning }: {
         title={
           retake
             ? `Failed. Retaken in ${quarterLabel(retake.quarter)}.`
-            : `${LABEL[status]}. Click to mark as ${LABEL[next].toLowerCase()}.`
+            : locked
+              ? `${LABEL[status]}. Confirmed; use “Change results” to change it.`
+              : `${LABEL[status]}. Click to mark as ${LABEL[next].toLowerCase()}.`
         }
-        disabled={!!retake}
+        disabled={!!retake || locked}
         onClick={() => changePlan(plan.setStatus(quarter, course.code, next))}
       >
         {status === 'completed' && <CircleCheck className="size-4 text-green-600" />}
@@ -65,15 +69,17 @@ export default function PlannedCourse({ course, quarter, warning }: {
           </p>
         )}
       </div>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-5"
-        onClick={() => changePlan(plan.removeCourse(quarter, course.code))}
-        aria-label={`Remove ${course.code} from ${quarterLabel(quarter)}`}
-      >
-        <X />
-      </Button>
+      {!locked && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-5"
+          onClick={() => changePlan(plan.removeCourse(quarter, course.code))}
+          aria-label={`Remove ${course.code} from ${quarterLabel(quarter)}`}
+        >
+          <X />
+        </Button>
+      )}
     </li>
   );
 }

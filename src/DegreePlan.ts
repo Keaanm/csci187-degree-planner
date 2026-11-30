@@ -12,6 +12,24 @@ export function quarterLabel(quarter: number): string {
   return `Year ${year} ${TERMS[quarter % TERMS.length]}`;
 }
 
+// The day a quarter ends, for a student who started in Fall of startYear: Dec 15 (Fall),
+// Mar 25 (Winter) or Jun 15 (Spring) of its school year. The server uses the same dates.
+export function quarterEnd(startYear: number, quarter: number): Date {
+  const fallYear = startYear + Math.floor(quarter / TERMS.length);
+  if (quarter % TERMS.length === 0) return new Date(fallYear, 11, 15);
+  if (quarter % TERMS.length === 1) return new Date(fallYear + 1, 2, 25);
+  return new Date(fallYear + 1, 5, 15);
+}
+
+// The last quarter that has ended by `today` (from its last day on), or null if none has.
+export function lastEndedQuarter(startYear: number, today: Date): number | null {
+  let last: number | null = null;
+  for (let q = 0; q < QUARTER_COUNT; q++) {
+    if (today >= quarterEnd(startYear, q)) last = q;
+  }
+  return last;
+}
+
 export interface PrerequisiteWarning {
   course: Course;
   quarter: number;

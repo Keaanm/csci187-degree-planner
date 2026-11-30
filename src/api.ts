@@ -20,6 +20,8 @@ export class ApiError extends Error {
 export interface Student {
   email: string;
   startYear: number;
+  // The last quarter whose results the student confirmed, or null (see PATCH /api/me).
+  confirmedThrough?: number | null;
 }
 
 export interface SignUp {
@@ -95,6 +97,16 @@ export async function fetchMe(fetchFn: Fetch = fetch): Promise<Student | null> {
   const response = await fetchFn('/api/me');
   if (response.status === 401) return null;
   return readJson<Student>(response);
+}
+
+// Confirms every quarter through `confirmedThrough` using one plan's courses and results.
+// The server copies those quarters into the student's other plans.
+export async function confirmQuarters(
+  confirmedThrough: number,
+  planId: number,
+  fetchFn: Fetch = fetch,
+): Promise<Student> {
+  return readJson<Student>(await sendJson(fetchFn, 'PATCH', '/api/me', { confirmedThrough, planId }));
 }
 
 export async function signUp(details: SignUp, fetchFn: Fetch = fetch): Promise<Student> {
