@@ -59,7 +59,7 @@ With the app running, `npm run demo` makes `demo.student@scu.edu` (password `pla
 - the University Core met with credit
 - the rest of the major planned in Year 3, so the plan finishes a year early
 
-A second plan, "Study abroad, Fall 2026", leaves that quarter empty for a semester in Barcelona. The script only uses the API, so it works on any database; run it once per database.
+A second plan, "Study abroad, Fall 2026", leaves that quarter empty for a quarter in Barcelona. The script only uses the API, so it works on any database; run it once per database.
 
 ### Windows
 
