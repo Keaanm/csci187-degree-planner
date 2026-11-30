@@ -11,6 +11,7 @@ import SaveStatus from '../src/components/SaveStatus';
 import { usePlan } from '../src/PlanContext';
 import { createQueryClient } from '../src/queries';
 import { ACCOUNT, fakeBackend } from './fakeBackend';
+import { currentPlan, openPlan, planAction, planButton, planMenuItem, planNames } from './menus';
 
 const DELAY = 100;
 const CSCI_10 = { code: 'CSCI 10', quarter: 0, status: 'completed' };
@@ -49,13 +50,6 @@ function renderSwitcher() {
   );
 }
 
-const picker = () => screen.findByRole('combobox', { name: 'Plan' }) as Promise<HTMLSelectElement>;
-const optionNames = async () => [...(await picker()).options].map((o) => o.text);
-const openPlan = async (name: string) => {
-  const select = await picker();
-  const option = [...select.options].find((o) => o.text === name);
-  fireEvent.change(select, { target: { value: option?.value } });
-};
 const courses = (text: string) => screen.findByText(text, { selector: 'output' });
 const dialog = () => screen.findByRole('dialog');
 const click = (name: string, within_?: HTMLElement) =>
@@ -71,8 +65,8 @@ describe('switching plans', () => {
   it('opens the oldest plan first and lists every plan', async () => {
     fakeBackend({ saved: { lastSaved: '2026-11-01T18:00:00.000Z', courses: [CSCI_10] }, extraPlans: [{ name: 'Abroad' }] });
     renderSwitcher();
-    expect(await optionNames()).toEqual(['Main plan', 'Abroad']);
-    expect((await picker()).selectedOptions[0].text).toBe('Main plan');
+    expect(await planNames()).toEqual(['Main plan', 'Abroad']);
+    expect((await currentPlan())).toBe('Main plan');
     expect(await courses('CSCI 10')).toBeTruthy();
   });
 
@@ -89,7 +83,7 @@ describe('switching plans', () => {
     renderSwitcher();
     await courses('no courses');
     await openPlan('Abroad');
-    await waitFor(async () => expect((await picker()).selectedOptions[0].text).toBe('Abroad'));
+    await waitFor(async () => expect((await currentPlan())).toBe('Abroad'));
     click('Add CSCI 60');
     await screen.findByText(/^Saved /, {}, { timeout: 2000 });
     expect(backend.requests).toContain('PUT /api/me/plans/2');
@@ -118,7 +112,7 @@ describe('switching plans', () => {
     await openPlan('Abroad');
     click('Stay on this plan', await dialog());
     expect(await courses('CSCI 60')).toBeTruthy();
-    expect((await picker()).selectedOptions[0].text).toBe('Main plan');
+    expect((await currentPlan())).toBe('Main plan');
   });
 
   it('remembers the open plan for next time', async () => {
@@ -137,12 +131,12 @@ describe('making plans', () => {
     const backend = fakeBackend({ saved: { lastSaved: '2026-11-01T18:00:00.000Z', courses: [CSCI_10] } });
     renderSwitcher();
     await courses('CSCI 10');
-    click('New plan');
+    await planAction('New plan…');
     fireEvent.change(within(await dialog()).getByLabelText('Name'), { target: { value: '  What if I study abroad ' } });
     click('Make plan', await dialog());
     expect(await courses('no courses')).toBeTruthy();
-    expect(await optionNames()).toEqual(['Main plan', 'What if I study abroad']);
-    expect((await picker()).selectedOptions[0].text).toBe('What if I study abroad');
+    expect(await planNames()).toEqual(['Main plan', 'What if I study abroad']);
+    expect((await currentPlan())).toBe('What if I study abroad');
     expect(backend.posts.at(-1)).toEqual({ url: '/api/me/plans', body: { name: 'What if I study abroad', programId: 2 } });
   });
 
@@ -150,12 +144,12 @@ describe('making plans', () => {
     const backend = fakeBackend({ saved: { lastSaved: '2026-11-01T18:00:00.000Z', courses: [CSCI_10] } });
     renderSwitcher();
     await courses('CSCI 10');
-    click('New plan');
+    await planAction('New plan…');
     const form = await dialog();
     fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Copy' } });
     fireEvent.click(within(form).getByLabelText('A copy of “Main plan”'));
     click('Make plan', form);
-    await waitFor(async () => expect((await picker()).selectedOptions[0].text).toBe('Copy'));
+    await waitFor(async () => expect((await currentPlan())).toBe('Copy'));
     expect(await courses('CSCI 10')).toBeTruthy();
     expect(backend.posts.at(-1)).toEqual({ url: '/api/me/plans', body: { name: 'Copy', programId: 2, copyFrom: 1 } });
   });
@@ -165,13 +159,13 @@ describe('making plans', () => {
     renderSwitcher();
     await courses('no courses');
     click('Add CSCI 60');
-    click('New plan');
+    await planAction('New plan…');
     const form = await dialog();
     fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Copy' } });
     fireEvent.click(within(form).getByLabelText('A copy of “Main plan”'));
     click('Make plan', form);
     expect(await screen.findByText('Saving your changes first…')).toBeTruthy();
-    await waitFor(async () => expect((await picker()).selectedOptions[0].text).toBe('Copy'), { timeout: 3000 });
+    await waitFor(async () => expect((await currentPlan())).toBe('Copy'), { timeout: 3000 });
     expect(await courses('CSCI 60')).toBeTruthy();
     expect(backend.plans()[1].courses).toEqual([{ code: 'CSCI 60', quarter: 1, status: 'planned' }]);
   });
@@ -182,7 +176,7 @@ describe('making plans', () => {
     await courses('CSCI 10');
     click('Add CSCI 60');
     await screen.findByText(/Couldn't save/, {}, { timeout: 2000 });
-    click('New plan');
+    await planAction('New plan…');
     const form = await dialog();
     fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Copy' } });
     fireEvent.click(within(form).getByLabelText('A copy of “Main plan”'));
@@ -195,8 +189,8 @@ describe('making plans', () => {
   it('needs a name', async () => {
     const backend = fakeBackend();
     renderSwitcher();
-    await picker();
-    click('New plan');
+    await planButton();
+    await planAction('New plan…');
     click('Make plan', await dialog());
     expect(await screen.findByText('Give the plan a name')).toBeTruthy();
     expect(backend.posts).toEqual([]);
@@ -206,17 +200,17 @@ describe('making plans', () => {
 describe('a new plan that gets a deleted plan\'s id (#22)', () => {
   // The server reuses the id of the newest plan after it's deleted.
   const makeAndOpen = async (name: string, copy = false) => {
-    click('New plan');
+    await planAction('New plan…');
     const form = await dialog();
     fireEvent.change(within(form).getByLabelText('Name'), { target: { value: name } });
     if (copy) fireEvent.click(within(form).getByLabelText('A copy of “Main plan”'));
     click('Make plan', form);
-    await waitFor(async () => expect((await picker()).selectedOptions[0].text).toBe(name));
+    await waitFor(async () => expect((await currentPlan())).toBe(name));
   };
   const deleteOpenPlan = async () => {
-    click('Delete');
+    await planAction('Delete…');
     click('Delete plan', await dialog());
-    await waitFor(async () => expect((await picker()).selectedOptions[0].text).toBe('Main plan'));
+    await waitFor(async () => expect((await currentPlan())).toBe('Main plan'));
   };
 
   it("starts empty instead of showing the deleted plan's courses", async () => {
@@ -252,13 +246,13 @@ describe('plans changed in another tab', () => {
   it('shows plans made and deleted in another tab when the window comes back into focus', async () => {
     const backend = fakeBackend({ extraPlans: [{ name: 'Abroad' }] });
     renderSwitcher();
-    expect(await optionNames()).toEqual(['Main plan', 'Abroad']);
+    expect(await planNames()).toEqual(['Main plan', 'Abroad']);
     backend.plans().splice(1, 1, { planId: 9, name: 'Made elsewhere', programId: null, lastSaved: null, courses: [] });
     act(() => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);
     });
-    await waitFor(async () => expect(await optionNames()).toEqual(['Main plan', 'Made elsewhere']));
+    await waitFor(async () => expect(await planNames()).toEqual(['Main plan', 'Made elsewhere']));
     focusManager.setFocused(undefined);
   });
 
@@ -270,7 +264,7 @@ describe('plans changed in another tab', () => {
     backend.plans().splice(1, 1);  // deleted in another tab
     click('Add CSCI 60');
     expect(await courses('CSCI 10')).toBeTruthy();
-    expect(await optionNames()).toEqual(['Main plan']);
+    expect(await planNames()).toEqual(['Main plan']);
     expect(backend.plans()[0].courses).toEqual([CSCI_10]);
   });
 });
@@ -279,8 +273,8 @@ describe('plan names', () => {
   it('counts an emoji as one character, like the server', async () => {
     const backend = fakeBackend();
     renderSwitcher();
-    await picker();
-    click('Rename');
+    await planButton();
+    await planAction('Rename…');
     const name = within(await dialog()).getByLabelText('Name');
     fireEvent.change(name, { target: { value: '🎓'.repeat(61) } });
     click('Rename', await dialog());
@@ -295,19 +289,20 @@ describe('renaming and deleting plans', () => {
   it('renames the open plan', async () => {
     const backend = fakeBackend();
     renderSwitcher();
-    await picker();
-    click('Rename');
+    await planButton();
+    await planAction('Rename…');
     fireEvent.change(within(await dialog()).getByLabelText('Name'), { target: { value: 'Plan A' } });
     click('Rename', await dialog());
-    await waitFor(async () => expect(await optionNames()).toEqual(['Plan A']));
+    await waitFor(async () => expect(await planNames()).toEqual(['Plan A']));
     expect(backend.plans()[0].name).toBe('Plan A');
   });
 
   it("can't delete the only plan", async () => {
     fakeBackend();
     renderSwitcher();
-    await picker();
-    expect((screen.getByRole('button', { name: 'Delete' }) as HTMLButtonElement).disabled).toBe(true);
+    const remove = await planMenuItem('Delete…');
+    expect(remove.getAttribute('aria-disabled')).toBe('true');
+    expect(remove.textContent).toContain('Your only plan');
   });
 
   it('asks before deleting, then opens the oldest plan left', async () => {
@@ -315,17 +310,17 @@ describe('renaming and deleting plans', () => {
     localStorage.setItem(`degreePlanner.openPlan.${ACCOUNT.email}`, '2');  // Main plan is never loaded
     renderSwitcher();
     await courses('MATH 11');
-    click('Delete');
+    await planAction('Delete…');
     const confirm = await dialog();
     expect(within(confirm).getByText('Delete “Abroad”?')).toBeTruthy();
     click('Keep it', confirm);
     expect(backend.plans()).toHaveLength(2);
-    click('Delete');
+    await planAction('Delete…');
     loadingShown = 0;
     click('Delete plan', await dialog());
     expect(await courses('CSCI 10')).toBeTruthy();
     expect(loadingShown).toBe(0);  // straight from one plan to the other
-    expect(await optionNames()).toEqual(['Main plan']);
+    expect(await planNames()).toEqual(['Main plan']);
     expect(backend.plans().map((p) => p.name)).toEqual(['Main plan']);
   });
 });

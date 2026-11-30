@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import Field from '@/components/Field';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { CREDIT_KINDS, CREDIT_KIND_LABELS, MAX_CREDITS, creditProblem } from '@/DegreePlan';
 import type { CreditKind } from '@/DegreePlan';
 import { usePlan } from '@/PlanContext';
@@ -27,19 +28,30 @@ export default function OtherCredit() {
   const full = plan.credits.length >= MAX_CREDITS;
 
   return (
-    <Card className="gap-3">
+    <Card className="gap-3 py-4">
       <CardHeader>
         <CardTitle>Other credit</CardTitle>
         <CardDescription>
-          AP, transfer and study abroad credit, and Core or elective classes that aren't in the course list.
+          AP, transfer and study abroad credit, and classes that aren't in the course list.
           {plan.credits.length > 0 && ` ${plan.creditUnits()} units in all.`}
         </CardDescription>
+        <CardAction>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={full}
+            title={full ? `A plan can have at most ${MAX_CREDITS} credits` : undefined}
+            onClick={() => setAdding(true)}
+          >
+            <Plus /> Add credit
+          </Button>
+        </CardAction>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent>
         {plan.credits.length === 0 ? (
           <p className="text-sm text-muted-foreground">No other credit yet.</p>
         ) : (
-          <ul className="space-y-1.5">
+          <ul className="grid gap-1.5 sm:grid-cols-2">
             {plan.credits.map((credit, i) => {
               const toward = requirements.find((r) => r.requirementId === credit.requirementId);
               return (
@@ -67,15 +79,6 @@ export default function OtherCredit() {
             })}
           </ul>
         )}
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={full}
-          title={full ? `A plan can have at most ${MAX_CREDITS} credits` : undefined}
-          onClick={() => setAdding(true)}
-        >
-          Add credit
-        </Button>
         {adding && <CreditDialog onClose={() => setAdding(false)} />}
       </CardContent>
     </Card>
@@ -107,7 +110,6 @@ export function CreditDialog({ requirementId = null, onClose }: { requirementId?
     onClose();
   };
 
-  const select = 'h-9 w-full rounded-md border bg-background px-2 text-sm';
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogContent>
@@ -117,13 +119,13 @@ export function CreditDialog({ requirementId = null, onClose }: { requirementId?
             <DialogDescription>It counts as completed, and as one course toward the requirement you pick.</DialogDescription>
           </DialogHeader>
           <Field label="Kind">
-            <select className={select} value={kind} onChange={(e) => setKind(e.target.value as CreditKind)}>
+            <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as CreditKind)}>
               {CREDIT_KINDS.map((k) => (
-                <option key={k} value={k}>
+                <NativeSelectOption key={k} value={k}>
                   {CREDIT_KIND_LABELS[k]}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           </Field>
           <Field label="Description">
             <Input
@@ -138,14 +140,14 @@ export function CreditDialog({ requirementId = null, onClose }: { requirementId?
             <Input type="number" min={1} max={60} step={1} value={units} onChange={(e) => setUnits(e.target.value)} />
           </Field>
           <Field label="Counts toward">
-            <select className={select} value={toward} onChange={(e) => setToward(e.target.value)}>
-              <option value="">No requirement</option>
+            <NativeSelect value={toward} onChange={(e) => setToward(e.target.value)}>
+              <NativeSelectOption value="">No requirement</NativeSelectOption>
               {requirements.map((r) => (
-                <option key={r.requirementId} value={String(r.requirementId)}>
+                <NativeSelectOption key={r.requirementId} value={String(r.requirementId)}>
                   {r.description}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           </Field>
           {touched && problem && (
             <p className="text-sm text-destructive" role="alert">

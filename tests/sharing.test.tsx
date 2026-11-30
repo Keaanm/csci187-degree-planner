@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { createQueryClient } from '../src/queries';
 import { fakeBackend } from './fakeBackend';
+import { planAction, planMenuItem } from './menus';
 
 function renderAt(path: string) {
   window.history.pushState({}, '', path);
@@ -32,8 +33,8 @@ describe('sharing a plan', () => {
     const writeText = vi.fn(async () => {});
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
     renderAt('/');
-    fireEvent.click(await screen.findByRole('button', { name: 'Share' }));
-    expect(dialog().getByText('The link is off.')).toBeTruthy();
+    await planAction('Share…');
+    expect((await screen.findByRole('dialog')) && dialog().getByText('The link is off.')).toBeTruthy();
     fireEvent.click(dialog().getByRole('button', { name: 'Turn on link' }));
 
     const link = (await dialog().findByRole('textbox', { name: 'Share link' })) as HTMLInputElement;
@@ -47,17 +48,19 @@ describe('sharing a plan', () => {
     expect(dialog().queryByRole('textbox', { name: 'Share link' })).toBeNull();
     expect(backend.requests).toContain('DELETE /api/me/plans/1/share');
     fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
-    expect(screen.getByRole('button', { name: 'Share' })).toBeTruthy();
+    expect((await planMenuItem('Share…')).textContent?.trim()).toBe('Share…');
   });
 
   it('shows the same link again for a plan that is already shared', async () => {
     fakeBackend();
     renderAt('/');
-    fireEvent.click(await screen.findByRole('button', { name: 'Share' }));
-    fireEvent.click(dialog().getByRole('button', { name: 'Turn on link' }));
+    await planAction('Share…');
+    fireEvent.click((await screen.findByRole('dialog')) && dialog().getByRole('button', { name: 'Turn on link' }));
     await dialog().findByRole('textbox', { name: 'Share link' });
     fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Shared' }));
+    // The menu says the plan is shared.
+    await planAction('Sharing…');
+    await screen.findByRole('dialog');
     expect(((await dialog().findByRole('textbox', { name: 'Share link' })) as HTMLInputElement).value).toContain(TOKEN);
   });
 });
@@ -77,8 +80,8 @@ describe('the shared page', () => {
     // The owner turns the link on and logs out; the visitor only has the link.
     const owner = fakeBackend({ saved });
     renderAt('/');
-    fireEvent.click(await screen.findByRole('button', { name: 'Share' }));
-    fireEvent.click(dialog().getByRole('button', { name: 'Turn on link' }));
+    await planAction('Share…');
+    fireEvent.click((await screen.findByRole('dialog')) && dialog().getByRole('button', { name: 'Turn on link' }));
     await dialog().findByRole('textbox', { name: 'Share link' });
     owner.endSession();
     cleanup();
@@ -90,7 +93,7 @@ describe('the shared page', () => {
     expect(year1.getByRole('img', { name: 'Failed' })).toBeTruthy();
     expect(year1.getByRole('img', { name: 'Completed' })).toBeTruthy();
     expect(screen.getByText('AP Calculus BC')).toBeTruthy();
-    expect(screen.getByText(/This plan's last course is in Year 2 Fall \(Fall 2026\)/)).toBeTruthy();
+    expect(screen.getByText(/Finishes Fall 2026 \(Year 2 Fall\)/)).toBeTruthy();
     // Nothing on it can change the plan.
     expect(screen.queryByRole('button', { name: /Add|Remove|Rename|Delete|Share|status/ })).toBeNull();
     expect(screen.queryByText('Log in')).toBeNull();

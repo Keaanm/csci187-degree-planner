@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import PlansProvider from '../src/components/PlansProvider';
 import PlanPage from '../src/pages/PlanPage';
 import { ACCOUNT, fakeBackend } from './fakeBackend';
+import { setStatus } from './menus';
 import type { SavedPlan } from './fakeBackend';
 
 function renderPage(saved?: SavedPlan) {
@@ -37,7 +38,7 @@ afterEach(() => {
 describe('plan page', () => {
   it('tells a new student where to start', async () => {
     renderPage();
-    expect(await screen.findByText(/Start by adding the courses you have already taken/)).toBeTruthy();
+    expect(await screen.findByText(/Start by adding the courses you've already taken/)).toBeTruthy();
     expect(screen.getByText('0 of 27 requirements completed')).toBeTruthy();
   });
 
@@ -46,11 +47,11 @@ describe('plan page', () => {
       lastSaved: '2026-11-01T18:00:00.000Z',
       courses: [{ code: 'CHEM 11', quarter: 0, status: 'planned' }],
     });
-    const toggle = await screen.findByRole('button', { name: 'CHEM 11 status: Planned' });
+    await screen.findByRole('button', { name: 'CHEM 11 status: Planned' });
     expect(within(requirement('Natural science (one course)')).getByText('Covered by your plan')).toBeTruthy();
 
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-label')).toBe('CHEM 11 status: Completed');
+    await setStatus('CHEM 11', 'Completed');
+    expect(screen.getByRole('button', { name: 'CHEM 11 status: Completed' })).toBeTruthy();
     expect(screen.getByText('1 of 27 requirements completed')).toBeTruthy();
     expect(screen.getByText(/5 units completed/)).toBeTruthy();
     expect(within(requirement('Natural science (one course)')).getByText('Completed')).toBeTruthy();
@@ -115,7 +116,7 @@ describe('plan page', () => {
     expect(within(course).getByRole('alert').textContent).toBe('Take CSCI 10 in an earlier quarter first');
   });
 
-  it('sums units completed, planned and not planned yet', async () => {
+  it('sums units completed, planned and still to go, out of the 175 to graduate', async () => {
     renderPage({
       lastSaved: '2026-11-01T18:00:00.000Z',
       courses: [
@@ -125,21 +126,18 @@ describe('plan page', () => {
     });
     expect(await screen.findByText(/5 units completed/)).toBeTruthy();
     expect(screen.getByText(/4 planned/)).toBeTruthy();
-    expect(screen.getByText('93 not planned yet, of the 102 units these requirements need')).toBeTruthy();
+    expect(screen.getByText('166 to go, of 175')).toBeTruthy();
   });
 
   it('says when the plan finishes and what it still needs to graduate', async () => {
     renderPage();
-    expect(
-      await screen.findByText(
-        'This plan has no courses yet. Not done yet: 27 requirements not covered, and 175 more units needed to reach 175.',
-      ),
-    ).toBeTruthy();
+    expect(await screen.findByText('No courses yet · 27 requirements and 175 units to go')).toBeTruthy();
     cleanup();
     renderPage({ lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 5, status: 'planned' }] });
     // ACCOUNT started in Fall 2025.
-    expect(await screen.findByText(/This plan's last course is in Year 2 Spring \(Spring 2027\)\./)).toBeTruthy();
-    expect(screen.getByText(/170 more units needed/)).toBeTruthy();
+    expect(
+      await screen.findByText('Finishes Spring 2027 (Year 2 Spring) · 27 requirements and 170 units to go'),
+    ).toBeTruthy();
   });
 
   it('shows the save status on the plan page', async () => {

@@ -2,13 +2,19 @@ import { Circle, CircleCheck, CircleX, TriangleAlert, X } from 'lucide-react';
 import AddToPlan from '@/components/AddToPlan';
 import CourseLink from '@/components/CourseLink';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import type { Course } from '@/Course';
 import { quarterLabel } from '@/DegreePlan';
 import type { CourseStatus, PrerequisiteWarning } from '@/DegreePlan';
 import { usePlan } from '@/PlanContext';
 
-// Clicking the status circle goes planned → completed → failed → planned.
-const NEXT: Record<CourseStatus, CourseStatus> = { planned: 'completed', completed: 'failed', failed: 'planned' };
 const LABEL: Record<CourseStatus, string> = { planned: 'Planned', completed: 'Completed', failed: 'Failed' };
 
 // `locked` is for a confirmed quarter: its results change with "Change results" instead.
@@ -20,31 +26,44 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
 }) {
   const { plan, changePlan } = usePlan();
   const status = plan.statusIn(quarter, course.code);
-  const next = NEXT[status];
   // A failed attempt that was retaken later stays failed, so the plan follows the retake rule.
   const retake = plan.attempts(course.code).find((a) => a.quarter > quarter);
   const failed = status === 'failed';
 
   return (
     <li className="flex items-start gap-2 rounded-md border p-2 text-sm">
-      <button
-        type="button"
-        className="mt-0.5 shrink-0 rounded-full disabled:cursor-not-allowed"
-        aria-label={`${course.code} status: ${LABEL[status]}`}
-        title={
-          retake
-            ? `Failed. Retaken in ${quarterLabel(retake.quarter)}.`
-            : locked
-              ? `${LABEL[status]}. Confirmed; use “Change results” to change it.`
-              : `${LABEL[status]}. Click to mark as ${LABEL[next].toLowerCase()}.`
-        }
-        disabled={!!retake || locked}
-        onClick={() => changePlan(plan.setStatus(quarter, course.code, next))}
-      >
-        {status === 'completed' && <CircleCheck className="size-4 text-green-600" />}
-        {status === 'failed' && <CircleX className="size-4 text-destructive" />}
-        {status === 'planned' && <Circle className="size-4 text-muted-foreground hover:text-foreground" />}
-      </button>
+      {/* Not modal, so the plan behind it doesn't jump while it's open. */}
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger
+          className="mt-0.5 shrink-0 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed"
+          aria-label={`${course.code} status: ${LABEL[status]}`}
+          title={
+            retake
+              ? `Failed. Retaken in ${quarterLabel(retake.quarter)}.`
+              : locked
+                ? `${LABEL[status]}. Confirmed; use “Change results” to change it.`
+                : `${LABEL[status]}. Click to change.`
+          }
+          disabled={!!retake || locked}
+        >
+          {status === 'completed' && <CircleCheck className="size-4 text-green-600" />}
+          {status === 'failed' && <CircleX className="size-4 text-destructive" />}
+          {status === 'planned' && <Circle className="size-4 text-muted-foreground hover:text-foreground" />}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuLabel>{course.code}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={status}
+            onValueChange={(next) => changePlan(plan.setStatus(quarter, course.code, next as CourseStatus))}
+          >
+            {(['planned', 'completed', 'failed'] as const).map((s) => (
+              <DropdownMenuRadioItem key={s} value={s}>
+                {LABEL[s]}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <div className="min-w-0 flex-1">
         <CourseLink code={course.code} /> <span className="text-xs text-muted-foreground">{course.units}u</span>
         <div className={`truncate text-xs text-muted-foreground ${failed ? 'line-through' : ''}`} title={course.title}>

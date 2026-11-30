@@ -114,7 +114,8 @@ describe('confirming results', () => {
     expect(fall.queryByRole('button', { name: 'Add a course to Year 1 Fall' })).toBeNull();
     expect(fall.queryByRole('button', { name: 'Remove CSCI 10 from Year 1 Fall' })).toBeNull();
     expect((fall.getByRole('button', { name: 'CSCI 10 status: Failed' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(fall.getAllByText(/Confirmed ·/)).toHaveLength(3);
+    // The year and each of its quarters say so. It stays open, since the student just confirmed it.
+    expect(fall.getAllByText(/Confirmed ·/)).toHaveLength(4);
     expect(within(year(2)).getByRole('button', { name: 'Add a course to Year 2 Fall' })).toBeTruthy();
     expect(within(year(2)).getByRole('button', { name: 'Remove CSCI 60 from Year 2 Fall' })).toBeTruthy();
 
@@ -176,5 +177,21 @@ describe('confirming results', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(backend.plans()[0].courses).toEqual([{ code: 'CSCI 10', quarter: 0, status: 'failed' }]);
     expect(backend.requests.filter((r) => r === 'PATCH /api/me')).toHaveLength(2);
+  });
+
+  it('folds a confirmed year into one line that opens on click', async () => {
+    fakeBackend({
+      confirmedThrough: 2,
+      saved: { lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 0, status: 'completed' }] },
+    });
+    renderPlan(SUMMER_2026);
+    const toggle = await screen.findByRole('button', { name: 'Year 1, confirmed' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(within(year(1)).getByText('Confirmed · 5 units')).toBeTruthy();
+    expect(within(year(1)).queryByText('CSCI 10')).toBeNull();
+    fireEvent.click(toggle);
+    expect(within(year(1)).getByRole('button', { name: 'CSCI 10 status: Completed' })).toBeTruthy();
+    // A year that isn't confirmed has no fold.
+    expect(screen.queryByRole('button', { name: 'Year 2, confirmed' })).toBeNull();
   });
 });

@@ -250,7 +250,7 @@ describe('accounts', () => {
     type('Password', 'a long password');
     type('First quarter at SCU', '2025');
     submit('Create account');
-    expect(await screen.findByText(/Start by adding the courses you have already taken/)).toBeTruthy();
+    expect(await screen.findByText(/Start by adding the courses you've already taken/)).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Year 1' })).queryByText('CSCI 10')).toBeNull();
     expect(screen.queryByText(/You were logged out/)).toBeNull();
   });

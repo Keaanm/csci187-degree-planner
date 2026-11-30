@@ -11,6 +11,7 @@ import PlanSummary from '../src/components/PlanSummary';
 import PlanSwitcher from '../src/components/PlanSwitcher';
 import RequirementsPanel from '../src/components/RequirementsPanel';
 import { ACCOUNT, fakeBackend } from './fakeBackend';
+import { openPlan } from './menus';
 
 function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -63,8 +64,8 @@ describe('choosing an emphasis', () => {
     expect(has('Software emphasis')).toBe(true);
     expect(has('Lower-division computer science')).toBe(true);
     expect(has('Security emphasis')).toBe(false);
-    // The University Core is checked for every plan.
-    expect(has('Core: Ethics')).toBe(true);
+    // The University Core is checked for every plan, in its own group.
+    expect(screen.getByRole('button', { name: /^University Core, 0 of 20 completed/ })).toBeTruthy();
     expect(screen.getByText(/0 of 27 requirements completed/)).toBeTruthy();
   });
 
@@ -91,14 +92,11 @@ describe('choosing an emphasis', () => {
     fakeBackend({ programId: 2, extraPlans: [{ name: 'Data' }] });
     renderPanel();
     await emphasis();
-    // Opening a plan remounts the picker, so it's looked up again each time.
-    const openPlan = async (planId: string) =>
-      fireEvent.change(await screen.findByRole('combobox', { name: 'Plan' }), { target: { value: planId } });
-    await openPlan('2');
+    await openPlan('Data');
     await waitFor(async () => expect((await emphasis()).selectedOptions[0].text).toBe('Choose an emphasis'));
     await choose('Data Science');
     await waitFor(() => expect(has('Data Science emphasis')).toBe(true));
-    await openPlan('1');
+    await openPlan('Main plan');
     await waitFor(() => expect(has('Software emphasis')).toBe(true));
     await waitFor(async () => expect((await emphasis()).selectedOptions[0].text).toBe('Software'));
     expect(has('Data Science emphasis')).toBe(false);

@@ -26,7 +26,12 @@ export default function CoursePicker({ label, onPick }: { label: string; onPick:
   return (
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="w-full justify-start text-muted-foreground" aria-label={label}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full justify-start border border-dashed text-muted-foreground"
+          aria-label={label}
+        >
           <Plus /> Add course
         </Button>
       </PopoverTrigger>

@@ -1,40 +1,87 @@
+import { useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import EmphasisPicker from '@/components/EmphasisPicker';
 import RequirementItem from '@/components/RequirementItem';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import type { RequirementProgress } from '@/DegreePlan';
 import { usePlan } from '@/PlanContext';
+import { usePlans } from '@/PlansContext';
 import { usePlanRequirements, usePrograms } from '@/queries';
 
+// The plan's requirements in three groups (the major, the emphasis, the University Core),
+// each with how many are completed. Every group can be folded away; the Core, a long list
+// met with other credit, starts folded.
 export default function RequirementsPanel() {
   const requirements = usePlanRequirements();
   const programs = usePrograms();
+  const { openPlan } = usePlans();
   const { plan } = usePlan();
-  const core = new Set(programs.filter((p) => p.kind === 'core').map((p) => p.programId));
   const progress = plan.requirementProgress(requirements);
-  const major = progress.filter((p) => !core.has(p.requirement.programId ?? -1));
-  const university = progress.filter((p) => core.has(p.requirement.programId ?? -1));
-  const item = (p: (typeof progress)[number]) => <RequirementItem key={p.requirement.description} progress={p} />;
+  const kindOf = (p: RequirementProgress) => programs.find((g) => g.programId === p.requirement.programId)?.kind;
+  const emphasis = programs.find((p) => p.programId === openPlan.programId);
+  const completed = progress.filter((p) => p.state === 'completed').length;
+  const covered = progress.filter((p) => p.state === 'planned').length;
 
   return (
-    <Card className="gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+    // On wide screens the panel is always the window's height, beside the plan: opening or
+    // closing a group never changes its size, and only the groups scroll.
+    <Card className="gap-4 lg:sticky lg:top-16 lg:h-[calc(100vh-5rem)] lg:overflow-hidden">
       <CardHeader>
         <CardTitle>Requirements</CardTitle>
+        <CardDescription>
+          {completed} of {progress.length} requirements completed
+          {covered > 0 && `, ${covered} more covered by your plan`}
+        </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
         <EmphasisPicker />
-        <ul className="space-y-4">{major.map(item)}</ul>
-        {university.length > 0 && (
-          <section aria-labelledby="university-core" className="space-y-3 border-t pt-4">
-            <h3 id="university-core" className="font-medium">
-              University Core{' '}
-              <span className="text-sm font-normal text-muted-foreground">
-                {university.filter((p) => p.state === 'completed').length} of {university.length} completed
-              </span>
-            </h3>
-            <p className="text-sm text-muted-foreground">Met with Core classes, AP or transfer credit, or study abroad.</p>
-            <ul className="space-y-4">{university.map(item)}</ul>
-          </section>
-        )}
+        <div className="space-y-4 lg:-mr-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-3">
+          <Group title="Major" items={progress.filter((p) => kindOf(p) === 'major')} />
+          {emphasis && (
+            <Group title={`${emphasis.name} emphasis`} items={progress.filter((p) => kindOf(p) === 'emphasis')} />
+          )}
+          <Group
+            title="University Core"
+            hint="Met with Core classes, AP or transfer credit, or study abroad."
+            items={progress.filter((p) => kindOf(p) === 'core')}
+            startOpen={false}
+          />
+        </div>
       </CardContent>
     </Card>
+  );
+}
+
+function Group({ title, hint, items, startOpen = true }: {
+  title: string;
+  hint?: string;
+  items: RequirementProgress[];
+  startOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(startOpen);
+  if (items.length === 0) return null;
+  const done = items.filter((p) => p.state === 'completed').length;
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className="border-t pt-3">
+      <CollapsibleTrigger className="flex w-full items-center gap-1.5 rounded-sm text-left text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <ChevronRight className={`size-4 text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`} />
+        {title}
+        <span className="ml-auto shrink-0 font-normal text-muted-foreground" aria-hidden="true">
+          {done}/{items.length}
+        </span>
+        <span className="sr-only">
+          , {done} of {items.length} completed
+        </span>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="space-y-3 pt-3">
+        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+        <ul className="space-y-3">
+          {items.map((p) => (
+            <RequirementItem key={p.requirement.description} progress={p} />
+          ))}
+        </ul>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
