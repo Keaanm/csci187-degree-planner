@@ -4,6 +4,32 @@ CSCI 187 Group 6: Darren Hu, Keaan Mirchandani, William Tran-Nguyen (Henry Packe
 
 Plan your 4-year schedule and track your progress toward the SCU Computer Science degree, with any of its four emphases. The app replaces PDF requirement sheets and hand-made spreadsheets: it checks prerequisites and checks off requirements for you.
 
+## What the app does
+
+- The B.S. in Computer Science with the Software, Algorithms and Complexity, Data Science or Security emphasis, chosen per plan. Our team preloads the courses and requirements, including the University Core's areas.
+- Student accounts. A student signs up with their email, a password and the fall they started at SCU, and their plans are saved to their account in the backend's SQLite database.
+- Several plans per student: make, copy, rename, delete and switch between them, for example to try a "what if".
+- Confirming which courses were passed once quarters end, which locks those quarters in every plan, and marking a course failed and retaking it later.
+- Other credit (AP, transfer, study abroad and other units) that can stand in for a course, like AP Calculus for MATH 11, and counts toward the University Core and the 175 units.
+- When the plan finishes, and whether it meets everything to graduate.
+- A course's chain of prerequisites as a graph.
+- A read-only link to a plan, for example for an advisor, that needs no login.
+
+## Documentation
+
+Everything for the final project is in [`docs/`](docs):
+
+| Document | Contents |
+| --- | --- |
+| [Proposal and interviews](docs/proposal-and-interviews.md) | The proposal, what we built against it, and the two interviews we ran before building |
+| [User requirements](docs/REQUIREMENTS.md) | What a student can do, as built, and what we left for later |
+| [Specifications](docs/SPECIFICATIONS.md) | Exactly how each feature behaves, including its error messages |
+| [CRC diagram](docs/crc-diagram-v6.png) | The domain classes ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fcrc-diagram-v6.drawio)) |
+| [ER diagram](docs/er-diagram-v4.png) | The database ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fer-diagram-v4.drawio)) |
+| [Usability tests](docs/usability-tests.md) | Our two usability tests: questions, notes, consent and what we learned |
+| [Demo video](docs/demo-video.md) | A 5-minute walkthrough |
+| [API.md](API.md) | Every backend route, its errors, and the database tables |
+
 ## Quick start
 
 1. Install the prerequisites (see [Prerequisites](#prerequisites)).
@@ -23,7 +49,7 @@ Plan your 4-year schedule and track your progress toward the SCU Computer Scienc
 
 4. Open http://localhost:5173 and create an account. Each account has its own plans.
 
-The first run takes about a minute while CMake downloads and builds the C++ dependencies. If the page says "Couldn't load data from the server", wait for the API to start, then click **Try again**.
+The first run takes about a minute while CMake downloads and builds the C++ dependencies. If the page says "Couldn't load this page", wait for the API to start, then click **Try again**.
 
 ## Prerequisites
 
@@ -59,7 +85,7 @@ With the app running, `npm run demo` makes `demo.student@scu.edu` (password `pla
 - the University Core met with credit
 - the rest of the major planned in Year 3, so the plan finishes a year early
 
-A second plan, "Study abroad, Fall 2026", leaves that quarter empty for a quarter in Barcelona. The script only uses the API, so it works on any database; run it once per database.
+A second plan, "Study abroad, Fall 2026", leaves that quarter free for a quarter abroad in Barcelona. The script only uses the API, so it works on any database; run it once per database.
 
 ### Windows
 
@@ -68,32 +94,6 @@ A second plan, "Study abroad, Fall 2026", leaves that quarter empty for a quarte
 1. Run `npm run server:build`.
 2. Start the API: `server\build\Release\degree_planner_server.exe --db server\degree_planner.db` (or `server\build\Debug\...`).
 3. In a second terminal, run `npm run dev:web`.
-
-## What the app does
-
-- The B.S. in Computer Science with the Software, Algorithms and Complexity, Data Science or Security emphasis, chosen per plan. Our team preloads the courses and requirements, including the University Core's areas.
-- Student accounts. A student signs up with their email, a password and the fall they started at SCU, and their plans are saved to their account in the backend's SQLite database.
-- Several plans per student: make, copy, rename, delete and switch between them, for example to try a "what if".
-- Confirming which courses were passed once quarters end, which locks those quarters in every plan, and marking a course failed and retaking it later.
-- Other credit (AP, transfer, study abroad and other units) that counts toward the University Core and the 175 units.
-- When the plan finishes, and whether it meets everything to graduate.
-- A course's chain of prerequisites as a graph.
-- A read-only link to a plan, for example for an advisor, that needs no login.
-
-## Documentation
-
-Everything for the final project is in [`docs/`](docs):
-
-| Document | Contents |
-| --- | --- |
-| [Proposal and interviews](docs/proposal-and-interviews.md) | The proposal, what we built against it, and the two interviews we ran before building |
-| [User requirements](docs/REQUIREMENTS.md) | What a student can do, as built, and what we left for later |
-| [Specifications](docs/SPECIFICATIONS.md) | Exactly how each feature behaves, including its error messages |
-| [CRC diagram](docs/crc-diagram-v6.png) | The domain classes ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fcrc-diagram-v6.drawio)) |
-| [ER diagram](docs/er-diagram-v4.png) | The database ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fer-diagram-v4.drawio)) |
-| [Usability tests](docs/usability-tests.md) | Our two usability tests: questions, notes, consent and what we learned |
-| [Demo video](docs/demo-video.md) | A 5-minute walkthrough |
-| [API.md](API.md) | Every backend route, its errors, and the database tables |
 
 ## Feedback we acted on
 
@@ -135,7 +135,9 @@ The `.drawio` files in `docs/` are the sources; the PNGs are exported from them.
 | `src/data/` | Preloaded course and requirement data (see [Course data](#course-data)) |
 | `server/src/` | C++ backend. `Database.cpp` creates and seeds the SQLite tables, `Routes.cpp` has the HTTP routes, `Auth.cpp` hashes passwords and makes session tokens, `main.cpp` starts the server |
 | `server/tests/api_test.cpp` | Starts the server with an in-memory database and calls every route |
-| `tests/` | Frontend unit tests. Files ending in `.test.ts` or `.test.tsx` run automatically |
+| `tests/` | Frontend unit tests. Files ending in `.test.ts` or `.test.tsx` run automatically, and `npm run build` type-checks them along with `src/`. `tests/fakeBackend.ts` stands in for the API |
+| `scripts/demo-account.mjs` | Makes the demo student (`npm run demo`) |
+| `docs/` | The final project's documents and diagrams (see [Documentation](#documentation)) |
 | `.github/workflows/ci.yml` | CI: builds and tests the frontend and the backend on every push and pull request |
 
 ## Course data
