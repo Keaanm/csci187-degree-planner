@@ -60,7 +60,8 @@ export default function FinishedQuarters({ today: todayProp }: { today?: Date })
       {editing && (
         <ConfirmDialog
           first={editing === 'all' ? 0 : confirmed + 1}
-          last={last}
+          // Never fewer quarters than already confirmed, even if this computer's clock is behind.
+          last={Math.max(last, confirmed)}
           onClose={() => setEditing(null)}
         />
       )}

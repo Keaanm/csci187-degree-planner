@@ -250,6 +250,22 @@ describe('confirming results', () => {
     expect(backend.requests.filter((r) => r === 'PATCH /api/me')).toHaveLength(2);
   });
 
+  it('never confirms fewer quarters than before, even if the computer\'s clock is behind', async () => {
+    fakeBackend({
+      confirmedThrough: 2,
+      saved: { lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 0, status: 'completed' }] },
+    });
+    // By this clock only Year 1 Winter has ended, but Year 1 Spring was already confirmed.
+    renderPlan(new Date(2026, 3, 1));
+    expect(await screen.findByText(/Results confirmed through Year 1 Spring/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Change results' }));
+    expect(within(dialog()).getByRole('region', { name: 'Year 1 Spring' })).toBeTruthy();
+    choose('CSCI 10 in Year 1 Fall', 'Failed');
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText(/Results confirmed through Year 1 Spring/)).toBeTruthy();
+  });
+
   it('folds a confirmed year into one line that opens on click', async () => {
     fakeBackend({
       confirmedThrough: 2,
