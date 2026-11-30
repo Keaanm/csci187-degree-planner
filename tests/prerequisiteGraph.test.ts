@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { Catalog } from '../src/Catalog';
 import { Course } from '../src/Course';
-import { NODE_WIDTH, prerequisiteGraph } from '../src/prerequisiteGraph';
+import { NODE_HEIGHT, NODE_WIDTH, prerequisiteGraph } from '../src/prerequisiteGraph';
 import { catalog as courses } from './catalog';
 
 const catalog = new Catalog(courses, []);
@@ -53,7 +53,38 @@ describe('prerequisite graph', () => {
       ['CSEN 12', 'CSCI 61'],
       ['CSEN 20', 'ECEN 120'],
     ]);
-    expect(groups[0].orX).not.toBe(groups[1].orX);
+    expect(groups[0].x).not.toBe(groups[1].x);
+  });
+
+  it('meets each course at a different point for each of its groups', () => {
+    // CSCI 62 needs CSCI 60, and CSCI 61 or CSEN 79: the arrow and the "or" don't meet.
+    for (const code of ['CSCI 62', 'CSCI 184', 'CSEN 177']) {
+      const groups = prerequisiteGraph(catalog, code).groups;
+      for (const target of new Set(groups.map((g) => g.target))) {
+        const xs = groups.filter((g) => g.target === target).map((g) => g.x);
+        expect(new Set(xs).size).toBe(xs.length);
+      }
+    }
+  });
+
+  it('never draws a line through a box', () => {
+    for (const code of ['CSCI 62', 'CSCI 183', 'CSCI 184', 'CSEN 177']) {
+      const graph = prerequisiteGraph(catalog, code);
+      for (const edge of graph.edges) {
+        // Every point between the first and last is a lane in a row the line passes.
+        for (const [x, y] of edge.points.slice(1, -1)) {
+          for (const n of graph.nodes) {
+            const inRow = y >= n.y && y <= n.y + NODE_HEIGHT;
+            expect(inRow && x > n.x && x < n.x + NODE_WIDTH).toBe(false);
+          }
+        }
+        // It starts at the bottom of its course and ends above the course it leads to.
+        const from = graph.nodes.find((n) => n.code === edge.from)!;
+        const to = graph.nodes.find((n) => n.code === edge.target)!;
+        expect(edge.points[0][1]).toBe(from.y + NODE_HEIGHT);
+        expect(edge.points.at(-1)![1]).toBeLessThanOrEqual(to.y);
+      }
+    }
   });
 
   it('skips prerequisites that are not offered, and stops at a loop', () => {
