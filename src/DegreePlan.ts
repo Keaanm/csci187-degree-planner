@@ -173,7 +173,7 @@ export class DegreePlan {
       problems.units = `Units must be a whole number from 1 to ${MAX_CREDIT_UNITS}`;
     }
     const code = credit.courseCode;
-    if (code !== null) {
+    if (code != null) {
       // One record per course: either it's in the plan or a credit stands in for it.
       if (!this.offered.some((c) => c.code === code)) problems.courseCode = `${code} isn't in the course list`;
       else if (this.creditFor(code)) problems.courseCode = `Another credit already counts as ${code}`;
