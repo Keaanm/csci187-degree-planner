@@ -47,3 +47,16 @@ describe('unknown addresses', () => {
     expect(await screen.findByRole('heading', { name: "This plan isn't shared" })).toBeTruthy();
   });
 });
+
+describe('loading fails', () => {
+  it("says the page couldn't load, in words for students, and loads it on Try again", async () => {
+    fakeBackend({ coursesFailures: 1 });
+    renderAt('/');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain("Couldn't load this page");
+    expect(alert.textContent).toContain("The server can't be reached (502)");
+    expect(alert.textContent).not.toMatch(/backend/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: 'My Plan' })).toBeTruthy();
+  });
+});

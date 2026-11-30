@@ -118,6 +118,16 @@ describe('plan page', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /^CSCI 10 status/ })).toBeNull());
   });
 
+  it('says when no course matches the search', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+    Element.prototype.scrollIntoView = () => {};
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a course to Year 1 Fall' }));
+    fireEvent.change(screen.getByPlaceholderText('Search courses…'), { target: { value: 'zzz' } });
+    expect(screen.getByText('No matching courses.')).toBeTruthy();
+    expect(within(screen.getByRole('listbox')).queryByRole('option')).toBeNull();
+  });
+
   it('only offers courses that are not in the plan yet', async () => {
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
     Element.prototype.scrollIntoView = () => {};

@@ -57,11 +57,19 @@ describe('course lookup page', () => {
     expect(card('CSCI 61')).toBeTruthy();
   });
 
+  it('says so when no course matches, instead of an empty list', async () => {
+    renderAt('/courses');
+    await screen.findByText('51 of 51 courses');
+    fireEvent.change(search(), { target: { value: 'underwater basket weaving' } });
+    expect(screen.getByText('No courses match “underwater basket weaving”. Try a course code like CSCI 61, or fewer words.')).toBeTruthy();
+    expect(screen.queryByText(/^0 of/)).toBeNull();
+  });
+
   it('shows which courses are completed or in the plan', async () => {
     renderAt('/courses');
     expect(within(await screen.findByRole('link', { name: cardName('CSCI 10') })).getByText('Completed')).toBeTruthy();
-    expect(within(card('CSCI 60')).getByText('In plan')).toBeTruthy();
-    expect(within(card('CSCI 61')).queryByText(/Completed|In plan/)).toBeNull();
+    expect(within(card('CSCI 60')).getByText('Planned')).toBeTruthy();
+    expect(within(card('CSCI 61')).queryByText(/Completed|Planned/)).toBeNull();
   });
 
   it('keeps the search when going to a course and back', async () => {

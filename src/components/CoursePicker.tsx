@@ -35,7 +35,8 @@ export default function CoursePicker({ label, onPick }: { label: string; onPick:
           <Plus /> Add course
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-96 p-0" align="start">
+      {/* At most 24rem, and never wider than a phone's screen. */}
+      <PopoverContent className="w-[min(24rem,calc(100vw-2rem))] p-0" align="start">
         {/* Filter with catalog.search so this matches the course lookup page. */}
         <Command shouldFilter={false}>
           <CommandInput placeholder="Search courses…" value={search} onValueChange={setSearch} />
