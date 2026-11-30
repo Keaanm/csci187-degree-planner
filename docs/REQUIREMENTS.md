@@ -2,54 +2,78 @@
 
 CSCI 187 Group 6: Darren Hu, Keaan Mirchandani, William Tran-Nguyen
 
-## MVP requirements
+What a student needs to do with the planner, not how it does it. [SPECIFICATIONS.md](SPECIFICATIONS.md) says exactly how each one works, and each specification names the requirements it serves.
 
-Each requirement names the specification in [SPECIFICATIONS.md](SPECIFICATIONS.md) that says exactly how it works.
+## Requirements
 
 The user should be able to:
 
-### Tracking progress
-1. Record which courses they have completed (spec 6)
-2. See which degree requirements they have completed and which remain (spec 5)
-3. See how many units they have completed and how many remain (spec 7)
+### Managing an account
+1. Create an account with their email, a password and the quarter they started at SCU
+2. Log in to see their plans from any visit
+3. Log out
+4. See only their own plans
+
+### Building a plan
+5. Add a course to a quarter of their 4-year plan
+6. Remove a course from their plan
+7. Be warned when a course is placed before its prerequisites
+8. Come back later and find their plan as they left it
+9. Choose their CS emphasis for a plan
 
 ### Finding courses
-1. Look up individual courses (spec 8)
-2. See course descriptions and prerequisites (spec 9)
-3. See which requirements the course satisfies (spec 9)
+10. Look up a course by its code, title or description
+11. See a course's description and prerequisites
+12. See which requirements a course satisfies
+13. See a course's whole chain of prerequisites
 
-### Building a 4-year plan
-1. Add courses to a quarter in their 4-year plan (specs 1 and 2)
-2. See which remaining requirements their planned courses satisfy (spec 5)
-3. Be warned when a course is placed before its prerequisites (spec 3)
-4. Save their 4-year plan so it is still there when they come back (spec 4)
+### Recording what's done
+14. Mark a course as completed
+15. Mark a course as failed
+16. Retake a failed course in a later quarter
+17. Confirm which courses they passed once a quarter has ended
+18. Fix a quarter they already confirmed
+19. Add AP, transfer and study abroad credit
+20. Have credit count as the course it replaces
+21. Add University Core classes that aren't in the course list
 
-## Final project requirements
+### Tracking progress
+22. See which degree requirements they have completed and which remain
+23. See which remaining requirements their planned courses cover
+24. See how many units they have completed and planned out of the 175 needed
+25. See which quarter their plan finishes
+26. See when their plan meets everything needed to graduate
 
-The user should also be able to:
-
-### Accounts (built)
-1. Sign up with their email, a password and the quarter they started at SCU (spec 10)
-2. Log in and out, and see only their own plans (spec 10)
-
-### Planning
-1. Keep several named plans, and copy one to try a "what if" plan (built, spec 11)
-2. Choose their CS emphasis, and see the requirements for that emphasis and the University Core (built, specs 5 and 12)
-3. Have courses in quarters that have ended count as completed, after confirming which ones they passed (built, spec 14)
-4. Mark a course as failed and retake it in a later quarter (built, specs 6 and 13)
-5. Add University Core, elective, AP/transfer and study abroad units, including credit that stands in for a course (built, spec 15)
-6. See when their plan finishes and when they have met every requirement (built, spec 16)
-7. See a course's chain of prerequisites as a graph (built, spec 9)
-8. Share a read-only link to a plan with their advisor (built, spec 17)
+### Trying other plans
+27. Keep more than one plan
+28. Copy a plan to try a "what if"
+29. Switch between their plans
+30. Rename a plan
+31. Delete a plan
+32. Share a read-only link to a plan with their advisor
+33. Turn off a shared link
 
 ## Later (not in the final project)
 
-We left these out to keep the scope right for three people (Henry left the group after the proposal):
+We left these out to keep the scope right for three people (Henry left the group after the proposal). The user should be able to:
 
-- The CS minor, other majors, and courses that count toward more than one requirement
-- Advisor accounts, and advisor features beyond a share link (an advisor's list of students, recommendations)
-- Each quarter's schedule: which quarters a course is usually offered, upcoming quarter search, time filters, conflict warnings, comparing schedules, backup and alternative classes, and replanning when a course becomes unavailable
-- Professor ratings
-- Starting from the department's sample plan
-- Choosing which study abroad program to take
-- PDF export
+### Planning other programs
+- Plan for the CS minor or another major
+- Have one course count toward more than one requirement
+- Start from the department's sample plan
+
+### Scheduling a quarter
+- See which quarters a course is usually offered
+- Search the upcoming quarter's classes by time
+- Be warned about time conflicts
+- Compare schedules, and keep backup and alternative classes
+- Replan when a course becomes unavailable
+- See professor ratings
+
+### Working with an advisor
+- Have an advisor account with a list of their students
+- Get recommendations from their advisor in the app
+
+### Other
+- Choose which study abroad program to take
+- Export their plan as a PDF
