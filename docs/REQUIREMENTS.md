@@ -1,6 +1,6 @@
 # User Requirements
 
-CSCI 187 Group 6: Darren Hu, Henry Packer, Keaan Mirchandani, William Tran-Nguyen
+CSCI 187 Group 6: Darren Hu, Keaan Mirchandani, William Tran-Nguyen
 
 ## MVP requirements
 
