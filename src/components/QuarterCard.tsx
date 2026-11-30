@@ -34,7 +34,7 @@ export default function QuarterCard({ quarter, warnings }: { quarter: number; wa
               key={c.code}
               course={c}
               quarter={quarter}
-              warning={warnings.find((w) => w.course.code === c.code)}
+              warning={warnings.find((w) => w.quarter === quarter && w.course.code === c.code)}
             />
           ))}
         </ul>

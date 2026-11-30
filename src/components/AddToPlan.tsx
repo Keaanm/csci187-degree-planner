@@ -5,11 +5,14 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { MAX_UNITS_PER_QUARTER, QUARTER_COUNT, quarterLabel } from '@/DegreePlan';
 import { usePlan } from '@/PlanContext';
 
-// Adds a course to a quarter the student picks.
-export default function AddToPlan({ code }: { code: string }) {
+// Adds a course to a quarter the student picks. With `after`, it retakes a course failed in
+// that quarter, so it only offers the quarters after it.
+export default function AddToPlan({ code, after }: { code: string; after?: number }) {
   const { plan, changePlan } = usePlan();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
+  const first = after === undefined ? 0 : after + 1;
+  const quarters = Array.from({ length: QUARTER_COUNT - first }, (_, i) => first + i);
 
   function changeOpen(next: boolean) {
     setOpen(next);
@@ -28,14 +31,25 @@ export default function AddToPlan({ code }: { code: string }) {
   return (
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="size-6" aria-label={`Add ${code} to the plan`}>
-          <Plus />
-        </Button>
+        {after === undefined ? (
+          <Button variant="ghost" size="icon" className="size-6" aria-label={`Add ${code} to the plan`}>
+            <Plus />
+          </Button>
+        ) : (
+          <Button variant="link" size="sm" className="h-auto p-0 text-xs" aria-label={`Retake ${code}`}>
+            Retake
+          </Button>
+        )}
       </PopoverTrigger>
       <PopoverContent className="w-64 p-2" align="end">
-        <p className="px-2 pb-2 text-sm font-medium">Add {code} to…</p>
+        <p className="px-2 pb-2 text-sm font-medium">
+          {after === undefined ? `Add ${code} to…` : `Retake ${code} in…`}
+        </p>
+        {quarters.length === 0 && (
+          <p className="px-2 pb-1 text-sm text-muted-foreground">There's no later quarter in the plan.</p>
+        )}
         <ul className="max-h-72 overflow-y-auto">
-          {Array.from({ length: QUARTER_COUNT }, (_, q) => (
+          {quarters.map((q) => (
             <li key={q}>
               <button
                 type="button"
