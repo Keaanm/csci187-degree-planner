@@ -152,6 +152,17 @@ Database::Database(const std::string& path) {
   addPlanColumns();
   addStudentColumns();
   createCreditTable();
+  addShareColumn();
+}
+
+// Share link: a plan's read-only link token, NULL while the plan isn't shared. Added with
+// ALTER TABLE so existing plans are kept, not shared. ALTER TABLE can't add UNIQUE, so a
+// unique index makes sure two plans never get the same token (several NULLs are fine).
+void Database::addShareColumn() {
+  if (!hasColumn("degree_plan", "share_token")) {
+    exec("ALTER TABLE degree_plan ADD COLUMN share_token TEXT");
+  }
+  exec("CREATE UNIQUE INDEX IF NOT EXISTS degree_plan_share_token ON degree_plan(share_token)");
 }
 
 // Other credit: units on a plan that aren't courses in our catalog. requirement_id has no
@@ -604,16 +615,15 @@ bool Database::ownsPlan(int studentId, int planId) {
   return find.step();
 }
 
-// shared is always false until share links are built.
 json Database::planSummary(int planId) {
-  Statement find(db_, "SELECT name, program_id, last_saved FROM degree_plan WHERE plan_id = ?");
+  Statement find(db_, "SELECT name, program_id, last_saved, share_token IS NOT NULL FROM degree_plan WHERE plan_id = ?");
   find.bind(1, planId);
   find.step();
   return {{"planId", planId},
           {"name", find.textAt(0)},
           {"programId", find.isNull(1) ? json(nullptr) : json(find.intAt(1))},
           {"lastSaved", find.textAt(2)},
-          {"shared", false}};
+          {"shared", find.intAt(3) != 0}};
 }
 
 void Database::checkEmphasis(std::optional<int> programId) {
@@ -708,7 +718,7 @@ void Database::deletePlan(int studentId, int planId) {
   count.bind(1, studentId);
   count.step();
   if (count.intAt(0) <= 1) throw BadRequest("You need at least one plan");
-  // plan_course rows go with it (ON DELETE CASCADE).
+  // Its courses and credits go with it (ON DELETE CASCADE), and so does its share link.
   Statement remove(db_, "DELETE FROM degree_plan WHERE plan_id = ?");
   remove.bind(1, planId);
   remove.run();
@@ -902,6 +912,45 @@ void Database::confirmQuarters(int studentId, int planId, int quarter, const Dat
     exec("ROLLBACK");
     throw;
   }
+}
+
+std::string Database::sharePlan(int studentId, int planId, const std::string& newToken) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (!ownsPlan(studentId, planId)) throw NotFound("Plan not found");
+  // Only sets the token if there isn't one yet, so sharing again keeps the same link.
+  Statement share(db_, "UPDATE degree_plan SET share_token = ? WHERE plan_id = ? AND share_token IS NULL");
+  share.bind(1, newToken).bind(2, planId);
+  share.run();
+  Statement find(db_, "SELECT share_token FROM degree_plan WHERE plan_id = ?");
+  find.bind(1, planId);
+  find.step();
+  return find.textAt(0);
+}
+
+void Database::unsharePlan(int studentId, int planId) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (!ownsPlan(studentId, planId)) throw NotFound("Plan not found");
+  Statement unshare(db_, "UPDATE degree_plan SET share_token = NULL WHERE plan_id = ?");
+  unshare.bind(1, planId);
+  unshare.run();
+}
+
+std::optional<json> Database::sharedPlan(const std::string& token) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  Statement find(db_, R"sql(
+    SELECT p.plan_id, p.name, p.program_id, s.start_year FROM degree_plan p
+    JOIN student s ON s.student_id = p.student_id
+    WHERE p.share_token = ?)sql");
+  find.bind(1, token);
+  if (!find.step()) return std::nullopt;
+  int planId = find.intAt(0);
+  json plan = planWithCourses(planId);
+  // Read-only and public, so no plan id (or email): only what the plan page shows.
+  plan.erase("planId");
+  plan["name"] = find.textAt(1);
+  plan["programId"] = find.isNull(2) ? json(nullptr) : json(find.intAt(2));
+  plan["startYear"] = find.intAt(3);
+  return plan;
 }
 
 void Database::createSession(const std::string& token, int studentId, int lifetimeSeconds) {
