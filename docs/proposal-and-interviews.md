@@ -19,7 +19,7 @@ Primary users: Computer Science students mapping out their classes to graduate o
 | University Core | Yes: every Core area, met with other credit (spec 15) |
 | Visualize prerequisite chains | Yes: a graph on each course's page (spec 9) and warnings in the plan (spec 3) |
 | Quickly test "what if" scenarios | Yes: several named plans, copied from each other (spec 11) |
-| Changing a plan when a class fills up | Yes: the plan saves every change by itself, and a failed course can be retaken later (specs 4, 13) |
+| Changing a plan when a class fills up | Partly: courses move between quarters in a few clicks, the plan saves itself, and a copied "what if" plan keeps the original safe (specs 4, 11). Knowing which classes are full or offered each quarter needs schedule data we don't have, so backup classes are under "Later" |
 | Study abroad and AP/transfer credit | Yes: other credit, which can stand in for a course (spec 15) |
 | Share a plan with an advisor | Yes: a read-only link that needs no login (spec 17) |
 | CS minor | No. Henry left the group after the proposal, so the three of us dropped the minor and kept everything else. It is listed under "Later" in [REQUIREMENTS.md](REQUIREMENTS.md) |
@@ -27,7 +27,7 @@ Primary users: Computer Science students mapping out their classes to graduate o
 
 ## Interviews
 
-We interviewed two SCU students in pairs, before building anything, about how they plan their courses today. Interviewees are described by their major rather than by name, since this repository is public; the signed notes are kept in our team's shared drive.
+We interviewed two SCU students in pairs, before building anything, about how they plan their courses today. Interviewees are described by their major rather than by name, since this repository is public.
 
 ### Interview 1: a Finance student
 
@@ -102,7 +102,7 @@ Questions:
 
 Follow-up questions: You said your Google Sheet looks messy; what makes it messy? You said something unexpected made you stop planning all four years; what happened? How does your Japanese minor affect which classes you take and when?
 
-Notes:
+Notes (taken together by both interviewers):
 
 - A junior in Computer Science and Mathematics, minoring in Japanese, in the Software emphasis. He has never changed his major.
 - He uses Workday to see his graduation requirements, plus the emphasis's extra ones. In his first two years he followed the department's sample schedule, but couldn't follow it exactly and adapted it.

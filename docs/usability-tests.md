@@ -4,10 +4,12 @@ CSCI 187 Group 6: Darren Hu, Keaan Mirchandani, William Tran-Nguyen
 
 We ran two usability tests of the finished app, each with two of us interviewing one SCU student. Everyone interviewed at least once, and nobody led more than one test. Each test took about 25 minutes, on one of our laptops running the app.
 
-| Test | Lead interviewer | Note-taker | Participant |
+| Test | Lead interviewer | Note-taker | Participant (name, year, major) |
 | --- | --- | --- | --- |
-| 1 | Keaan Mirchandani | Darren Hu | _(year, major)_ |
-| 2 | William Tran-Nguyen | Darren Hu | _(year, major)_ |
+| 1 | Keaan Mirchandani | Darren Hu | |
+| 2 | William Tran-Nguyen | Darren Hu | |
+
+Both participants were Computer Science students in their second year or later, since the app covers the CS major, so they had real courses to enter and quarters that had ended.
 
 ## Summary
 
@@ -15,12 +17,12 @@ _(One detailed paragraph, written after both tests: what each participant did ea
 
 ## How we ran each test
 
-1. Asked for consent to take notes (and to record, if we recorded), and had the participant sign below.
+1. Asked for consent to take notes (and to record, if we recorded). The participant and both interviewers signed a printed copy of the consent section, and a photo of it is below.
 2. Asked the warm-up questions about how they plan their courses today, before showing the app.
 3. Gave one task at a time, read aloud as written, and asked the participant to think aloud. We didn't explain the app, point at the screen, or say whether they were right. If they asked us something, we answered "What would you try?"
 4. Asked the follow-up questions.
 
-Each participant started from the sign-up page on a fresh account.
+Each participant started from the sign-up page on a fresh account, as themselves (their own start quarter and classes).
 
 ## Questions
 
@@ -36,12 +38,14 @@ Each participant started from the sign-up page on a fresh account.
 
 1. "You've just come to SCU. Make an account."
 2. "Add the courses you've already taken, and say how each one went."
-3. "You got AP credit in high school. Put it in."
-4. "Find out what you still need to graduate."
-5. "Plan the courses you'd take next year."
-6. "You're thinking about studying abroad one quarter. Try out a version of your plan with that quarter left empty, without losing the plan you have."
-7. "Find out what you'd need to take before a course you're interested in."
-8. "Your advisor wants to see your plan before your meeting. Get it to them."
+3. "Set up the plan for your emphasis."
+4. "Say you got AP Calculus credit in high school. Add it."
+5. "Find out what you still need to graduate."
+6. "Plan the courses you'd take next year."
+7. "Say you didn't pass one of your classes last quarter. Plan to take it again."
+8. "You're thinking about studying abroad one quarter. See how your plan would change."
+9. "Find out what you'd need to take before a course you're interested in."
+10. "Your advisor wants to see your plan before your meeting. Get it to them."
 
 ### Follow-up
 
@@ -55,13 +59,15 @@ Each participant started from the sign-up page on a fresh account.
 
 ### Consent
 
-By signing, the participant agrees to take part and to our notes being used for this course project.
+By signing, the participant agrees to take part and to our notes being used for this course project. Print this section, have all three people sign it, and add a photo of the signed page here.
 
 | Role | Name | Signature | Date |
 | --- | --- | --- | --- |
 | Participant | | | |
 | Lead interviewer | | | |
 | Note-taker | | | |
+
+_(Photo of the signed page.)_
 
 ### Individual notes: lead interviewer
 
@@ -79,13 +85,15 @@ _(Both sets of notes combined: what went smoothly, where they got stuck and why,
 
 ### Consent
 
-By signing, the participant agrees to take part and to our notes being used for this course project.
+By signing, the participant agrees to take part and to our notes being used for this course project. Print this section, have all three people sign it, and add a photo of the signed page here.
 
 | Role | Name | Signature | Date |
 | --- | --- | --- | --- |
 | Participant | | | |
 | Lead interviewer | | | |
 | Note-taker | | | |
+
+_(Photo of the signed page.)_
 
 ### Individual notes: lead interviewer
 
