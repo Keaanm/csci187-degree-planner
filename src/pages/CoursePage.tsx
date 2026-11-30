@@ -24,7 +24,8 @@ export default function CoursePage() {
 
   const satisfies = catalog.requirementsSatisfiedBy(course.code);
   const requiredBy = catalog.coursesRequiring(course.code);
-  const quarter = plan.quarters.findIndex((q) => q.some((c) => c.code === course.code));
+  const attempts = plan.attempts(course.code);
+  const STATUS = { planned: 'Planned', completed: 'Completed', failed: 'Failed' } as const;
 
   return (
     <div className="space-y-6">
@@ -35,11 +36,11 @@ export default function CoursePage() {
         </h1>
         <div className="mt-2 flex flex-wrap gap-2">
           <Badge variant="secondary">{course.units} units</Badge>
-          {quarter >= 0 && (
-            <Badge>
-              {plan.isCompleted(course.code) ? 'Completed' : 'Planned'} in {quarterLabel(quarter)}
+          {attempts.map((a) => (
+            <Badge key={a.quarter} variant={a.status === 'failed' ? 'destructive' : 'default'}>
+              {STATUS[a.status]} in {quarterLabel(a.quarter)}
             </Badge>
-          )}
+          ))}
         </div>
       </div>
       <p className="max-w-prose">{course.description}</p>

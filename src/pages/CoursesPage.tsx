@@ -43,7 +43,11 @@ export default function CoursesPage() {
                   {plan.isCompleted(c.code) ? (
                     <Badge>Completed</Badge>
                   ) : (
-                    plan.hasCourse(c.code) && <Badge variant="secondary">In plan</Badge>
+                    plan.hasCourse(c.code) ? (
+                      <Badge variant="secondary">In plan</Badge>
+                    ) : (
+                      plan.attempts(c.code).length > 0 && <Badge variant="destructive">Failed</Badge>
+                    )
                   )}
                 </CardTitle>
                 <CardDescription>

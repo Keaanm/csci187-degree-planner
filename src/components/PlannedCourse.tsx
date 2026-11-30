@@ -1,9 +1,15 @@
-import { Circle, CircleCheck, TriangleAlert, X } from 'lucide-react';
+import { Circle, CircleCheck, CircleX, TriangleAlert, X } from 'lucide-react';
+import AddToPlan from '@/components/AddToPlan';
 import CourseLink from '@/components/CourseLink';
 import { Button } from '@/components/ui/button';
 import type { Course } from '@/Course';
-import type { PrerequisiteWarning } from '@/DegreePlan';
+import { quarterLabel } from '@/DegreePlan';
+import type { CourseStatus, PrerequisiteWarning } from '@/DegreePlan';
 import { usePlan } from '@/PlanContext';
+
+// Clicking the status circle goes planned → completed → failed → planned.
+const NEXT: Record<CourseStatus, CourseStatus> = { planned: 'completed', completed: 'failed', failed: 'planned' };
+const LABEL: Record<CourseStatus, string> = { planned: 'Planned', completed: 'Completed', failed: 'Failed' };
 
 export default function PlannedCourse({ course, quarter, warning }: {
   course: Course;
@@ -11,29 +17,47 @@ export default function PlannedCourse({ course, quarter, warning }: {
   warning?: PrerequisiteWarning;
 }) {
   const { plan, changePlan } = usePlan();
-  const completed = plan.isCompleted(course.code);
+  const status = plan.statusIn(quarter, course.code);
+  const next = NEXT[status];
+  // A failed attempt that was retaken later stays failed, so the plan follows the retake rule.
+  const retake = plan.attempts(course.code).find((a) => a.quarter > quarter);
+  const failed = status === 'failed';
 
   return (
     <li className="flex items-start gap-2 rounded-md border p-2 text-sm">
       <button
         type="button"
-        className="mt-0.5 shrink-0 rounded-full"
-        aria-pressed={completed}
-        aria-label={`${course.code} completed`}
-        title={completed ? 'Completed. Click to mark as planned.' : 'Planned. Click to mark as completed.'}
-        onClick={() => changePlan(completed ? plan.markPlanned(course.code) : plan.markCompleted(course.code))}
+        className="mt-0.5 shrink-0 rounded-full disabled:cursor-not-allowed"
+        aria-label={`${course.code} status: ${LABEL[status]}`}
+        title={
+          retake
+            ? `Failed. Retaken in ${quarterLabel(retake.quarter)}.`
+            : `${LABEL[status]}. Click to mark as ${LABEL[next].toLowerCase()}.`
+        }
+        disabled={!!retake}
+        onClick={() => changePlan(plan.setStatus(quarter, course.code, next))}
       >
-        {completed ? (
-          <CircleCheck className="size-4 text-green-600" />
-        ) : (
-          <Circle className="size-4 text-muted-foreground hover:text-foreground" />
-        )}
+        {status === 'completed' && <CircleCheck className="size-4 text-green-600" />}
+        {status === 'failed' && <CircleX className="size-4 text-destructive" />}
+        {status === 'planned' && <Circle className="size-4 text-muted-foreground hover:text-foreground" />}
       </button>
       <div className="min-w-0 flex-1">
         <CourseLink code={course.code} /> <span className="text-xs text-muted-foreground">{course.units}u</span>
-        <div className="truncate text-xs text-muted-foreground" title={course.title}>
+        <div className={`truncate text-xs text-muted-foreground ${failed ? 'line-through' : ''}`} title={course.title}>
           {course.title}
         </div>
+        {failed && (
+          <div className="mt-1 flex items-center gap-1 text-xs text-destructive">
+            {retake ? (
+              `Failed, retaken in ${quarterLabel(retake.quarter)}`
+            ) : (
+              <>
+                Failed
+                <AddToPlan code={course.code} after={quarter} />
+              </>
+            )}
+          </div>
+        )}
         {warning && (
           <p className="mt-1 flex gap-1 text-xs text-amber-700 dark:text-amber-500" role="alert">
             <TriangleAlert className="size-3.5 shrink-0" />
@@ -46,7 +70,7 @@ export default function PlannedCourse({ course, quarter, warning }: {
         size="icon"
         className="size-5"
         onClick={() => changePlan(plan.removeCourse(quarter, course.code))}
-        aria-label={`Remove ${course.code}`}
+        aria-label={`Remove ${course.code} from ${quarterLabel(quarter)}`}
       >
         <X />
       </Button>

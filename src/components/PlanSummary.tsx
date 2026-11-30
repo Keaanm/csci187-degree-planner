@@ -39,8 +39,8 @@ export default function PlanSummary() {
           </span>
         </div>
         <p className="text-sm text-muted-foreground">
-          {plan.courseCodes().length === 0 && 'Start by adding the courses you have already taken. '}
-          Click the circle next to a course to mark it completed.
+          {plan.toRows().length === 0 && 'Start by adding the courses you have already taken. '}
+          Click the circle next to a course to mark it completed or failed. A failed course can be retaken in a later quarter.
         </p>
       </CardContent>
     </Card>

@@ -34,7 +34,7 @@ The user should also be able to:
 1. Keep several named plans, and copy one to try a "what if" plan (built)
 2. Choose their CS emphasis, and see the requirements for that emphasis and the University Core (emphasis built; the Core waits for other credit)
 3. Have courses in quarters that have ended count as completed, after confirming which ones they passed
-4. Mark a course as failed and retake it in a later quarter
+4. Mark a course as failed and retake it in a later quarter (built)
 5. Add University Core, elective, AP/transfer and study abroad units
 6. See when their plan finishes and when they have met every requirement
 7. See a course's chain of prerequisites as a graph

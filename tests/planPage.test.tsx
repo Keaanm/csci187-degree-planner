@@ -46,11 +46,11 @@ describe('plan page', () => {
       lastSaved: '2026-11-01T18:00:00.000Z',
       courses: [{ code: 'CHEM 11', quarter: 0, status: 'planned' }],
     });
-    const toggle = await screen.findByRole('button', { name: 'CHEM 11 completed' });
+    const toggle = await screen.findByRole('button', { name: 'CHEM 11 status: Planned' });
     expect(within(requirement('Natural science (one course)')).getByText('Covered by your plan')).toBeTruthy();
 
     fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(toggle.getAttribute('aria-label')).toBe('CHEM 11 status: Completed');
     expect(screen.getByText('1 of 7 requirements completed')).toBeTruthy();
     expect(screen.getByText(/5 units completed/)).toBeTruthy();
     expect(within(requirement('Natural science (one course)')).getByText('Completed')).toBeTruthy();
@@ -90,7 +90,7 @@ describe('plan page', () => {
     const error = "Year 1 Fall can't have more than 18 units";
     expect(screen.getByText(error)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove MATH 12' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove MATH 12 from Year 1 Fall' }));
     expect(screen.queryByText(error)).toBeNull();
   });
 
@@ -111,7 +111,7 @@ describe('plan page', () => {
         { code: 'CSCI 10', quarter: 0, status: 'planned' },
       ],
     });
-    const course = (await screen.findByRole('button', { name: 'CSCI 60 completed' })).closest('li') as HTMLElement;
+    const course = (await screen.findByRole('button', { name: 'CSCI 60 status: Planned' })).closest('li') as HTMLElement;
     expect(within(course).getByRole('alert').textContent).toBe('Take CSCI 10 in an earlier quarter first');
   });
 

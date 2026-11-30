@@ -8,12 +8,12 @@ These specifications cover what is built so far, and change as we build the fina
 
 - A plan has 12 quarters: Fall, Winter and Spring for each of 4 years.
 - Courses come from the preloaded list in `src/data/courses.json`. Requirements come from `src/data/requirements.json`. The backend seeds its SQLite database from these files.
-- Each course in the plan is either planned or completed.
+- Each course in the plan is planned, completed or failed. A failed course can be retaken in a later quarter (spec 13).
 
 ## Specifications
 
 1. **Only accept classes that are actually offered.**
-   A course can only be added if it is in the course list. The search when adding a course only shows offered courses that aren't already in the plan, and the plan rejects any other course code with an error. A course can only be in the plan once. The backend also rejects a save with a course that isn't offered or is listed twice.
+   A course can only be added if it is in the course list. The search when adding a course only shows offered courses that aren't already in the plan, and the plan rejects any other course code with an error. A course can only be in the plan once, unless it is retaken after failing it (spec 13). The backend also rejects a save with a course that isn't offered, is listed twice in a quarter, or is listed again after an attempt that wasn't failed.
 
 2. **Only accept a max of 18 units per quarter.**
    If adding a course would put a quarter over 18 units, the course is not added and an error is shown: under that quarter until the plan changes, or, when adding from the requirements panel, in the quarter menu until it closes. A quarter with exactly 18 units is allowed. The backend also rejects a save with a quarter over 18 units.
@@ -27,17 +27,17 @@ These specifications cover what is built so far, and change as we build the fina
 5. **Show which degree requirements the planned courses satisfy.**
    The plan page has a requirements panel that stays beside the plan on wide screens (on narrow screens it comes after the plan). Each requirement is marked completed (the completed courses meet it), covered by your plan (the planned and completed courses meet it), or not covered. A requirement that isn't covered lists the courses that would meet it, and each has a button that adds it to a quarter the student picks. Some requirements need every listed course, and others need a set number of them (for example, 2 of 5 electives).
 
-6. **Record completed courses.**
-   Each course in the plan has a circle next to it. Clicking it marks the course completed (a green check), and clicking again marks it planned. Only courses in the plan can be marked completed. Removing a course from the plan also clears its completed mark.
+6. **Record completed and failed courses.**
+   Each course in the plan has a circle next to it. Clicking it marks the course completed (a green check), clicking again marks it failed (a red X, with the title crossed out), and clicking again marks it planned. Only courses in the plan can be marked. Removing a course from the plan also clears its mark. A failed course doesn't count toward requirements, units completed or planned, or as a prerequisite for a later course, but it still counts toward its quarter's 18 units, since it was taken that quarter.
 
 7. **Show degree progress from completed courses.**
    A summary at the top of the plan page shows units completed and units planned out of the units the plan's requirements need (spec 12) (for a "choose N" requirement, the N courses with the fewest units), how many are not planned yet, and how many requirements are completed and how many more the plan covers. A new student with an empty plan is told to start by adding the courses they have already taken.
 
 8. **Look up courses.**
-   The course lookup page lists every offered course and filters it by code, title or description as the student types. The search stays in the page address, so "All courses" on a course page goes back to the same results. Each course shows whether it is in the plan or completed.
+   The course lookup page lists every offered course and filters it by code, title or description as the student types. The search stays in the page address, so "All courses" on a course page goes back to the same results. Each course shows whether it is in the plan, completed, or only failed.
 
 9. **Show course details.**
-   Each course has a page with its title, units, description, prerequisites (either/or groups shown with "or"), the degree requirements it counts toward, and the courses it is a prerequisite for. Prerequisites and the courses it is a prerequisite for link to their own pages.
+   Each course has a page with its title, units, every quarter it is in the plan with its status (for example "Failed in Year 1 Fall" and "Completed in Year 1 Spring"), description, prerequisites (either/or groups shown with "or"), the degree requirements it counts toward, and the courses it is a prerequisite for. Prerequisites and the courses it is a prerequisite for link to their own pages.
 
 10. **Students have their own accounts.**
    Every page needs a login. A student who isn't logged in only sees the login page and the sign-up page; any other address goes to the login page, and after logging in or signing up they land on the page they first asked for. After someone logs out on purpose, the next person to log in starts on My Plan instead. Signing up asks for an email, a password of at least 8 characters, and the fall quarter they started at SCU (saved now; the final project uses it to tell which quarters have ended). The start quarter must be chosen before the form is sent. The server's message is shown when signing up or logging in fails: an invalid email, a short password, an email that already has an account, or a wrong email or password (the same message for both, so the app doesn't reveal which emails have accounts). Emails ignore case and surrounding spaces. The header shows the logged-in email and a Log out button. Logging out while changes are still saving asks first: the student can wait, and is logged out as soon as they save, or log out now and lose them. If the changes failed to save, it warns that they'll be lost. A student only ever sees and saves their own plans, and logging in as a different student never shows the last student's plans. A login lasts 30 days. If it ends while the app is open (it expired, or the student logged out in another tab), the next request sends the student to the login page, which says why. Edits that hadn't saved yet are lost in that case; this is the one exception to spec 4 keeping edits when a save fails. Sign-up, login and saving only accept JSON requests, so another site can't submit a form that logs a visitor into someone else's account.
@@ -47,3 +47,6 @@ These specifications cover what is built so far, and change as we build the fina
 
 12. **Choose an emphasis for each plan.**
    The requirements panel starts with an Emphasis picker: Software, Algorithms and Complexity, Data Science or Security. A plan checks the major's requirements and its emphasis's, and the requirements panel, the summary and the course pages ("Satisfies") only show those. A plan with no emphasis chosen checks only the major's requirements and says to choose one. The choice is saved to the plan right away and can be set back to "Choose an emphasis", and each plan has its own, so a "what if" plan can try a different emphasis. A new plan, empty or a copy, starts with the open plan's emphasis. Plans saved before emphases existed have none chosen. The University Core's requirements aren't checked yet: they're met with other credit, which isn't built, and the requirements panel says so.
+
+13. **Retake a failed course.**
+   A failed course shows "Failed" and a "Retake" button, which offers only the quarters after it (the last quarter says there's none). The search when adding a course and the requirements panel also offer a course whose only attempts failed; adding it to that quarter or an earlier one shows "Retake CSCI 10 after Year 1 Fall, when it was failed". The retake counts toward requirements like any other course, and can itself be failed and retaken again. Once a course is retaken, the failed attempt says "Failed, retaken in" the retake's quarter, and its circle is locked until the retake is removed, so every attempt but the last is always failed, the same rule the backend checks. Both attempts are saved.
