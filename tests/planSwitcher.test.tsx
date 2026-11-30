@@ -213,6 +213,18 @@ describe('making plans', () => {
     expect(backend.plans()).toHaveLength(1);
   });
 
+  it('says when the student already has 20 plans', async () => {
+    const extraPlans = Array.from({ length: 19 }, (_, i) => ({ name: `Plan ${i + 2}` }));
+    const backend = fakeBackend({ extraPlans });
+    renderSwitcher();
+    await planButton();
+    await planAction('New plan…');
+    fireEvent.change(within(await dialog()).getByLabelText('Name'), { target: { value: 'One too many' } });
+    click('Make plan', await dialog());
+    expect(await within(await dialog()).findByText("Couldn't make the plan: You can have at most 20 plans")).toBeTruthy();
+    expect(backend.plans()).toHaveLength(20);
+  });
+
   it('needs a name', async () => {
     const backend = fakeBackend();
     renderSwitcher();
