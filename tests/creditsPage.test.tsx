@@ -194,6 +194,29 @@ describe('other credit', () => {
     expect(dialog().getByText('MATH 11 is already in your plan. Remove it from the plan first.')).toBeTruthy();
   });
 
+  it("says how many more Pathway credits and units it needs, in the singular for one", async () => {
+    const pathway = (units: number[]) => ({
+      lastSaved: '2026-11-01T18:00:00.000Z',
+      courses: [],
+      credits: units.map((u, i) => ({ kind: 'transfer', description: `Pathway course ${i + 1}`, units: u, requirementId: 33 })),
+    });
+    const pathwayLine = async (text: string) => {
+      await openCore();
+      return within(requirement('Pathway (four courses, at least 16 units)')).findByText(text);
+    };
+    renderPage(pathway([4, 4, 4]));
+    expect(await screen.findByText('Pathway course 1')).toBeTruthy();
+    expect(await pathwayLine('1 more credit, 4 more units')).toBeTruthy();
+    cleanup();
+    renderPage(pathway([4, 4, 4, 3]));
+    expect(await screen.findByText('Pathway course 1')).toBeTruthy();
+    expect(await pathwayLine('1 more unit')).toBeTruthy();
+    cleanup();
+    renderPage(pathway([4, 4]));
+    expect(await screen.findByText('Pathway course 1')).toBeTruthy();
+    expect(await pathwayLine('2 more credits, 8 more units')).toBeTruthy();
+  });
+
   it('loads saved credits with the plan', async () => {
     renderPage({
       lastSaved: '2026-11-01T18:00:00.000Z',
