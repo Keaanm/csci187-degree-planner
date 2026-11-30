@@ -146,7 +146,7 @@ Creates a plan. `programId` and `copyFrom` are optional. With `copyFrom`, the ne
 { "name": "What if I study abroad", "programId": 2, "copyFrom": 3 }
 ```
 
-Response **201** with the new plan, in the same shape as the list. The name is trimmed. **400** for a missing or empty name, one over 60 characters (each UTF-8 character counts once), or a `programId` that isn't an emphasis (`null` is fine). **404** if `copyFrom` isn't one of the student's plans.
+Response **201** with the new plan, in the same shape as the list. The name is trimmed. **400** for a missing or empty name, one over 60 characters (each UTF-8 character counts once), one with a control character (`"Plan name can't contain control characters"`: a byte below 0x20, such as a tab, newline or NUL, or 0x7F), or a `programId` that isn't an emphasis (`null` is fine). **404** if `copyFrom` isn't one of the student's plans.
 
 ### `PATCH /api/me/plans/:planId`
 
@@ -206,7 +206,7 @@ A rejected `PUT` saves nothing, neither courses nor credits.
 Each credit is:
 
 - `kind`: `"core"`, `"elective"`, `"ap"`, `"transfer"` or `"abroad"`.
-- `description`: what it is, like "AP Calculus BC". Trimmed, 1 to 100 characters.
+- `description`: what it is, like "AP Calculus BC". Trimmed, 1 to 100 characters, with no control characters (the same as a plan name).
 - `units`: an integer from 1 to 60.
 - `requirementId`: the requirement it counts toward (an id from `GET /api/requirements`), or `null`. It can be left out, which means `null`.
 

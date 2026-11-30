@@ -94,6 +94,12 @@ std::string lowercased(std::string text) {
   return text;
 }
 
+// True if the text has a control character (below 0x20, or 0x7F). Names and descriptions
+// are shown on one line, and a NUL would be cut off by some readers.
+bool hasControlCharacter(const std::string& text) {
+  return std::any_of(text.begin(), text.end(), [](unsigned char c) { return c < 0x20 || c == 0x7f; });
+}
+
 // Trimmed and lowercased, so "Ana@SCU.edu " and "ana@scu.edu" are the same account.
 std::string normalizeEmail(const std::string& email) { return lowercased(trimmed(email)); }
 
@@ -165,6 +171,9 @@ PlanCredit parseCredit(const json& c) {
   }
   std::string description = trimmed(c["description"]);
   if (description.empty()) throw BadRequest("A credit's \"description\" can't be empty");
+  if (hasControlCharacter(description)) {
+    throw BadRequest("A credit's \"description\" can't contain control characters");
+  }
   size_t characters =
       std::count_if(description.begin(), description.end(), [](unsigned char ch) { return (ch & 0xC0) != 0x80; });
   if (characters > kMaxCreditDescriptionLength) {
@@ -232,11 +241,13 @@ PlanBody parsePlanBody(const std::string& body) {
 
 constexpr size_t kMaxPlanNameLength = 60;
 
-// A plan name: trimmed, 1 to 60 characters (counting each UTF-8 character once).
+// A plan name: trimmed, 1 to 60 characters (counting each UTF-8 character once), with no
+// control characters.
 std::string parsePlanName(const json& value) {
   if (!value.is_string()) throw BadRequest("\"name\" must be a string");
   std::string name = trimmed(value);
   if (name.empty()) throw BadRequest("Plan name can't be empty");
+  if (hasControlCharacter(name)) throw BadRequest("Plan name can't contain control characters");
   size_t characters = std::count_if(name.begin(), name.end(), [](unsigned char c) { return (c & 0xC0) != 0x80; });
   if (characters > kMaxPlanNameLength) {
     throw BadRequest("Plan name must be at most " + std::to_string(kMaxPlanNameLength) + " characters");

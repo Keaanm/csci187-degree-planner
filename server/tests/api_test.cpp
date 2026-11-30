@@ -540,12 +540,19 @@ int main() {
         {{"name", "x"}, {"programId", "2"}},
         {{"name", "x"}, {"programId", 4294967298LL}},
         {{"name", "x"}, {"copyFrom", "1"}},
+        // Control characters, even inside an otherwise fine name.
+        {{"name", std::string("a\0b", 3)}},
+        {{"name", "Tab\there"}},
+        {{"name", "Line\nbreak"}},
+        {{"name", "Delete\x7f"}},
     };
     for (const auto& bad : badPlans) {
       auto res = postPlan(*alice, bad);
       if (status(res) != 400) std::cerr << "Expected 400 for POST /api/me/plans: " << bad.dump() << "\n";
       CHECK(status(res) == 400);
     }
+    CHECK(body(postPlan(*alice, {{"name", "Tab\there"}}))["error"] == "Plan name can't contain control characters");
+    CHECK(status(patchPlan(*alice, copyId, {{"name", std::string("a\0b", 3)}})) == 400);
     CHECK(status(alice->Post("/api/me/plans", R"({"name": "x"})", "text/plain")) == 400);
     CHECK(body(alice->Get("/api/me/plans")).size() == 3);
 
@@ -689,6 +696,12 @@ int main() {
     }
     json longDescription = {{"kind", "ap"}, {"description", std::string(101, 'x')}, {"units", 4}};
     CHECK(status(putJson(*rosa, planId, {{"courses", json::array()}, {"credits", {longDescription}}})) == 400);
+    for (std::string control : {std::string("a\0b", 3), std::string("Tab\there"), std::string("Bell\a"), std::string("x\x7f")}) {
+      json withControl = {{"kind", "ap"}, {"description", control}, {"units", 4}};
+      auto res = putJson(*rosa, planId, {{"courses", json::array()}, {"credits", {withControl}}});
+      CHECK(status(res) == 400);
+      CHECK(body(res)["error"] == "A credit's \"description\" can't contain control characters");
+    }
     longDescription["description"] = std::string(100, 'x');  // exactly 100 is fine (checked on the copy)
     CHECK(status(putJson(*rosa, copyId, {{"courses", json::array()}, {"credits", {longDescription}}})) == 200);
     json tooMany = json::array();
@@ -710,6 +723,17 @@ int main() {
     // Deleting a plan deletes its credits with it.
     CHECK(status(rosa->Delete(url(copyId))) == 204);
     CHECK(status(rosa->Get(url(copyId))) == 404);
+  }
+
+  // Text is read back in full, even past a NUL byte. The routes reject control characters,
+  // so this saves one through Database directly.
+  {
+    int studentId = db.createStudent("nul@scu.edu", auth::hashPassword("correct horse"), 2024);
+    int planId = firstPlanId(db, studentId);
+    std::string withNul("AP\0Calc", 7);
+    db.savePlan(studentId, planId, {}, std::vector<PlanCredit>{{"ap", withNul, 4, std::nullopt}});
+    auto plan = db.planById(studentId, planId);
+    CHECK(plan && (*plan)["credits"][0]["description"] == withNul);
   }
 
   // ---- Finished quarters ----

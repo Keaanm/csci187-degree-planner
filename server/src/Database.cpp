@@ -56,9 +56,10 @@ class Statement {
   }
 
   int intAt(int col) { return sqlite3_column_int(stmt_, col); }
+  // Reads the column's full length, so text with a NUL byte isn't cut short.
   std::string textAt(int col) {
-    auto text = sqlite3_column_text(stmt_, col);
-    return text ? reinterpret_cast<const char*>(text) : "";
+    auto text = reinterpret_cast<const char*>(sqlite3_column_text(stmt_, col));
+    return text ? std::string(text, sqlite3_column_bytes(stmt_, col)) : "";
   }
   bool isNull(int col) { return sqlite3_column_type(stmt_, col) == SQLITE_NULL; }
 
