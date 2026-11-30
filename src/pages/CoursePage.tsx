@@ -1,6 +1,7 @@
 import { useParams } from 'react-router';
 import BackLink from '@/components/BackLink';
 import CourseLink from '@/components/CourseLink';
+import PrerequisiteGraph from '@/components/PrerequisiteGraph';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { quarterLabel } from '@/DegreePlan';
@@ -88,6 +89,18 @@ export default function CoursePage() {
           </CardContent>
         </Card>
       </div>
+
+      {course.prerequisites.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Prerequisite chain</CardTitle>
+            <CardDescription>Every course to take before {course.code}, and the prerequisites of those.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <PrerequisiteGraph code={course.code} />
+          </CardContent>
+        </Card>
+      )}
 
       {requiredBy.length > 0 && (
         <p className="text-sm text-muted-foreground">

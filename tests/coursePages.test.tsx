@@ -97,4 +97,19 @@ describe('course page', () => {
     renderAt('/courses/FAKE%201');
     expect(await screen.findByText('No offered course has the code FAKE 1.')).toBeTruthy();
   });
+
+  it("shows the whole prerequisite chain as a graph, colored by the plan", async () => {
+    renderAt('/courses/CSCI%2061');
+    const graph = await screen.findByRole('group', { name: 'Prerequisite chain for CSCI 61' });
+    expect(within(graph).getByRole('link', { name: 'CSCI 10, completed' }).getAttribute('href')).toBe('/courses/CSCI%2010');
+    expect(within(graph).getByRole('link', { name: 'CSCI 60, in your plan' })).toBeTruthy();
+    expect(within(graph).getByRole('img', { name: 'CSCI 61, not in your plan' })).toBeTruthy();
+  });
+
+  it('has no graph for a course without prerequisites', async () => {
+    renderAt('/courses/CSCI%2010');
+    await screen.findByRole('heading', { name: /CSCI 10/ });
+    expect(screen.queryByText('Prerequisite chain')).toBeNull();
+  });
 });
+
