@@ -8,6 +8,7 @@
     "dev:web": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "demo": "node scripts/demo-account.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "server:build": "cmake -S server -B server/build && cmake --build server/build",

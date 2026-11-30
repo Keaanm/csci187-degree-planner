@@ -46,8 +46,20 @@ The first run takes about a minute while CMake downloads and builds the C++ depe
 | `npm run server:test` | Build the backend and run its API tests |
 | `npm run build` | Type-check and build for production |
 | `npm run lint` | Lint with oxlint |
+| `npm run demo` | Make a demo student with a realistic plan (see [Demo account](#demo-account)) |
 
 To start over with no accounts or plans, stop the server and delete `server/degree_planner.db`.
+
+### Demo account
+
+With the app running, `npm run demo` makes `demo.student@scu.edu` (password `planner-demo-2026`), a Computer Science student in the Software emphasis who started in Fall 2024. Their main plan has:
+
+- two years of confirmed results, including MATH 13 failed and retaken
+- AP Calculus credit standing in for MATH 11
+- the University Core met with credit
+- the rest of the major planned in Year 3, so the plan finishes a year early
+
+A second plan, "Study abroad, Fall 2026", leaves that quarter empty for a semester in Barcelona. The script only uses the API, so it works on any database; run it once per database.
 
 ### Windows
 
