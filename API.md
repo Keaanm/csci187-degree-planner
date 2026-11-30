@@ -80,7 +80,7 @@ Response **201**, with the session cookie set:
 { "email": "ana@scu.edu", "startYear": 2025 }
 ```
 
-**400** if the email isn't valid (one `@`, a domain with a dot, at most 254 bytes, no spaces or control characters), the password is shorter than 8 or longer than 256 bytes, or `startYear` isn't an integer from 2000 to 2100. **409** if the email already has an account. Like logging in, signing up ends the session the browser already had, if any.
+**400** `"Enter a valid email address"` if the email isn't valid (one `@`, a domain with a dot, at most 254 bytes, ASCII only, no spaces or control characters; only ASCII letters can be lowercased, so `ÉA@x.com` and `éa@x.com` would otherwise be two accounts), the password is shorter than 8 or longer than 256 bytes, or `startYear` isn't an integer from 2000 to 2100. **409** if the email already has an account. Like logging in, signing up ends the session the browser already had, if any.
 
 ### `POST /api/login`
 

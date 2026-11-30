@@ -182,6 +182,14 @@ int main() {
     CHECK(status(post(client, "/api/signup",
                       {{"email", "longpw@example.com"}, {"password", std::string(257, 'x')}, {"startYear", 2025}})) == 400);
     CHECK(!db.findStudentByEmail("longpw@example.com"));
+
+    // Only ASCII emails, since only ASCII letters are lowercased: "ÉA@" and "éa@" would
+    // otherwise be two accounts.
+    for (const char* email : {"\xC3\x89" "a@example.com", "\xC3\xA9" "a@example.com", "ana@ex\xC3\xA4mple.com"}) {
+      auto res = post(client, "/api/signup", {{"email", email}, {"password", "correct horse"}, {"startYear", 2025}});
+      CHECK(status(res) == 400);
+      CHECK(body(res)["error"] == "Enter a valid email address");
+    }
   }
 
   // Login and sign-up only accept JSON, so a form on another site can't log a visitor in.

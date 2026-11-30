@@ -112,11 +112,13 @@ void requireJson(const httplib::Request& req) {
 
 // One "@", something before it, and a domain with a dot that isn't at either end or doubled.
 // No spaces, control characters, or characters that are only legal in quoted emails.
+// ASCII only (no byte from 0x80 up): normalizeEmail only lowercases ASCII letters, so "ÉA@"
+// and "éa@" would otherwise be two accounts.
 bool isValidEmail(const std::string& email) {
   static const std::string kNotAllowed = "\",;:<>()[]\\";
   if (email.size() > 254) return false;
   for (unsigned char c : email) {
-    if (c <= ' ' || c == 0x7f || kNotAllowed.find(static_cast<char>(c)) != std::string::npos) return false;
+    if (c <= ' ' || c >= 0x7f || kNotAllowed.find(static_cast<char>(c)) != std::string::npos) return false;
   }
   size_t at = email.find('@');
   if (at == std::string::npos || at == 0 || email.find('@', at + 1) != std::string::npos) return false;
