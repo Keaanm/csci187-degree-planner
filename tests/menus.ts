@@ -58,3 +58,9 @@ export async function setStatus(code: string, status: 'Planned' | 'Completed' | 
 function escape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+// Chooses "Log out" from the account menu (the avatar).
+export async function logOut() {
+  const menu = await openMenu(await screen.findByRole('button', { name: /^Account: / }));
+  fireEvent.click(within(menu).getByRole('menuitem', { name: 'Log out' }));
+}
