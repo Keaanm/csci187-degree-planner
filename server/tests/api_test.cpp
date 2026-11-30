@@ -238,6 +238,14 @@ int main() {
     CHECK(status(again) == 200);
     CHECK(status(client.Get("/api/me", {{"Cookie", firstCookie}})) == 401);
     CHECK(status(client.Get("/api/me", {{"Cookie", sessionCookie(again)}})) == 200);
+
+    // So does signing up from it.
+    auto signup = client.Post("/api/signup", {{"Cookie", sessionCookie(again)}},
+                              R"({"email": "ana.two@scu.edu", "password": "correct horse", "startYear": 2025})",
+                              "application/json");
+    CHECK(status(signup) == 201);
+    CHECK(status(client.Get("/api/me", {{"Cookie", sessionCookie(again)}})) == 401);
+    CHECK(body(client.Get("/api/me", {{"Cookie", sessionCookie(signup)}}))["email"] == "ana.two@scu.edu");
   }
 
   // Without a valid session, /api/me is a 401 (the plan routes are checked below).

@@ -52,8 +52,11 @@ void setSessionCookie(httplib::Response& res, const std::string& token, int maxA
                                    "; HttpOnly; SameSite=Lax; Path=/; Max-Age=" + std::to_string(maxAge));
 }
 
-// Logs the student in: a new session row plus the cookie that points to it.
-void startSession(Database& db, httplib::Response& res, int studentId) {
+// Logs the student in: a new session row plus the cookie that points to it. Any session
+// this browser already had is ended, so old tokens don't pile up or stay usable.
+void startSession(Database& db, const httplib::Request& req, httplib::Response& res, int studentId) {
+  std::string oldToken = readCookie(req, kCookieName);
+  if (!oldToken.empty()) db.deleteSession(oldToken);
   std::string token = auth::newSessionToken();
   db.createSession(token, studentId, kSessionSeconds);
   setSessionCookie(res, token, kSessionSeconds);
@@ -318,7 +321,7 @@ void registerRoutes(httplib::Server& server, Database& db) {
       if (startYear < 2000 || startYear > 2100) throw BadRequest("\"startYear\" must be 2000 to 2100");
 
       int studentId = db.createStudent(creds.email, auth::hashPassword(creds.password), static_cast<int>(startYear));
-      startSession(db, res, studentId);
+      startSession(db, req, res, studentId);
       sendJson(res, *db.student(studentId), 201);
     } catch (const BadRequest& e) {
       sendError(res, 400, e.what());
@@ -339,10 +342,7 @@ void registerRoutes(httplib::Server& server, Database& db) {
       }
       // The same message either way, so nobody can find out which emails have accounts.
       if (!ok) return sendError(res, 401, "Wrong email or password");
-      // Replace any session this browser already had, so old tokens don't pile up.
-      std::string oldToken = readCookie(req, kCookieName);
-      if (!oldToken.empty()) db.deleteSession(oldToken);
-      startSession(db, res, found->studentId);
+      startSession(db, req, res, found->studentId);
       sendJson(res, *db.student(found->studentId));
     } catch (const BadRequest& e) {
       sendError(res, 400, e.what());
