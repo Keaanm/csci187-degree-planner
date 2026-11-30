@@ -42,7 +42,13 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
   const retake = plan.attempts(course.code).find((a) => a.quarter > quarter);
   const failed = status === 'failed';
   const [confirmingRemove, setConfirmingRemove] = useState(false);
-  const remove = () => changePlan(plan.removeCourse(quarter, course.code));
+  const remove = () => {
+    changePlan(plan.removeCourse(quarter, course.code));
+    // The course (and its remove button) is gone, so focus moves to the quarter's "Add course"
+    // instead of falling back to the top of the page, once React has removed it.
+    const addLabel = `Add a course to ${quarterLabel(quarter)}`;
+    setTimeout(() => document.querySelector<HTMLElement>(`[aria-label="${addLabel}"]`)?.focus());
+  };
 
   return (
     <li className="flex items-start gap-2 rounded-md border p-2 text-sm">
