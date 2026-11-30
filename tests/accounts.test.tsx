@@ -209,6 +209,19 @@ describe('accounts', () => {
     expect(window.location.pathname).toBe('/');
   });
 
+  it("says why it couldn't log out, below the header, until dismissed", async () => {
+    fakeBackend({ logOutError: 'The server returned 500' });
+    renderAppAt('/');
+    await logOut();
+    const alert = (await screen.findByText("Couldn't log out")).closest('[role=alert]') as HTMLElement;
+    expect(alert.textContent).toContain('The server returned 500');
+    // It floats below the header instead of squeezing the navigation on a phone.
+    expect(alert.closest('nav')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'My Plan' })).toBeTruthy();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Dismiss' }));
+    await waitFor(() => expect(screen.queryByText(/Couldn't log out/)).toBeNull());
+  });
+
   it('logs out straight away when everything is saved', async () => {
     const backend = fakeBackend();
     renderAppAt('/');
