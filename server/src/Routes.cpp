@@ -80,12 +80,43 @@ struct Credentials {
   std::string password;
 };
 
-// Without spaces at either end.
-std::string trimmed(std::string text) {
-  auto notSpace = [](unsigned char c) { return !std::isspace(c); };
-  text.erase(text.begin(), std::find_if(text.begin(), text.end(), notSpace));
-  text.erase(std::find_if(text.rbegin(), text.rend(), notSpace).base(), text.end());
-  return text;
+// The UTF-8 of the non-ASCII characters JavaScript's trim() removes: U+00A0, U+1680,
+// U+2000 to U+200A, U+2028, U+2029, U+202F, U+205F, U+3000 and U+FEFF.
+const std::string kUnicodeSpaces[] = {
+    "\xC2\xA0",     "\xE1\x9A\x80", "\xE2\x80\x80", "\xE2\x80\x81", "\xE2\x80\x82", "\xE2\x80\x83",
+    "\xE2\x80\x84", "\xE2\x80\x85", "\xE2\x80\x86", "\xE2\x80\x87", "\xE2\x80\x88", "\xE2\x80\x89",
+    "\xE2\x80\x8A", "\xE2\x80\xA8", "\xE2\x80\xA9", "\xE2\x80\xAF", "\xE2\x81\x9F", "\xE3\x80\x80",
+    "\xEF\xBB\xBF"};
+
+// The length in bytes of the space at text[start, end) that starts (atStart) or ends there,
+// or 0 if there isn't one.
+size_t spaceLength(const std::string& text, size_t start, size_t end, bool atStart) {
+  unsigned char edge = atStart ? text[start] : text[end - 1];
+  if (std::isspace(edge)) return 1;
+  for (const std::string& space : kUnicodeSpaces) {
+    if (end - start < space.size()) continue;
+    size_t at = atStart ? start : end - space.size();
+    if (text.compare(at, space.size(), space) == 0) return space.size();
+  }
+  return 0;
+}
+
+// Without spaces at either end, the same as JavaScript's trim(), so a name or description
+// the frontend would see as empty is empty here too.
+std::string trimmed(const std::string& text) {
+  size_t start = 0;
+  size_t end = text.size();
+  while (start < end) {
+    size_t n = spaceLength(text, start, end, true);
+    if (n == 0) break;
+    start += n;
+  }
+  while (start < end) {
+    size_t n = spaceLength(text, start, end, false);
+    if (n == 0) break;
+    end -= n;
+  }
+  return text.substr(start, end - start);
 }
 
 // ASCII letters in lowercase.

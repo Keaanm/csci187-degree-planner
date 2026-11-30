@@ -62,7 +62,7 @@ The data follows the 2026-27 SCU Undergraduate Bulletin (College of Arts and Sci
 
 A student logs in with their email and password. Signing up or logging in sets an **HttpOnly** cookie called `session`, which holds a random 64-character token. The browser sends it back on every request (the frontend and backend share an origin through the Vite proxy, so `fetch` sends it with no extra options). A session lasts 30 days. Page scripts can't read the cookie, so the frontend uses `GET /api/me` to find out who is logged in.
 
-Emails are trimmed and lowercased, so `Ana@SCU.edu` and `ana@scu.edu` are the same account. Passwords are hashed with argon2id (libsodium) and never stored or returned.
+Emails are trimmed (like plan names) and lowercased, so `Ana@SCU.edu` and `ana@scu.edu` are the same account. Passwords are hashed with argon2id (libsodium) and never stored or returned.
 
 Sign-up, login and `PATCH /api/me` need `Content-Type: application/json` (**400** `"Content-Type must be application/json"` otherwise). Only the media type before any `;` is checked, ignoring case and spaces, so `Application/JSON; charset=utf-8` is fine and `application/jsonp` isn't. A form on another site can only send form or plain-text bodies, so this stops it from logging a visitor into someone else's account.
 
@@ -148,7 +148,7 @@ Creates a plan. `programId` and `copyFrom` are optional. With `copyFrom`, the ne
 { "name": "What if I study abroad", "programId": 2, "copyFrom": 3 }
 ```
 
-Response **201** with the new plan, in the same shape as the list. The name is trimmed. **400** for a missing or empty name, one over 60 characters (each UTF-8 character counts once), one with a control character (`"Plan name can't contain control characters"`: a byte below 0x20, such as a tab, newline or NUL, or 0x7F), or a `programId` that isn't an emphasis (`null` is fine). **400** `"You can have at most 20 plans"` if the student already has 20 (copies count too). **404** if `copyFrom` isn't one of the student's plans.
+Response **201** with the new plan, in the same shape as the list. The name is trimmed the way JavaScript's `trim()` does it, so Unicode spaces such as a no-break space (U+00A0) or an ideographic space (U+3000) count as spaces, and a name of only those is empty. **400** for a missing or empty name, one over 60 characters (each UTF-8 character counts once), one with a control character (`"Plan name can't contain control characters"`: a byte below 0x20, such as a tab, newline or NUL, or 0x7F), or a `programId` that isn't an emphasis (`null` is fine). **400** `"You can have at most 20 plans"` if the student already has 20 (copies count too). **404** if `copyFrom` isn't one of the student's plans.
 
 ### `PATCH /api/me/plans/:planId`
 
@@ -214,7 +214,7 @@ A rejected `PUT` saves nothing, neither courses nor credits.
 Each credit is:
 
 - `kind`: `"core"`, `"elective"`, `"ap"`, `"transfer"` or `"abroad"`.
-- `description`: what it is, like "AP Calculus BC". Trimmed, 1 to 100 characters, with no control characters (the same as a plan name).
+- `description`: what it is, like "AP Calculus BC". Trimmed like a plan name (Unicode spaces included), 1 to 100 characters, with no control characters (the same as a plan name).
 - `units`: an integer from 1 to 60.
 - `requirementId`: the University Core requirement it counts toward (an id from `GET /api/requirements` whose program has `kind` `"core"`), or `null`. It can be left out, which means `null`. A credit toward a major or emphasis requirement names the course it stands in for instead.
 - `courseCode`: the course in `GET /api/courses` it stands in for (AP Calculus for `"MATH 11"`, say), or `null`. It can be left out, which means `null`, so clients from before it keep working. The frontend counts it as that course completed. `GET` always includes it.

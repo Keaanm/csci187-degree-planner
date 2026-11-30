@@ -616,9 +616,21 @@ static void testPlans() {
       CHECK(status(res) == 400);
     }
     CHECK(body(postPlan(*alice, {{"name", "Tab\there"}}))["error"] == "Plan name can't contain control characters");
+    // Trimmed like JavaScript's trim(), which the frontend uses: a name of only Unicode
+    // spaces (no-break space, ideographic space, ...) is empty, and they're trimmed off the ends.
+    for (const char* blank : {"\xC2\xA0", "\xE3\x80\x80", "\xC2\xA0 \xE2\x80\x83\xE2\x80\xA8\xEF\xBB\xBF"}) {
+      auto res = postPlan(*alice, {{"name", blank}});
+      CHECK(status(res) == 400);
+      CHECK(body(res)["error"] == "Plan name can't be empty");
+      CHECK(status(patchPlan(*alice, copyId, {{"name", blank}})) == 400);
+    }
     CHECK(status(patchPlan(*alice, copyId, {{"name", std::string("a\0b", 3)}})) == 400);
     CHECK(status(alice->Post("/api/me/plans", R"({"name": "x"})", "text/plain")) == 400);
     CHECK(body(alice->Get("/api/me/plans")).size() == 3);
+    auto spaced = postPlan(*alice, {{"name", "\xE3\x80\x80Spaced\xC2\xA0\xE2\x80\xAF"}});
+    CHECK(status(spaced) == 201);
+    CHECK(body(spaced)["name"] == "Spaced");
+    CHECK(status(alice->Delete(planUrl(body(spaced).value("planId", 0)))) == 204);
 
     // PATCH renames and changes the emphasis, each on its own; null clears the emphasis.
     auto renamed = patchPlan(*alice, copyId, {{"name", "Abroad in spring"}});
@@ -788,6 +800,13 @@ static void testCredits() {
     auto res = putJson(*rosa, planId, {{"courses", json::array()}, {"credits", {withControl}}});
     CHECK(status(res) == 400);
     CHECK(body(res)["error"] == "A credit's \"description\" can't contain control characters");
+  }
+  // A description of only Unicode spaces is empty, as JavaScript's trim() sees it.
+  for (const char* blank : {"\xC2\xA0", "\xE3\x80\x80", "\xE1\x9A\x80\xE2\x80\x8A\xE2\x80\xA9\xE2\x81\x9F"}) {
+    json blankCredit = {{"kind", "ap"}, {"description", blank}, {"units", 4}};
+    auto res = putJson(*rosa, planId, {{"courses", json::array()}, {"credits", {blankCredit}}});
+    CHECK(status(res) == 400);
+    CHECK(body(res)["error"] == "A credit's \"description\" can't be empty");
   }
   // An id too big for 64 bits isn't read as -1.
   auto huge = rosa->Put(url(planId), R"({"courses": [], "credits": [{"kind": "ap", "description": "x", "units": 4,
