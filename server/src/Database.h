@@ -121,6 +121,9 @@ class Database {
   // another plan would then have a course again after passing it, or both a course and a
   // credit standing in for it.
   void confirmQuarters(int studentId, int planId, int quarter, const Date& today);
+  // Unlocks every quarter (confirmedThrough becomes std::nullopt), so the student can change
+  // a confirmed quarter's courses. Copies nothing.
+  void clearConfirmedQuarters(int studentId);
 
   // Share link. Turns on planId's read-only link and returns its token: newToken if the plan
   // wasn't shared yet, or the token it already has. Throws NotFound if it isn't the student's.

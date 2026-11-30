@@ -114,9 +114,13 @@ Finished quarters: records that the student confirmed every quarter up to and in
 
 The past is the same in every plan, so the server copies those quarters (courses and results, retakes included) into the student's other plans, replacing what they had there. Their later quarters are kept, and their `lastSaved` changes. The plan sent is unchanged. Response **200** with the same body as `GET /api/me`.
 
+A lower `confirmedThrough` than before is allowed: it confirms (and copies) only the quarters through it, which unlocks the later ones.
+
+`{ "confirmedThrough": null }` unlocks every quarter, so the student can fix a forgotten or wrong course in a past quarter and then confirm again. `planId` isn't needed (it's ignored if sent), nothing is copied, and the response is **200** with `confirmedThrough: null`. After that a `PUT` can change any quarter.
+
 All or nothing: on any error below, nothing is confirmed or copied.
 
-- **400** if `confirmedThrough` isn't an integer from 0 to 11, or `planId` isn't an integer.
+- **400** if `confirmedThrough` isn't `null` or an integer from 0 to 11, or (for an integer) `planId` isn't an integer.
 - **400** `"Year 3 Fall hasn't ended yet"` for a quarter that hasn't ended. A quarter ends on Dec 15 (Fall), Mar 25 (Winter) or Jun 15 (Spring) of its school year (Year 1 is the school year starting in Fall of `startYear`), and can be confirmed from that day on. "Today" is the date in Santa Clara (time zone `America/Los_Angeles`, SCU's), whatever the server's own time zone; the frontend uses the same zone.
 - **400** `"CSCI 61 in Year 2 Winter needs a result: completed or failed"` if a course in a confirmed quarter is still `"planned"`.
 - **400** `"In \"Abroad\": CSCI 62 is in the plan more than once; only a failed attempt can be retaken"` if, after the copy, another plan would break the retake rule (for example, it plans a course again that the student has now passed). The student changes that plan first.

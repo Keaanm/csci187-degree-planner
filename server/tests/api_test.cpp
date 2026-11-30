@@ -968,7 +968,6 @@ static void testConfirmQuarters() {
       json::object(),
       {{"planId", mainId}},
       {{"confirmedThrough", "1"}, {"planId", mainId}},
-      {{"confirmedThrough", nullptr}, {"planId", mainId}},
       {{"confirmedThrough", 12}, {"planId", mainId}},
       {{"confirmedThrough", -1}, {"planId", mainId}},
       {{"confirmedThrough", 4294967296LL}, {"planId", mainId}},
@@ -1048,6 +1047,24 @@ static void testConfirmQuarters() {
   // Another student's new plan starts empty, since they haven't confirmed anything.
   json alicesNew = body(alice->Post("/api/me/plans", R"({"name": "Fresh"})", "application/json"));
   CHECK(body(alice->Get("/api/me/plans/" + std::to_string(alicesNew.value("planId", 0))))["courses"] == json::array());
+
+  // "confirmedThrough": null unlocks every quarter, with or without planId, so the student
+  // can fix a past quarter and then confirm again. It copies nothing.
+  json abroadNow = body(quinn->Get(abroadUrl));
+  auto unlocked = patchMe(*quinn, {{"confirmedThrough", nullptr}, {"planId", mainId}});
+  CHECK(status(unlocked) == 200);
+  CHECK(body(unlocked) == json({{"email", "quinn@scu.edu"}, {"startYear", 2024}, {"confirmedThrough", nullptr}}));
+  CHECK(body(quinn->Get("/api/me"))["confirmedThrough"].is_null());
+  CHECK(body(quinn->Get(abroadUrl)) == abroadNow);
+  // A PUT may now change courses in quarters that were confirmed.
+  CHECK(status(quinn->Put(mainUrl, R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "completed"}]})",
+                          "application/json")) == 200);
+  CHECK(body(quinn->Get(mainUrl))["courses"].size() == 1);
+  CHECK(status(patchMe(*quinn, {{"confirmedThrough", 0}, {"planId", mainId}})) == 200);
+  CHECK(body(quinn->Get("/api/me"))["confirmedThrough"] == 0);
+  auto unlockedAgain = patchMe(*quinn, {{"confirmedThrough", nullptr}});
+  CHECK(status(unlockedAgain) == 200);
+  CHECK(body(unlockedAgain)["confirmedThrough"].is_null());
 
   // A quarter that hasn't ended yet is a 400. Rex starts in 2100.
   auto rex = std::make_unique<httplib::Client>("127.0.0.1", api.port);

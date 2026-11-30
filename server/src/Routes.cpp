@@ -429,6 +429,13 @@ void registerMeRoutes(httplib::Server& server, Database& db) {
     if (!currentStudent(db, req, res, studentId)) return;
     try {
       json body = parseObject(req);
+      // null unlocks every quarter, so the student can fix a past one and confirm again.
+      if (body.contains("confirmedThrough") && body["confirmedThrough"].is_null()) {
+        db.clearConfirmedQuarters(studentId);
+        auto me = meBody(db, studentId);
+        if (!me) return sendError(res, 401, "You need to log in");
+        return sendJson(res, *me);
+      }
       if (!body.contains("confirmedThrough") || !body["confirmedThrough"].is_number_integer()) {
         throw BadRequest("Body needs an integer \"confirmedThrough\"");
       }

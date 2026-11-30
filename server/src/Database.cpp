@@ -739,6 +739,13 @@ void Database::confirmQuarters(int studentId, int planId, int quarter, const Dat
   }
 }
 
+void Database::clearConfirmedQuarters(int studentId) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  Statement clear(db_, "UPDATE student SET confirmed_through = NULL WHERE student_id = ?");
+  clear.bind(1, studentId);
+  clear.run();
+}
+
 std::string Database::sharePlan(int studentId, int planId, const std::string& newToken) {
   std::lock_guard<std::mutex> lock(mutex_);
   if (!ownsPlan(studentId, planId)) throw NotFound("Plan not found");
