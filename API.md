@@ -64,7 +64,7 @@ A student logs in with their email and password. Signing up or logging in sets a
 
 Emails are trimmed and lowercased, so `Ana@SCU.edu` and `ana@scu.edu` are the same account. Passwords are hashed with argon2id (libsodium) and never stored or returned.
 
-Sign-up, login and `PATCH /api/me` need `Content-Type: application/json` (**400** otherwise). A form on another site can only send form or plain-text bodies, so this stops it from logging a visitor into someone else's account.
+Sign-up, login and `PATCH /api/me` need `Content-Type: application/json` (**400** `"Content-Type must be application/json"` otherwise). Only the media type before any `;` is checked, ignoring case and spaces, so `Application/JSON; charset=utf-8` is fine and `application/jsonp` isn't. A form on another site can only send form or plain-text bodies, so this stops it from logging a visitor into someone else's account.
 
 ### `POST /api/signup`
 

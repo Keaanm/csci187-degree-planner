@@ -77,20 +77,32 @@ struct Credentials {
   std::string password;
 };
 
-// Trimmed and lowercased, so "Ana@SCU.edu " and "ana@scu.edu" are the same account.
-std::string normalizeEmail(std::string email) {
+// Without spaces at either end.
+std::string trimmed(std::string text) {
   auto notSpace = [](unsigned char c) { return !std::isspace(c); };
-  email.erase(email.begin(), std::find_if(email.begin(), email.end(), notSpace));
-  email.erase(std::find_if(email.rbegin(), email.rend(), notSpace).base(), email.end());
-  std::transform(email.begin(), email.end(), email.begin(), [](unsigned char c) { return std::tolower(c); });
-  return email;
+  text.erase(text.begin(), std::find_if(text.begin(), text.end(), notSpace));
+  text.erase(std::find_if(text.rbegin(), text.rend(), notSpace).base(), text.end());
+  return text;
 }
+
+// ASCII letters in lowercase.
+std::string lowercased(std::string text) {
+  std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return std::tolower(c); });
+  return text;
+}
+
+// Trimmed and lowercased, so "Ana@SCU.edu " and "ana@scu.edu" are the same account.
+std::string normalizeEmail(const std::string& email) { return lowercased(trimmed(email)); }
 
 // Login and sign-up only accept JSON. A form on another site can POST text/plain or
 // form-encoded bodies without CORS, which would let it log a visitor into the attacker's
 // account; it can't send application/json without the browser asking this server first.
+// Only the media type counts: "Application/JSON; charset=utf-8" is JSON, "application/jsonp"
+// isn't.
 void requireJson(const httplib::Request& req) {
-  if (req.get_header_value("Content-Type").rfind("application/json", 0) != 0) {
+  std::string contentType = req.get_header_value("Content-Type");
+  std::string mediaType = lowercased(trimmed(contentType.substr(0, contentType.find(';'))));
+  if (mediaType != "application/json") {
     throw BadRequest("Content-Type must be application/json");
   }
 }
@@ -146,10 +158,7 @@ PlanCredit parseCredit(const json& c) {
   if (!c.contains("description") || !c["description"].is_string()) {
     throw BadRequest("Each credit needs a string \"description\"");
   }
-  std::string description = c["description"];
-  auto notSpace = [](unsigned char ch) { return !std::isspace(ch); };
-  description.erase(description.begin(), std::find_if(description.begin(), description.end(), notSpace));
-  description.erase(std::find_if(description.rbegin(), description.rend(), notSpace).base(), description.end());
+  std::string description = trimmed(c["description"]);
   if (description.empty()) throw BadRequest("A credit's \"description\" can't be empty");
   size_t characters =
       std::count_if(description.begin(), description.end(), [](unsigned char ch) { return (ch & 0xC0) != 0x80; });
@@ -221,10 +230,7 @@ constexpr size_t kMaxPlanNameLength = 60;
 // A plan name: trimmed, 1 to 60 characters (counting each UTF-8 character once).
 std::string parsePlanName(const json& value) {
   if (!value.is_string()) throw BadRequest("\"name\" must be a string");
-  std::string name = value;
-  auto notSpace = [](unsigned char c) { return !std::isspace(c); };
-  name.erase(name.begin(), std::find_if(name.begin(), name.end(), notSpace));
-  name.erase(std::find_if(name.rbegin(), name.rend(), notSpace).base(), name.end());
+  std::string name = trimmed(value);
   if (name.empty()) throw BadRequest("Plan name can't be empty");
   size_t characters = std::count_if(name.begin(), name.end(), [](unsigned char c) { return (c & 0xC0) != 0x80; });
   if (characters > kMaxPlanNameLength) {

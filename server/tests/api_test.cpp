@@ -197,6 +197,13 @@ int main() {
     CHECK(login && login->get_header_value("Set-Cookie").empty());
     auto plainLogin = client.Post("/api/login", R"({"email": "ana@scu.edu", "password": "correct horse"})", "text/plain");
     CHECK(status(plainLogin) == 400);
+
+    // The media type must be exactly application/json, in any case, with or without parameters.
+    const std::string anaLogin = R"({"email": "ana@scu.edu", "password": "correct horse"})";
+    CHECK(status(client.Post("/api/login", anaLogin, "application/jsonp")) == 400);
+    CHECK(status(client.Post("/api/login", anaLogin, "application/json-patch+json")) == 400);
+    CHECK(status(client.Post("/api/login", anaLogin, "Application/JSON")) == 200);
+    CHECK(status(client.Post("/api/login", anaLogin, "application/json ; charset=utf-8")) == 200);
   }
 
   // Login: right password works, a wrong password or unknown email is a 401 with the same message.
@@ -538,6 +545,7 @@ int main() {
     CHECK(status(patchPlan(*alice, copyId, json::object())) == 200);
     CHECK(status(patchPlan(*alice, copyId, {{"name", ""}})) == 400);
     CHECK(status(patchPlan(*alice, copyId, {{"programId", 1}})) == 400);
+    CHECK(status(alice->Patch(planUrl(copyId), R"({"name": "Plain text"})", "text/plain")) == 400);
     CHECK(body(alice->Get("/api/me/plans"))[1]["name"] == "Abroad in spring");  // unchanged by the 400s
 
     // PUT saves one plan and leaves the others alone.
