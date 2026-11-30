@@ -4,7 +4,7 @@
 // @vitest-environment jsdom
 import { Suspense } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import FinishedQuarters from '../src/components/FinishedQuarters';
@@ -13,11 +13,12 @@ import YearRow from '../src/components/YearRow';
 import { lastEndedQuarter, quarterEnd } from '../src/DegreePlan';
 import { createQueryClient } from '../src/queries';
 import { ACCOUNT, fakeBackend } from './fakeBackend';
+import { setStatus } from './menus';
 
 // ACCOUNT started in Fall 2025, so on this day Year 1 Fall, Winter and Spring have ended.
 const SUMMER_2026 = new Date(2026, 6, 1);
 
-function renderPlan(today: Date) {
+function renderPlan(today: Date | undefined) {
   render(
     <QueryClientProvider client={createQueryClient({ retry: 0 })}>
       <MemoryRouter>
@@ -53,6 +54,24 @@ describe('when quarters end', () => {
     expect(lastEndedQuarter(2025, new Date(2026, 2, 24))).toBe(0);
     expect(lastEndedQuarter(2025, new Date(2026, 2, 25))).toBe(1);
     expect(lastEndedQuarter(2025, new Date(2040, 0, 1))).toBe(11);
+  });
+
+  it('notices a quarter ending while the page is open, when the window comes back into focus', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2025, 11, 1, 12));
+      fakeBackend();
+      renderPlan(undefined);
+      await screen.findByRole('region', { name: 'Year 1' });
+      expect(screen.queryByRole('button', { name: 'Confirm results' })).toBeNull();
+      vi.setSystemTime(new Date(2025, 11, 20, 12));
+      act(() => {
+        window.dispatchEvent(new Event('focus'));
+      });
+      expect(await screen.findByText('Year 1 Fall has ended')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('asks nothing before the first quarter ends', async () => {
@@ -141,6 +160,45 @@ describe('confirming results', () => {
     expect(screen.getByRole('button', { name: 'Confirm results' })).toBeTruthy();
     expect(within(year(1)).getByRole('button', { name: 'Add a course to Year 1 Fall' })).toBeTruthy();
     expect(within(year(1)).getByRole('button', { name: 'CSCI 10 status: Planned' })).toBeTruthy();
+  });
+
+  it('tries saving the results again after it fails, from the dialog', async () => {
+    const backend = fakeBackend({ saved, saveFailures: 1 });
+    renderPlan(SUMMER_2026);
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm results' }));
+    choose('CSCI 10 in Year 1 Fall', 'Passed');
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Confirm' }));
+    expect(
+      await within(dialog()).findByText("Your results couldn't be saved: The server returned 500"),
+    ).toBeTruthy();
+    expect(backend.requests).not.toContain('PATCH /api/me');
+
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText(/Results confirmed through Year 1 Spring/)).toBeTruthy();
+  });
+
+  it('also tries again from Confirm', async () => {
+    fakeBackend({ saved, saveFailures: 1 });
+    renderPlan(SUMMER_2026);
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm results' }));
+    choose('CSCI 10 in Year 1 Fall', 'Passed');
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Confirm' }));
+    await within(dialog()).findByText(/Your results couldn't be saved/);
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText(/Results confirmed through Year 1 Spring/)).toBeTruthy();
+  });
+
+  it("doesn't show an earlier save error before the student confirms", async () => {
+    fakeBackend({ saved, saveError: 'The server returned 500' });
+    renderPlan(SUMMER_2026);
+    // An edit to a later quarter fails to save.
+    await setStatus('CSCI 60', 'Completed', await screen.findByRole('region', { name: 'Year 2' }));
+    await waitFor(() => expect(screen.queryByText('Saving…')).toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm results' }));
+    expect(within(dialog()).queryByText(/couldn't be saved/)).toBeNull();
   });
 
   it("keeps a retaken attempt failed in the dialog", async () => {

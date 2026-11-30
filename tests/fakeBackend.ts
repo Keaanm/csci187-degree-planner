@@ -48,11 +48,13 @@ const CREATED_AT = '2026-11-12T18:00:00.000Z';
 // `updateError` (PATCH a plan: rename or emphasis), `deleteError` (DELETE a plan),
 // `shareError` (turning a link on, or getting one that's on), `stopSharingError` (turning
 // it off) and `logOutError`. `coursesFailures` makes that many GET /api/courses fail as if
-// the server can't be reached. `shared` starts "Main plan" with its link on.
+// the server can't be reached. `saveFailures` makes that many PUTs fail (with
+// `saveError`, or "The server returned 500"), then lets them through. `shared` starts "Main plan" with its link on.
 export function fakeBackend({
   saved,
   saveError,
   saveDelayMs = 0,
+  saveFailures = 0,
   loggedIn = true,
   extraPlans = [],
   programId = 2,
@@ -81,6 +83,7 @@ export function fakeBackend({
   saved?: SavedPlan;
   saveError?: string;
   saveDelayMs?: number;
+  saveFailures?: number;
   loggedIn?: boolean;
   extraPlans?: { name: string; courses?: SavedPlan['courses'] }[];
 } = {}) {
@@ -133,6 +136,7 @@ export function fakeBackend({
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
   const loggedOut = () => json(401, { error: 'You need to log in' });
   let coursesFailed = 0;
+  let savesFailed = 0;
 
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
@@ -269,7 +273,11 @@ export function fakeBackend({
       puts.mostAtOnce = Math.max(puts.mostAtOnce, ++inFlight);
       await new Promise((resolve) => setTimeout(resolve, saveDelayMs));
       inFlight--;
-      if (saveError) return json(400, { error: saveError });
+      if (saveError && savesFailed >= saveFailures) return json(400, { error: saveError });
+      if (savesFailed < saveFailures) {
+        savesFailed++;
+        return json(400, { error: saveError ?? 'The server returned 500' });
+      }
       plan.courses = body.courses;
       // Like the server, a PUT without credits keeps them.
       if (body.credits !== undefined) plan.credits = body.credits;
