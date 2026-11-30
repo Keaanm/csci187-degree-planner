@@ -163,6 +163,26 @@ describe('accounts', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('First quarter at SCU')));
   });
 
+  it.each([
+    ['before fall starts', new Date(2026, 2, 1), 2026],
+    ['once fall has started', new Date(2026, 9, 1), 2027],
+  ])('offers the coming fall and the 8 before it, %s', async (_, today, comingFall) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(today);
+      fakeBackend({ loggedIn: false });
+      renderAppAt('/signup');
+      await screen.findByRole('heading', { name: 'Create an account' });
+      const choices = within(screen.getByLabelText('First quarter at SCU'))
+        .getAllByRole('option')
+        .map((o) => o.textContent)
+        .filter((t) => t !== 'Choose…');
+      expect(choices).toEqual(Array.from({ length: 9 }, (_, i) => `Fall ${comingFall - i}`));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('moves focus to the first empty log-in field', async () => {
     fakeBackend({ loggedIn: false });
     renderAppAt('/login');
