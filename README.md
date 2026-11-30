@@ -100,15 +100,15 @@ A second plan, "Study abroad, Fall 2026", leaves that quarter free for a quarter
 | Feedback | What we changed |
 | --- | --- |
 | README: long, dense paragraphs; key details hard to find | Short sections, tables and lists, with every deliverable linked from [Documentation](#documentation) |
-| Units "out of 175" assumed University Core credit that wasn't built yet | The Core and other credit are built now, so 175 is the real total (specs 15, 16) |
+| Units "out of 175" assumed University Core credit that wasn't built yet | The Core and other credit are built now, so 175 is the real total (specs F137, F155, F178) |
 | The 18-unit error stayed after removing a course | Removing a course clears it (tested in `tests/planPage.test.tsx`) |
-| "Save plan" sat in the top bar and looked like it applied to every page | The plan saves itself; its status sits next to the plan's name (spec 4) |
+| "Save plan" sat in the top bar and looked like it applied to every page | The plan saves itself; its status sits next to the plan's name (specs F53, F60) |
 | Requirements weren't visible while filling in the plan | The requirements panel sits beside the plan and stays in view while the plan scrolls |
-| Students don't always pass, so don't mark a year completed by date alone | Once a quarter ends, the student confirms what they passed; a failed course can be retaken (specs 13, 14) |
+| Students don't always pass, so don't mark a year completed by date alone | Once a quarter ends, the student confirms what they passed; a failed course can be retaken (specs F102, F114) |
 | CRC: add looking up courses, which requirements a course satisfies, saving the plan, and a class for course data | `Catalog` holds the course data and does the lookups; `DegreePlan` saves and loads the plan |
-| Peer review: keep "what if" plans clearly separate | Several named plans, made, copied, renamed and switched from one plan menu (spec 11) |
+| Peer review: keep "what if" plans clearly separate | Several named plans, made, copied, renamed and switched from one plan menu (specs F183, F188) |
 | Peer review: progress was on one page and adding courses on another, so it was hard to see what still needed to change | One My Plan page: the summary on top, the 4-year plan, and the requirements panel beside it, where each missing course has a button that adds it to a quarter |
-| Peer review: how does the plan handle graduating early? | The summary says which quarter the plan finishes, and the quarters after it say "After graduation" (spec 16) |
+| Peer review: how does the plan handle graduating early? | The summary says which quarter the plan finishes, and the quarters after it say "After graduation" (specs F172, F181) |
 | MVP: use a SQL database, not the browser's storage | Everything is saved in SQLite by the C++ backend |
 
 ## Design
