@@ -8,7 +8,8 @@ import { DegreeRequirement } from './DegreeRequirement';
 
 type Fetch = typeof fetch;
 
-// An error response, with its status so callers can tell a 401 (logged out) apart.
+// An error response, with its status so callers can tell a 401 (logged out) apart. The
+// status is 0 when no response came back at all.
 export class ApiError extends Error {
   readonly status: number;
   constructor(message: string, status: number) {
@@ -53,12 +54,23 @@ export interface Program {
   kind: 'major' | 'emphasis' | 'core';
 }
 
+// A backend from before credit could name a course leaves out `courseCode`, and
+// `requirementId` may be left out too; both mean null.
+type CreditJson = Omit<Credit, 'requirementId' | 'courseCode'> & {
+  requirementId?: number | null;
+  courseCode?: string | null;
+};
+
+function creditFromJson({ requirementId = null, courseCode = null, ...credit }: CreditJson): Credit {
+  return { ...credit, requirementId, courseCode };
+}
+
 interface PlanJson {
   planId: number;
   lastSaved: string | null;
   courses: PlanCourse[];
   // Left out by a backend from before other credit.
-  credits?: Credit[];
+  credits?: CreditJson[];
 }
 
 // One of the student's plans, without its courses.
@@ -98,7 +110,7 @@ export async function fetchPrograms(fetchFn: Fetch = fetch): Promise<Program[]> 
 
 // The logged-in student, or null when nobody is logged in.
 export async function fetchMe(fetchFn: Fetch = fetch): Promise<Student | null> {
-  const response = await fetchFn('/api/me');
+  const response = await request(fetchFn, '/api/me');
   if (response.status === 401) return null;
   return readJson<Student>(response);
 }
@@ -122,7 +134,7 @@ export async function logIn(email: string, password: string, fetchFn: Fetch = fe
 }
 
 export async function logOut(fetchFn: Fetch = fetch): Promise<void> {
-  const response = await fetchFn('/api/logout', { method: 'POST' });
+  const response = await request(fetchFn, '/api/logout', { method: 'POST' });
   if (!response.ok) await readJson(response);
 }
 
@@ -152,25 +164,33 @@ export async function updatePlan(
 }
 
 export async function deletePlan(planId: number, fetchFn: Fetch = fetch): Promise<void> {
-  const response = await fetchFn(`/api/me/plans/${planId}`, { method: 'DELETE' });
+  const response = await request(fetchFn, `/api/me/plans/${planId}`, { method: 'DELETE' });
   if (!response.ok) await readJson(response);
 }
 
-// One of the student's plans. `offered` is the course list from fetchCourses.
-export async function fetchPlan(planId: number, offered: readonly Course[], fetchFn: Fetch = fetch): Promise<LoadedPlan> {
+// One of the student's plans. `offered` is the course list from fetchCourses, and
+// `requirements` the list from fetchRequirements, to drop credit links the server would
+// no longer accept (see DegreePlan.fromRows).
+export async function fetchPlan(
+  planId: number,
+  offered: readonly Course[],
+  fetchFn: Fetch = fetch,
+  requirements?: readonly DegreeRequirement[],
+): Promise<LoadedPlan> {
   const saved = await getJson<PlanJson>(fetchFn, `/api/me/plans/${planId}`);
-  return { plan: DegreePlan.fromRows(saved.courses, offered, saved.credits ?? []), lastSaved: saved.lastSaved };
+  const credits = (saved.credits ?? []).map(creditFromJson);
+  return { plan: DegreePlan.fromRows(saved.courses, offered, credits, requirements), lastSaved: saved.lastSaved };
 }
 
 // Turns on a plan's read-only link, or returns the one it already has.
 export async function sharePlan(planId: number, fetchFn: Fetch = fetch): Promise<string> {
-  const response = await fetchFn(`/api/me/plans/${planId}/share`, { method: 'POST' });
+  const response = await request(fetchFn, `/api/me/plans/${planId}/share`, { method: 'POST' });
   return (await readJson<{ shareToken: string }>(response)).shareToken;
 }
 
 // Turns a plan's link off, so the old link stops working.
 export async function stopSharing(planId: number, fetchFn: Fetch = fetch): Promise<void> {
-  const response = await fetchFn(`/api/me/plans/${planId}/share`, { method: 'DELETE' });
+  const response = await request(fetchFn, `/api/me/plans/${planId}/share`, { method: 'DELETE' });
   if (!response.ok) await readJson(response);
 }
 
@@ -189,7 +209,7 @@ interface SharedPlanJson {
   startYear: number;
   lastSaved: string | null;
   courses: PlanCourse[];
-  credits?: Credit[];
+  credits?: CreditJson[];
 }
 
 export async function fetchSharedPlan(
@@ -199,7 +219,7 @@ export async function fetchSharedPlan(
 ): Promise<SharedPlan> {
   const shared = await getJson<SharedPlanJson>(fetchFn, `/api/shared/${encodeURIComponent(shareToken)}`);
   return {
-    plan: DegreePlan.fromRows(shared.courses, offered, shared.credits ?? []),
+    plan: DegreePlan.fromRows(shared.courses, offered, (shared.credits ?? []).map(creditFromJson)),
     name: shared.name,
     programId: shared.programId,
     startYear: shared.startYear,
@@ -217,12 +237,22 @@ export async function savePlan(planId: number, plan: DegreePlan, fetchFn: Fetch 
   return saved.lastSaved;
 }
 
+// fetch rejects with the browser's own wording ("Failed to fetch", "Load failed") when the
+// server can't be reached, so the student sees one clear message instead.
+async function request(fetchFn: Fetch, url: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetchFn(url, init);
+  } catch {
+    throw new ApiError("The server can't be reached. Check your connection and try again.", 0);
+  }
+}
+
 async function getJson<T>(fetchFn: Fetch, url: string): Promise<T> {
-  return readJson<T>(await fetchFn(url));
+  return readJson<T>(await request(fetchFn, url));
 }
 
 function sendJson(fetchFn: Fetch, method: string, url: string, body: unknown): Promise<Response> {
-  return fetchFn(url, {
+  return request(fetchFn, url, {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -233,7 +263,12 @@ async function readJson<T>(response: Response): Promise<T> {
   if (!response.ok) {
     throw new ApiError((await errorMessage(response)) ?? fallbackMessage(response.status), response.status);
   }
-  return (await response.json()) as T;
+  // A success that isn't JSON (say, a proxy's HTML page) would otherwise show a SyntaxError.
+  try {
+    return (await response.json()) as T;
+  } catch {
+    throw new ApiError("The server sent a reply the app couldn't read. Try again.", response.status);
+  }
 }
 
 // A 5xx with no message usually means the dev proxy couldn't reach the backend.

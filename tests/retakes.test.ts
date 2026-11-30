@@ -10,7 +10,7 @@ const failed10 = () => DegreePlan.empty(catalog).addCourse(0, 'CSCI 10').setStat
 
 describe('failed courses', () => {
   it('marks one attempt failed, so it no longer counts toward requirements or units', () => {
-    const plan = failed10().addCourse(1, 'CSCI 60').markCompleted('CSCI 60');
+    const plan = failed10().addCourse(1, 'CSCI 60').setStatus(1, 'CSCI 60', 'completed');
     expect(plan.statusIn(0, 'CSCI 10')).toBe('failed');
     expect(plan.hasCourse('CSCI 10')).toBe(false);
     expect(plan.isCompleted('CSCI 10')).toBe(false);
@@ -66,7 +66,7 @@ describe('retakes', () => {
   it("only retakes after a failed attempt, and only in a later quarter", () => {
     const planned = DegreePlan.empty(catalog).addCourse(1, 'CSCI 10');
     expect(() => planned.addCourse(3, 'CSCI 10')).toThrow('CSCI 10 is already in the plan');
-    expect(() => planned.markCompleted('CSCI 10').addCourse(3, 'CSCI 10')).toThrow('CSCI 10 is already in the plan');
+    expect(() => planned.setStatus(1, 'CSCI 10', 'completed').addCourse(3, 'CSCI 10')).toThrow('CSCI 10 is already in the plan');
     const failed = planned.setStatus(1, 'CSCI 10', 'failed');
     expect(() => failed.addCourse(1, 'CSCI 10')).toThrow('Retake CSCI 10 after Year 1 Winter, when it was failed');
     expect(() => failed.addCourse(0, 'CSCI 10')).toThrow('Retake CSCI 10 after Year 1 Winter, when it was failed');
@@ -88,27 +88,27 @@ describe('retakes', () => {
     expect(plan.attempts('CSCI 10').map((a) => a.status)).toEqual(['failed', 'failed', 'planned']);
   });
 
-  it('marks the latest attempt with markCompleted and markPlanned', () => {
-    const plan = failed10().addCourse(2, 'CSCI 10').markCompleted('CSCI 10');
+  it('changes the status of the retake while the failed attempt stays failed', () => {
+    const plan = failed10().addCourse(2, 'CSCI 10').setStatus(2, 'CSCI 10', 'completed');
     expect(plan.attempts('CSCI 10').map((a) => a.status)).toEqual(['failed', 'completed']);
     expect(plan.isCompleted('CSCI 10')).toBe(true);
-    expect(plan.markPlanned('CSCI 10').attempts('CSCI 10').map((a) => a.status)).toEqual(['failed', 'planned']);
+    expect(plan.setStatus(2, 'CSCI 10', 'planned').attempts('CSCI 10').map((a) => a.status)).toEqual(['failed', 'planned']);
   });
 
   it('removing the failed attempt keeps the retake and its status', () => {
-    const plan = failed10().addCourse(2, 'CSCI 10').markCompleted('CSCI 10').removeCourse(0, 'CSCI 10');
+    const plan = failed10().addCourse(2, 'CSCI 10').setStatus(2, 'CSCI 10', 'completed').removeCourse(0, 'CSCI 10');
     expect(plan.attempts('CSCI 10')).toEqual([{ quarter: 2, status: 'completed' }]);
   });
 
   it('meets a later prerequisite once the retake is passed', () => {
-    const plan = failed10().addCourse(1, 'CSCI 10').markCompleted('CSCI 10').addCourse(2, 'CSCI 60');
+    const plan = failed10().addCourse(1, 'CSCI 10').setStatus(1, 'CSCI 10', 'completed').addCourse(2, 'CSCI 60');
     expect(plan.prerequisiteWarnings()).toEqual([]);
   });
 });
 
 describe('saving retakes', () => {
   it('sends one row per attempt with its status, and loads them back in any order', () => {
-    const plan = failed10().addCourse(2, 'CSCI 10').markCompleted('CSCI 10');
+    const plan = failed10().addCourse(2, 'CSCI 10').setStatus(2, 'CSCI 10', 'completed');
     const rows = plan.toRows();
     expect(rows).toEqual([
       { code: 'CSCI 10', quarter: 0, status: 'failed' },

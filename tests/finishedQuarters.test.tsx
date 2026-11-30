@@ -45,14 +45,23 @@ afterEach(() => {
 
 describe('when quarters end', () => {
   it('ends Fall on Dec 15, Winter on Mar 25 and Spring on Jun 15, from that day on', () => {
-    expect(quarterEnd(2025, 0)).toEqual(new Date(2025, 11, 15));
-    expect(quarterEnd(2025, 1)).toEqual(new Date(2026, 2, 25));
-    expect(quarterEnd(2025, 5)).toEqual(new Date(2027, 5, 15));
-    expect(lastEndedQuarter(2025, new Date(2025, 11, 14, 23, 59))).toBeNull();
-    expect(lastEndedQuarter(2025, new Date(2025, 11, 15))).toBe(0);
-    expect(lastEndedQuarter(2025, new Date(2026, 2, 24))).toBe(0);
-    expect(lastEndedQuarter(2025, new Date(2026, 2, 25))).toBe(1);
-    expect(lastEndedQuarter(2025, new Date(2040, 0, 1))).toBe(11);
+    expect(quarterEnd(2025, 0)).toBe('2025-12-15');
+    expect(quarterEnd(2025, 1)).toBe('2026-03-25');
+    expect(quarterEnd(2025, 5)).toBe('2027-06-15');
+    // Times are California's, like the server's: midnight is 08:00 UTC in winter (PST) and
+    // 07:00 UTC from March (PDT), so these hold wherever the tests run.
+    expect(lastEndedQuarter(2025, new Date('2025-12-15T07:59:00Z'))).toBeNull();
+    expect(lastEndedQuarter(2025, new Date('2025-12-15T08:00:00Z'))).toBe(0);
+    expect(lastEndedQuarter(2025, new Date('2026-03-25T06:59:00Z'))).toBe(0);
+    expect(lastEndedQuarter(2025, new Date('2026-03-25T07:00:00Z'))).toBe(1);
+    expect(lastEndedQuarter(2025, new Date('2040-01-01T12:00:00Z'))).toBe(11);
+  });
+
+  it("uses California's date, so a browser in a time zone ahead of it agrees with the server", () => {
+    // Just after midnight on Dec 15 in Tokyo is still the morning of Dec 14 in California.
+    expect(lastEndedQuarter(2025, new Date('2025-12-15T00:30:00+09:00'))).toBeNull();
+    // Late on Dec 14 in Hawaii, behind California, is already Dec 15 there.
+    expect(lastEndedQuarter(2025, new Date('2025-12-14T22:30:00-10:00'))).toBe(0);
   });
 
   it('asks nothing before the first quarter ends', async () => {
