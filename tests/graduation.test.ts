@@ -49,7 +49,7 @@ describe('meeting everything to graduate', () => {
   });
 
   it('is completed once the completed courses and credit do', () => {
-    const plan = enough(both).markCompleted('CSCI 10').markCompleted('CSCI 60');
+    const plan = enough(both).setStatus(0, 'CSCI 10', 'completed').setStatus(1, 'CSCI 60', 'completed');
     expect(plan.graduation([intro, ethics])).toBe('completed');
   });
 
@@ -65,7 +65,7 @@ describe('meeting everything to graduate', () => {
 
   it('is not met without an emphasis, since the B.S. needs one', () => {
     expect(enough(both).graduation([intro, ethics], false)).toBeNull();
-    const done = enough(both).markCompleted('CSCI 10').markCompleted('CSCI 60');
+    const done = enough(both).setStatus(0, 'CSCI 10', 'completed').setStatus(1, 'CSCI 60', 'completed');
     expect(done.graduation([intro, ethics], false)).toBeNull();
   });
 });

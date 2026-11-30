@@ -18,7 +18,7 @@ function PlanEditor() {
   const { plan, changePlan } = usePlan();
   return (
     <>
-      <button onClick={() => changePlan(plan.addCourse(0, 'CSCI 10').markCompleted('CSCI 10'))}>Add CSCI 10</button>
+      <button onClick={() => changePlan(plan.addCourse(0, 'CSCI 10').setStatus(0, 'CSCI 10', 'completed'))}>Add CSCI 10</button>
       <button onClick={() => changePlan(plan.addCourse(0, 'MATH 11'))}>Add MATH 11</button>
       <button onClick={() => changePlan(plan.removeCourse(0, 'CSCI 10'))}>Undo</button>
       <output>{plan.toRows().map((r) => `${r.code} ${r.status}`).join(', ') || 'empty'}</output>

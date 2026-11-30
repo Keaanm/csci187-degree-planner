@@ -54,7 +54,7 @@ describe('API client', () => {
     const [requirement] = await fetchRequirements(fetchFn);
     expect(requirement.description).toBe('Electives');
     expect(requirement.count).toBe(2);
-    expect(requirement.isSatisfiedBy(['CSCI 168', 'CSCI 180'])).toBe(true);
+    expect(requirement.stillNeeded(['CSCI 168', 'CSCI 180'])).toBe(0);
   });
 
   it("keeps each requirement's program, so a plan can check its own emphasis", async () => {
@@ -119,7 +119,7 @@ describe('API client', () => {
 
   it('saves the whole plan, as rows and its other credit, with a PUT and returns the new last-saved time', async () => {
     const { fetchFn, calls } = fakeFetch(200, { planId: 1, lastSaved: '2026-10-30T21:00:00.000Z' });
-    const plan = DegreePlan.empty(catalog).addCourse(0, 'CSCI 10').markCompleted('CSCI 10');
+    const plan = DegreePlan.empty(catalog).addCourse(0, 'CSCI 10').setStatus(0, 'CSCI 10', 'completed');
     const lastSaved = await savePlan(3, plan, fetchFn);
     expect(calls[0].url).toBe('/api/me/plans/3');
     expect(calls[0].init?.method).toBe('PUT');

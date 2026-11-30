@@ -27,10 +27,6 @@ export class DegreeRequirement {
     this.units = units;
   }
 
-  isSatisfiedBy(codes: Iterable<string>): boolean {
-    return this.stillNeeded(codes) === 0;
-  }
-
   // How many more of the listed courses are needed. Each credit toward it counts as one.
   stillNeeded(codes: Iterable<string>, credits = 0): number {
     const have = new Set(codes);
