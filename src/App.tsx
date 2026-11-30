@@ -14,7 +14,8 @@ import CoursePage from '@/pages/CoursePage';
 import CoursesPage from '@/pages/CoursesPage';
 import LogInPage from '@/pages/LogInPage';
 import PlanPage from '@/pages/PlanPage';
-import SharedPlanPage from '@/pages/SharedPlanPage';
+import NotFoundPage from '@/pages/NotFoundPage';
+import SharedPlanPage, { NotShared } from '@/pages/SharedPlanPage';
 import SignUpPage from '@/pages/SignUpPage';
 import { useMe, useSessionEnd } from '@/queries';
 
@@ -52,6 +53,8 @@ function AuthGate() {
     return (
       <Routes>
         <Route path="/shared/:token" element={<SharedPlanPage />} />
+        {/* "/shared/" alone or with extra parts is a link cut short or mangled. */}
+        <Route path="*" element={<NotShared />} />
       </Routes>
     );
   }
@@ -98,6 +101,7 @@ function Planner({ student }: { student: Student }) {
             <Route path="/courses/:code" element={<CoursePage />} />
             <Route path="/login" element={<Navigate to={from} replace />} />
             <Route path="/signup" element={<Navigate to={from} replace />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </main>
       </PlansProvider>

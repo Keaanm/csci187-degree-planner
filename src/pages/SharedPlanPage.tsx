@@ -20,19 +20,22 @@ const REQUIREMENT_STATE = { completed: 'Completed', planned: 'Covered by the pla
 export default function SharedPlanPage() {
   const { token = '' } = useParams();
   const shared = useSharedPlan(token);
-  if (!shared) {
-    return (
-      <Page>
-        <div className="max-w-prose space-y-2">
-          <h1 className="text-2xl font-semibold">This plan isn't shared</h1>
-          <p className="text-muted-foreground">
-            The student turned this link off, or it isn't a whole link. Ask them to share the plan again.
-          </p>
-        </div>
-      </Page>
-    );
-  }
+  if (!shared) return <NotShared />;
   return <SharedPlan {...shared} />;
+}
+
+// A link that was turned off, never existed, or was cut short.
+export function NotShared() {
+  return (
+    <Page>
+      <div className="max-w-prose space-y-2">
+        <h1 className="text-2xl font-semibold">This plan isn't shared</h1>
+        <p className="text-muted-foreground">
+          The student turned this link off, or it isn't a whole link. Ask them to share the plan again.
+        </p>
+      </div>
+    </Page>
+  );
 }
 
 // The header every shared page has, with no account or navigation.
