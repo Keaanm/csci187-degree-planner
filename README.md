@@ -59,20 +59,27 @@ To start over with no accounts or plans, stop the server and delete `server/degr
 
 ## What the app covers so far
 
-- The B.S. in Computer Science with the Software, Algorithms and Complexity, Data Science or Security emphasis, chosen per plan. Our team preloads the courses and requirements. The University Core's areas are loaded but not checked until other credit is built.
+- The B.S. in Computer Science with the Software, Algorithms and Complexity, Data Science or Security emphasis, chosen per plan. Our team preloads the courses and requirements, including the University Core's areas.
 - Student accounts. A student signs up with their email, a password and the fall they started at SCU, and their plans are saved to their account in the backend's SQLite database.
 - Several plans per student: make, copy, rename, delete and switch between them, for example to try a "what if".
+- Confirming which courses were passed once quarters end, which locks those quarters in every plan, and marking a course failed and retaking it later.
+- Other credit (AP, transfer, study abroad and other units) that counts toward the University Core and the 175 units.
+- When the plan finishes, and whether it meets everything to graduate.
+- A course's chain of prerequisites as a graph.
+- A read-only link to a plan, for example for an advisor, that needs no login.
 
 The user requirements are in [REQUIREMENTS.md](REQUIREMENTS.md). The functional specifications are in [SPECIFICATIONS.md](SPECIFICATIONS.md). The API routes are in [API.md](API.md).
 
 ## Design
 
-Final project design (what we're building next):
+Final project design:
 
 - [ER diagram V3](docs/er-diagram-v3.drawio): the database for the final project. Adds students, sessions, programs (major, emphases, University Core), other credit, and retakes.
 - [CRC diagram V5](docs/crc-diagram-v5.drawio): the domain classes for the final project. Adds Student, Program, PlannedCourse and OtherCredit.
 
-Built so far: the MVP diagrams below, plus ER V3's Student and Session tables (accounts). `API.md` lists the tables exactly as they are in `server/src/Database.cpp`.
+Every table in ER V3 is built. `API.md` lists the tables exactly as they are in `server/src/Database.cpp`.
+
+The MVP diagrams:
 
 - [ER diagram V2](docs/er-diagram-v2.drawio): the MVP database tables.
 - [CRC diagram V4](docs/crc-diagram-v4.drawio): the domain classes, their responsibilities, and what each one knows.

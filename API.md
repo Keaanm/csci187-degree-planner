@@ -49,7 +49,7 @@ Every degree requirement, for every program. `count` is how many of `courses` ar
 ]
 ```
 
-University Core requirements list no courses, because Core courses aren't in our catalog. Each Core area needs one course (a Pathway needs four), which will come from other credit (see "Other credit" below). The frontend checks the major's requirements and the open plan's emphasis's. It doesn't check the Core's yet, since only other credit can meet them.
+University Core requirements list no courses, because Core courses aren't in our catalog. Each Core area needs one course (a Pathway needs four), which will come from other credit (see "Other credit" below). The frontend checks the major's requirements, the open plan's emphasis's, and the Core's, which only other credit can meet.
 
 The data follows the 2026-27 SCU Undergraduate Bulletin (College of Arts and Sciences, B.S. in Computer Science), with these simplifications:
 
@@ -251,7 +251,7 @@ Needs no login. The shared page also loads `GET /api/courses`, `GET /api/require
 
 ## `GET /api/programs`
 
-Every program: the major, its emphases and the University Core. `kind` is `"major"`, `"emphasis"` or `"core"`. A plan's requirements are the major's, its emphasis's, and the Core's (the frontend doesn't check the Core's until other credit is built). Needs no login, so a shared plan's page can show its emphasis.
+Every program: the major, its emphases and the University Core. `kind` is `"major"`, `"emphasis"` or `"core"`. A plan's requirements are the major's, its emphasis's, and the Core's. Needs no login, so a shared plan's page can show its emphasis.
 
 ```json
 [
