@@ -44,19 +44,18 @@ export default function NewPlanDialog({ copyable, onClose, onCreated }: {
           onClose();
           onCreated(created.planId);
         },
+        onSettled: () => setWaitingToCopy(false),
       }),
     [mutate, onClose, onCreated],
   );
 
+  // If the save fails, the student decides: fix the save, or copy without the changes.
+  if (waitingToCopy && saveError) setWaitingToCopy(false);
+  // Once the changes save, the copy is made; waiting ends when making it does.
+  const copyNow = waitingToCopy && saved && !create.isPending;
   useEffect(() => {
-    if (!waitingToCopy) return;
-    if (saved) {
-      setWaitingToCopy(false);
-      make({ name: name.trim(), programId: copyable.programId, copyFrom: planId });
-    } else if (saveError) {
-      setWaitingToCopy(false);  // the student decides: fix the save, or copy without them
-    }
-  }, [waitingToCopy, saved, saveError, make, name, planId, copyable.programId]);
+    if (copyNow) make({ name: name.trim(), programId: copyable.programId, copyFrom: planId });
+  }, [copyNow, make, name, planId, copyable.programId]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -95,7 +94,7 @@ export default function NewPlanDialog({ copyable, onClose, onCreated }: {
               <span className="min-w-0 truncate">A copy of “{copyable.name}”</span>
             </label>
           </fieldset>
-          {waitingToCopy && (
+          {waitingToCopy && !saved && (
             <p className="text-sm text-muted-foreground" role="status">
               Saving your changes first…
             </p>

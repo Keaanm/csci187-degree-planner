@@ -30,14 +30,12 @@ export default function PlanSwitcher() {
   const [dialog, setDialog] = useState<OpenDialog>(null);
   // The dialog picked from the menu, opened when the menu has closed.
   const chosen = useRef<OpenDialog>(null);
-  // A plan to open as soon as the open plan's changes are saved.
+  // A plan to open as soon as the open plan's changes are saved. It never needs clearing
+  // once it opens: opening a plan remounts everything inside PlanProvider, this included.
   const [waitingFor, setWaitingFor] = useState<number | null>(null);
 
   useEffect(() => {
-    if (waitingFor !== null && saved) {
-      setWaitingFor(null);
-      selectPlan(waitingFor);
-    }
+    if (waitingFor !== null && saved) selectPlan(waitingFor);
   }, [waitingFor, saved, selectPlan]);
 
   const open = (id: number) => {
@@ -111,7 +109,7 @@ export default function PlanSwitcher() {
       {dialog === 'delete' && <DeletePlanDialog planId={planId} name={current.name} onClose={() => setDialog(null)} />}
 
       <SwitchPlanDialog
-        open={waitingFor !== null}
+        open={waitingFor !== null && !saved}
         onStay={() => setWaitingFor(null)}
         onSwitchNow={() => {
           const id = waitingFor;

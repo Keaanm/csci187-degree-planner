@@ -36,12 +36,12 @@ export default function AccountMenu({ student }: { student: Student }) {
   const askToLogOut = useRef(false);
   const { mutate: logOutNow } = logOut;
 
+  // Logging out waits for the changes to save. The dialog hides once they have, and
+  // confirming ends when the logout does, so a failed one doesn't ask again later.
+  const waitingToLogOut = confirming && !logOut.isPending;
   useEffect(() => {
-    if (confirming && saved) {
-      setConfirming(false);
-      logOutNow();
-    }
-  }, [confirming, saved, logOutNow]);
+    if (waitingToLogOut && saved) logOutNow(undefined, { onSettled: () => setConfirming(false) });
+  }, [waitingToLogOut, saved, logOutNow]);
 
   return (
     <div className="relative flex items-center gap-2 text-sm">
@@ -102,7 +102,7 @@ export default function AccountMenu({ student }: { student: Student }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Dialog open={confirming} onOpenChange={setConfirming}>
+      <Dialog open={waitingToLogOut && !saved} onOpenChange={setConfirming}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{saveError ? 'Log out without saving?' : 'Your changes are still saving'}</DialogTitle>

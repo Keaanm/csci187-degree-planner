@@ -114,27 +114,23 @@ function ConfirmDialog({ first, last, onClose }: { first: number; last: number; 
   const before = useRef<DegreePlan | null>(null);
   const missing = quarters.flatMap((q) => plan.coursesIn(q).filter((c) => !results.has(key(q, c.code))));
 
+  if (waiting === 'retry' && saving) setWaiting('save');
+  if (waiting === 'save' && !saved && saveError) setWaiting(null);
+  // Once the results save, they're confirmed; waiting ends when confirming does.
+  const confirmNow = waiting === 'save' && saved && !confirm.isPending;
   useEffect(() => {
-    if (!waiting) return;
-    if (waiting === 'retry') {
-      if (saving) setWaiting('save');
-      return;
-    }
-    if (saved) {
-      setWaiting(null);
-      mutate(
-        { confirmedThrough: last, planId },
-        {
-          onSuccess: onClose,
-          onError: () => {
-            if (before.current) changePlan(before.current);
-          },
+    if (!confirmNow) return;
+    mutate(
+      { confirmedThrough: last, planId },
+      {
+        onSuccess: onClose,
+        onError: () => {
+          if (before.current) changePlan(before.current);
         },
-      );
-    } else if (saveError) {
-      setWaiting(null);
-    }
-  }, [waiting, saved, saving, saveError, mutate, last, planId, onClose, changePlan]);
+        onSettled: () => setWaiting(null),
+      },
+    );
+  }, [confirmNow, mutate, last, planId, onClose, changePlan]);
 
   const submit = () => {
     if (missing.length > 0 || waiting || confirm.isPending) return;
@@ -206,7 +202,7 @@ function ConfirmDialog({ first, last, onClose }: { first: number; last: number; 
             Choose Passed or Failed for {missing.map((c) => c.code).join(', ')}.
           </p>
         )}
-        {waiting && (
+        {waiting && !confirmNow && !confirm.isPending && (
           <p className="text-sm text-muted-foreground" role="status">
             Saving your results…
           </p>
