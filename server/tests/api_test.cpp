@@ -674,6 +674,21 @@ int main() {
     CHECK(status(patchMe(*quinn, {{"confirmedThrough", 2}, {"planId", mainId}})) == 200);
     CHECK(body(quinn->Get(abroadUrl))["courses"].size() == 5);
 
+    // A new plan with no courses still starts with the confirmed quarters, results included,
+    // and nothing after them.
+    json fresh = body(quinn->Post("/api/me/plans", R"({"name": "Fresh"})", "application/json"));
+    json freshCourses = body(quinn->Get("/api/me/plans/" + std::to_string(fresh.value("planId", 0))))["courses"];
+    json mainNow = body(quinn->Get(mainUrl));
+    json mainPast = json::array();
+    for (const auto& row : mainNow["courses"]) {
+      if (row["quarter"] <= 2) mainPast.push_back(row);
+    }
+    CHECK(mainPast.size() == 5);
+    CHECK(freshCourses == mainPast);
+    // Another student's new plan starts empty, since they haven't confirmed anything.
+    json alicesNew = body(alice->Post("/api/me/plans", R"({"name": "Fresh"})", "application/json"));
+    CHECK(body(alice->Get("/api/me/plans/" + std::to_string(alicesNew.value("planId", 0))))["courses"] == json::array());
+
     // A quarter that hasn't ended yet is a 400. Rex starts in 2100.
     auto rex = std::make_unique<httplib::Client>("127.0.0.1", port);
     auto signup = post(*rex, "/api/signup", {{"email", "rex@scu.edu"}, {"password", "correct horse"}, {"startYear", 2100}});

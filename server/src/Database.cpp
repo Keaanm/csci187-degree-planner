@@ -624,6 +624,20 @@ json Database::createPlan(int studentId, const std::string& name, std::optional<
           SELECT ?, course_id, quarter, status, position FROM plan_course WHERE plan_id = ?)sql");
       copy.bind(1, planId).bind(2, *copyFrom);
       copy.run();
+    } else {
+      // The past is the same in every plan, so a plan with no courses still starts with the
+      // quarters the student confirmed, copied from their oldest other plan.
+      Statement confirmed(db_, "SELECT confirmed_through FROM student WHERE student_id = ?");
+      confirmed.bind(1, studentId);
+      if (confirmed.step() && !confirmed.isNull(0)) {
+        Statement copyPast(db_, R"sql(
+          INSERT INTO plan_course (plan_id, course_id, quarter, status, position)
+            SELECT ?, course_id, quarter, status, position FROM plan_course
+            WHERE quarter <= ? AND plan_id = (
+              SELECT MIN(plan_id) FROM degree_plan WHERE student_id = ? AND plan_id <> ?))sql");
+        copyPast.bind(1, planId).bind(2, confirmed.intAt(0)).bind(3, studentId).bind(4, planId);
+        copyPast.run();
+      }
     }
     exec("COMMIT");
     return planSummary(planId);

@@ -140,7 +140,7 @@ A plan saved before several plans existed is named "Main plan", with `programId:
 
 ### `POST /api/me/plans`
 
-Creates a plan. `programId` and `copyFrom` are optional. With `copyFrom`, the new plan starts with a copy of that plan's courses.
+Creates a plan. `programId` and `copyFrom` are optional. With `copyFrom`, the new plan starts with a copy of that plan's courses. Without it, the new plan starts with the quarters the student has confirmed (see `PATCH /api/me`), copied from their oldest plan, and nothing after them.
 
 ```json
 { "name": "What if I study abroad", "programId": 2, "copyFrom": 3 }
