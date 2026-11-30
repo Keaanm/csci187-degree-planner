@@ -28,6 +28,8 @@ export default function CoursePage() {
   const satisfies = catalog.requirementsSatisfiedBy(course.code);
   const requiredBy = catalog.coursesRequiring(course.code);
   const attempts = plan.attempts(course.code);
+  // AP or transfer credit that stands in for this course, which counts as completed.
+  const credit = plan.creditFor(course.code);
   const STATUS = { planned: 'Planned', completed: 'Completed', failed: 'Failed' } as const;
 
   return (
@@ -44,11 +46,12 @@ export default function CoursePage() {
               {STATUS[a.status]} in {quarterLabel(a.quarter)}
             </StatusBadge>
           ))}
+          {credit && <StatusBadge status="completed">Completed with credit: {credit.description}</StatusBadge>}
         </div>
       </div>
       <p className="max-w-prose">{course.description}</p>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Prerequisites</CardTitle>

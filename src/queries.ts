@@ -27,6 +27,7 @@ import {
   sharePlan,
   signUp,
   stopSharing,
+  unlockQuarters,
   updatePlan,
 } from './api';
 import type { LoadedPlan, PlanInfo, Program, SignUp, Student } from './api';
@@ -50,8 +51,13 @@ const programsQuery = queryOptions({ queryKey: ['programs'], queryFn: () => fetc
 // Every key starts with 'plan', so ending a session removes them all.
 const planListKey = (student: Student | null) => ['plan', student?.email ?? null, 'list'];
 const planKey = (student: Student | null, planId: number) => ['plan', student?.email ?? null, planId];
-const planQuery = (student: Student | null, planId: number, courses: readonly Course[]) =>
-  queryOptions({ queryKey: planKey(student, planId), queryFn: () => fetchPlan(planId, courses) });
+const planQuery = (
+  student: Student | null,
+  planId: number,
+  courses: readonly Course[],
+  requirements: readonly DegreeRequirement[],
+) =>
+  queryOptions({ queryKey: planKey(student, planId), queryFn: () => fetchPlan(planId, courses, fetch, requirements) });
 
 // A 401 from any route means the session ended (it expired, or the student logged out in
 // another tab), so the app goes back to the login page.
@@ -91,9 +97,33 @@ function endSession(client: QueryClient, reason: SessionEnd) {
   client.removeQueries({ queryKey: ['plan'] });
 }
 
-// The logged-in student, or null.
+// The logged-in student, or null. Another tab can log out, log in as someone else or
+// confirm quarters, and this tab can't tell, so the student is checked again whenever the
+// window comes back into focus.
 export function useMe() {
-  return useSuspenseQuery({ queryKey: meKey, queryFn: () => fetchMe() }).data;
+  const queryClient = useQueryClient();
+  return useSuspenseQuery({ queryKey: meKey, queryFn: () => checkMe(queryClient), refetchOnWindowFocus: 'always' })
+    .data;
+}
+
+async function checkMe(client: QueryClient): Promise<Student | null> {
+  const before = client.getQueryData<Student | null>(meKey);
+  const now = await fetchMe();
+  if (!before) return now;
+  if (!now || now.email !== before.email) {
+    // Logged out or logged in as someone else in another tab. Showing the new student's
+    // plans under this one's name would be wrong, so this session ends like an expired one.
+    endSession(client, 'expired');
+    return null;
+  }
+  // The plans load only after the student is checked, never alongside, so they can't be
+  // another student's. Confirming copies quarters into every plan, so then all of them reload.
+  if ((now.confirmedThrough ?? null) !== (before.confirmedThrough ?? null)) {
+    void client.invalidateQueries({ queryKey: ['plan', now.email] });
+  } else {
+    void client.invalidateQueries({ queryKey: planListKey(now), exact: true });
+  }
+  return now;
 }
 
 export function useSessionEnd(): SessionEnd {
@@ -177,10 +207,9 @@ export function useCatalog() {
 // The student's plans, oldest first. Never empty.
 export function usePlanList() {
   const student = useMe();
-  // Refetched when the window comes back into focus, so plans made, renamed or deleted in
-  // another tab show up here.
-  return useSuspenseQuery({ queryKey: planListKey(student), queryFn: () => fetchPlans(), refetchOnWindowFocus: 'always' })
-    .data;
+  // Reloaded by checkMe when the window comes back into focus, so plans made, renamed or
+  // deleted in another tab show up here.
+  return useSuspenseQuery({ queryKey: planListKey(student), queryFn: () => fetchPlans() }).data;
 }
 
 // Changes one plan in the list, or removes it when `change` returns null.
@@ -200,8 +229,9 @@ function useUpdatePlanList() {
 // The plan only accepts courses the server offers, so it loads after the courses.
 export function useSavedPlan(planId: number) {
   const courses = useCourses();
+  const requirements = useRequirements();
   const student = useMe();
-  return useSuspenseQuery(planQuery(student, planId, courses)).data;
+  return useSuspenseQuery(planQuery(student, planId, courses, requirements)).data;
 }
 
 export function useSavePlan(planId: number) {
@@ -223,9 +253,6 @@ export function useCreatePlan() {
   return useMutation({
     mutationFn: (details: { name: string; programId?: number | null; copyFrom?: number }) => createPlan(details),
     onSuccess: (created) => {
-      // The server can give a new plan the id of a plan deleted earlier, whose courses are
-      // still cached. Dropping them makes the new plan load its own (#22).
-      queryClient.removeQueries({ queryKey: planKey(student, created.planId), exact: true });
       queryClient.setQueryData<PlanInfo[]>(planListKey(student), (plans) => [...(plans ?? []), created]);
     },
   });
@@ -241,18 +268,20 @@ export function useUpdatePlan() {
   });
 }
 
-// The deleted plan's courses stay cached: removing them while the plan is still on screen
-// would refetch it and get a 404. useCreatePlan drops them if the id is reused.
 // Deletes a plan and opens `next` instead. `next` is loaded before the plan is deleted, so
 // the page goes straight from one plan to the other instead of showing "Loading…".
+// The deleted plan's courses stay cached: removing them while the plan is still on screen
+// would refetch it and get a 404. A new plan never gets its id, since the server never
+// reuses one (API.md), so they can't show up in another plan.
 export function useDeletePlan() {
   const queryClient = useQueryClient();
   const student = useMe();
   const courses = useCourses();
+  const requirements = useRequirements();
   const updatePlanList = useUpdatePlanList();
   return useMutation({
     mutationFn: async ({ planId, next }: { planId: number; next: number }) => {
-      await queryClient.ensureQueryData(planQuery(student, next, courses));
+      await queryClient.ensureQueryData(planQuery(student, next, courses, requirements));
       await deletePlan(planId);
     },
     onSuccess: (_, { planId }) => updatePlanList(planId, () => null),
@@ -276,6 +305,15 @@ export function useConfirmQuarters() {
       queryClient.setQueryData<Student | null>(meKey, me);
       void queryClient.invalidateQueries({ queryKey: ['plan', student?.email ?? null] });
     },
+  });
+}
+
+// Unlocks every confirmed quarter (see api.ts). Nothing is copied, so the plans stay as they are.
+export function useUnlockQuarters() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => unlockQuarters(),
+    onSuccess: (me) => queryClient.setQueryData<Student | null>(meKey, me),
   });
 }
 

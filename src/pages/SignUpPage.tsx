@@ -6,11 +6,12 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { useSignUp } from '@/queries';
 
-// Fall quarters a student could have started in: the last 8 years, and next fall for
-// incoming students.
+// Fall quarters a student could have started in: the coming fall, for incoming students,
+// and the 8 before it. Fall starts in September, so until then the coming fall is this
+// year's, not next year's.
 function startYearChoices(today: Date = new Date()): number[] {
-  const nextFall = today.getFullYear() + 1;
-  return Array.from({ length: 9 }, (_, i) => nextFall - i);
+  const comingFall = today.getMonth() >= 8 ? today.getFullYear() + 1 : today.getFullYear();
+  return Array.from({ length: 9 }, (_, i) => comingFall - i);
 }
 
 export default function SignUpPage() {

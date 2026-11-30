@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { DegreePlan } from '@/DegreePlan';
 import { PlanContext } from '@/PlanContext';
-import { useSavePlan, useSavedPlan } from '@/queries';
+import { useConfirmedThrough, useSavePlan, useSavedPlan } from '@/queries';
 
 export const AUTOSAVE_DELAY_MS = 1000;
 
@@ -16,9 +16,13 @@ export default function PlanProvider({ planId, children, autosaveDelay = AUTOSAV
   const { plan: savedPlan, lastSaved } = useSavedPlan(planId);
   const [draft, setDraft] = useState<DegreePlan | null>(null);
   const { mutate, isPending, isError, variables, error } = useSavePlan(planId);
-  const plan = draft ?? savedPlan;
+  const confirmed = useConfirmedThrough();
+  // Unsaved edits keep the confirmed past as the server has it, so confirming in another tab
+  // can't leave this plan with edits the server will always refuse.
+  const rebased = useMemo(() => draft?.withPastFrom(savedPlan, confirmed) ?? null, [draft, savedPlan, confirmed]);
+  const plan = rebased ?? savedPlan;
   // Undoing every edit counts as saved.
-  const saved = draft === null || draft.sameAs(savedPlan);
+  const saved = rebased === null || rebased.sameAs(savedPlan);
   const failed = isError && variables === plan;
 
   const save = useCallback(

@@ -19,6 +19,7 @@ function renderAt(path: string) {
         { code: 'CSCI 10', quarter: 0, status: 'completed' },
         { code: 'CSCI 60', quarter: 1, status: 'planned' },
       ],
+      credits: [{ kind: 'ap', description: 'AP Calculus AB', units: 4, requirementId: null, courseCode: 'MATH 11' }],
     },
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -57,11 +58,19 @@ describe('course lookup page', () => {
     expect(card('CSCI 61')).toBeTruthy();
   });
 
+  it('says so when no course matches, instead of an empty list', async () => {
+    renderAt('/courses');
+    await screen.findByText('51 of 51 courses');
+    fireEvent.change(search(), { target: { value: 'underwater basket weaving' } });
+    expect(screen.getByText('No courses match “underwater basket weaving”. Try a course code like CSCI 61, or fewer words.')).toBeTruthy();
+    expect(screen.queryByText(/^0 of/)).toBeNull();
+  });
+
   it('shows which courses are completed or in the plan', async () => {
     renderAt('/courses');
     expect(within(await screen.findByRole('link', { name: cardName('CSCI 10') })).getByText('Completed')).toBeTruthy();
-    expect(within(card('CSCI 60')).getByText('In plan')).toBeTruthy();
-    expect(within(card('CSCI 61')).queryByText(/Completed|In plan/)).toBeNull();
+    expect(within(card('CSCI 60')).getByText('Planned')).toBeTruthy();
+    expect(within(card('CSCI 61')).queryByText(/Completed|Planned/)).toBeNull();
   });
 
   it('keeps the search when going to a course and back', async () => {
@@ -91,6 +100,11 @@ describe('course page', () => {
   it('shows whether the course is completed or planned', async () => {
     renderAt('/courses/CSCI%2010');
     expect(await screen.findByText('Completed in Year 1 Fall')).toBeTruthy();
+  });
+
+  it('shows a course covered by AP or transfer credit as completed with that credit', async () => {
+    renderAt('/courses/MATH%2011');
+    expect(await screen.findByText('Completed with credit: AP Calculus AB')).toBeTruthy();
   });
 
   it('says so for a code that is not offered', async () => {

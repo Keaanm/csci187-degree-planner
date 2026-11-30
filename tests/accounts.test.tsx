@@ -1,8 +1,8 @@
 // Keaan Mirchandani
 // Tests signing up, logging in and out, and what happens when the session ends.
 // @vitest-environment jsdom
-import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { focusManager, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { createQueryClient } from '../src/queries';
@@ -151,6 +151,46 @@ describe('accounts', () => {
     expect(backend.posts).toEqual([]);
   });
 
+  it('moves focus to the first field with a problem', async () => {
+    fakeBackend({ loggedIn: false });
+    renderAppAt('/signup');
+    await screen.findByRole('heading', { name: 'Create an account' });
+    type('Email', 'ben@scu.edu');
+    submit('Create account');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Password')));
+    type('Password', 'a long password');
+    submit('Create account');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('First quarter at SCU')));
+  });
+
+  it.each([
+    ['before fall starts', new Date(2026, 2, 1), 2026],
+    ['once fall has started', new Date(2026, 9, 1), 2027],
+  ])('offers the coming fall and the 8 before it, %s', async (_, today, comingFall) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(today);
+      fakeBackend({ loggedIn: false });
+      renderAppAt('/signup');
+      await screen.findByRole('heading', { name: 'Create an account' });
+      const choices = within(screen.getByLabelText('First quarter at SCU'))
+        .getAllByRole('option')
+        .map((o) => o.textContent)
+        .filter((t) => t !== 'Choose…');
+      expect(choices).toEqual(Array.from({ length: 9 }, (_, i) => `Fall ${comingFall - i}`));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves focus to the first empty log-in field', async () => {
+    fakeBackend({ loggedIn: false });
+    renderAppAt('/login');
+    await screen.findByRole('heading', { name: 'Log in' });
+    submit('Log in');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Email')));
+  });
+
   it('asks for the start quarter before sending a sign-up', async () => {
     const backend = fakeBackend({ loggedIn: false });
     renderAppAt('/signup');
@@ -187,6 +227,19 @@ describe('accounts', () => {
     renderAppAt('/login');
     expect(await screen.findByRole('heading', { name: 'My Plan' })).toBeTruthy();
     expect(window.location.pathname).toBe('/');
+  });
+
+  it("says why it couldn't log out, below the header, until dismissed", async () => {
+    fakeBackend({ logOutError: 'The server returned 500' });
+    renderAppAt('/');
+    await logOut();
+    const alert = (await screen.findByText("Couldn't log out")).closest('[role=alert]') as HTMLElement;
+    expect(alert.textContent).toContain("The server returned 500. You're still logged in.");
+    // It floats below the header instead of squeezing the navigation on a phone.
+    expect(alert.closest('nav')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'My Plan' })).toBeTruthy();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Dismiss' }));
+    await waitFor(() => expect(screen.queryByText(/Couldn't log out/)).toBeNull());
   });
 
   it('logs out straight away when everything is saved', async () => {
@@ -301,5 +354,79 @@ describe('accounts', () => {
     expect(await screen.findByText(/Start by adding the courses you've already taken/)).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Year 1' })).queryByText('CSCI 10')).toBeNull();
     expect(screen.queryByText(/You were logged out/)).toBeNull();
+  });
+});
+
+describe('another tab changing the session', () => {
+  // As when the student comes back to this tab from another one.
+  const comeBack = () =>
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+  const saved = { lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 0, status: 'completed' }] };
+
+  afterEach(() => focusManager.setFocused(undefined));
+
+  it("goes to the login page instead of showing another student's plans under this name", async () => {
+    const backend = fakeBackend({ saved });
+    renderAppAt('/');
+    await within(await screen.findByRole('region', { name: 'Year 1' })).findByText('CSCI 10');
+    backend.logInAs('ben@scu.edu');
+    const before = backend.requests.length;
+    comeBack();
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeTruthy();
+    expect(screen.getByText(/You were logged out because your session ended/)).toBeTruthy();
+    // The student is checked first, so the plans aren't loaded for the wrong one.
+    expect(backend.requests.slice(before)).toEqual(['GET /api/me']);
+  });
+
+  it('goes to the login page when the student logged out in another tab', async () => {
+    const backend = fakeBackend({ saved });
+    renderAppAt('/');
+    await screen.findByRole('heading', { name: 'My Plan' });
+    backend.endSession();
+    comeBack();
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeTruthy();
+    expect(screen.getByText(/You were logged out because your session ended/)).toBeTruthy();
+  });
+
+  it('locks quarters confirmed in another tab', async () => {
+    const backend = fakeBackend({ saved });
+    renderAppAt('/');
+    const fall = within(await screen.findByRole('region', { name: 'Year 1' }));
+    expect(await fall.findByRole('button', { name: 'Remove CSCI 10 from Year 1 Fall' })).toBeTruthy();
+    backend.setConfirmedThrough(0);
+    comeBack();
+    await waitFor(() => expect(fall.queryByRole('button', { name: 'Remove CSCI 10 from Year 1 Fall' })).toBeNull());
+    expect(screen.getByRole('heading', { name: 'My Plan' })).toBeTruthy();
+  });
+
+  it('takes the confirmed past from the server when another tab confirms during an unsaved edit', async () => {
+    const backend = fakeBackend({ saved, saveFailures: 1 });
+    renderAppAt('/');
+    const fall = within(await screen.findByRole('region', { name: 'Year 1' }));
+    // An edit to Year 1 Fall that fails to save, say while offline...
+    fireEvent.click(await fall.findByRole('button', { name: 'Remove CSCI 10 from Year 1 Fall' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove course' }));
+    expect(await screen.findByText(/Couldn't save/, {}, { timeout: 3000 })).toBeTruthy();
+    // ...then another tab confirms Year 1 Fall. The server now refuses any change to its
+    // courses, so the edit gives way to the server's past instead of failing forever.
+    backend.setConfirmedThrough(0);
+    comeBack();
+    expect(await fall.findByText('CSCI 10')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(/Couldn't save/)).toBeNull());
+    // Nothing is left to save: the plan matches the server again.
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+  });
+
+  it('stays on the plan and reloads the plan list when the same student is still logged in', async () => {
+    const backend = fakeBackend({ saved });
+    renderAppAt('/');
+    await screen.findByRole('heading', { name: 'My Plan' });
+    const before = backend.requests.length;
+    comeBack();
+    await waitFor(() => expect(backend.requests.slice(before)).toEqual(['GET /api/me', 'GET /api/me/plans']));
+    expect(screen.getByRole('heading', { name: 'My Plan' })).toBeTruthy();
   });
 });

@@ -18,7 +18,7 @@ function PlanEditor() {
   const { plan, changePlan } = usePlan();
   return (
     <>
-      <button onClick={() => changePlan(plan.addCourse(0, 'CSCI 10').markCompleted('CSCI 10'))}>Add CSCI 10</button>
+      <button onClick={() => changePlan(plan.addCourse(0, 'CSCI 10').setStatus(0, 'CSCI 10', 'completed'))}>Add CSCI 10</button>
       <button onClick={() => changePlan(plan.addCourse(0, 'MATH 11'))}>Add MATH 11</button>
       <button onClick={() => changePlan(plan.removeCourse(0, 'CSCI 10'))}>Undo</button>
       <output>{plan.toRows().map((r) => `${r.code} ${r.status}`).join(', ') || 'empty'}</output>
@@ -135,6 +135,22 @@ describe('autosaving the plan', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(puts).toHaveLength(2), { timeout: 2000 });
+  });
+
+  it("says the server can't be reached, not the browser's message, when the save never gets there", async () => {
+    fakeBackend();
+    // Like a lost connection: fetch rejects with the browser's own wording.
+    const backend = globalThis.fetch;
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      init?.method === 'PUT' ? Promise.reject(new TypeError('Failed to fetch')) : backend(url, init),
+    );
+    renderApp();
+    await click('Add CSCI 10');
+    expect(
+      await screen.findByText("Couldn't save: The server can't be reached. Check your connection and try again.", {}, { timeout: 2000 }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+    expect(screen.getByText('CSCI 10 completed')).toBeTruthy();
   });
 
   it('clears the save error and saves again once the plan changes', async () => {

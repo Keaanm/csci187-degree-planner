@@ -10,7 +10,13 @@ import { DegreeRequirement } from '../src/DegreeRequirement';
 import { catalog } from './catalog';
 
 const intro = new DegreeRequirement('Intro', ['CSCI 10', 'CSCI 60'], 2, 1, 1);
-const elective = (units: number): Credit => ({ kind: 'elective', description: 'Units', units, requirementId: null });
+const elective = (units: number): Credit => ({
+  kind: 'elective',
+  description: 'Units',
+  units,
+  requirementId: null,
+  courseCode: null,
+});
 // Both intro courses in Year 1, plus enough other credit for 175 units.
 const plan = [60, 60, 45].reduce(
   (p, u) => p.addCredit(elective(u)),

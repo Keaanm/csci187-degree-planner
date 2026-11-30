@@ -25,10 +25,12 @@ export default function CoursesPage() {
         aria-label="Search courses"
         className="max-w-xl"
       />
-      <p className="text-sm text-muted-foreground">
-        {matches.length} of {catalog.courses.length} courses
+      <p className="text-sm text-muted-foreground" role="status">
+        {matches.length === 0
+          ? `No courses match “${search.trim()}”. Try a course code like CSCI 61, or fewer words.`
+          : `${matches.length} of ${catalog.courses.length} courses`}
       </p>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {matches.map((c) => (
           <Link
             key={c.code}
@@ -44,7 +46,7 @@ export default function CoursesPage() {
                     <StatusBadge status="completed">Completed</StatusBadge>
                   ) : (
                     plan.hasCourse(c.code) ? (
-                      <StatusBadge status="planned">In plan</StatusBadge>
+                      <StatusBadge status="planned">Planned</StatusBadge>
                     ) : (
                       plan.attempts(c.code).length > 0 && <StatusBadge status="failed">Failed</StatusBadge>
                     )

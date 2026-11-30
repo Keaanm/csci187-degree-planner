@@ -1,4 +1,5 @@
 import type { FormEvent, ReactNode } from 'react';
+import { useFocusFirstInvalid } from '@/useFocusFirstInvalid';
 import Logo from '@/components/Logo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,9 +17,12 @@ export default function AuthCard({ title, description, notice = '', submitLabel,
   footer: ReactNode;
   children: ReactNode;
 }) {
+  const { ref, focusInvalid } = useFocusFirstInvalid();
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!pending) onSubmit();
+    if (pending) return;
+    onSubmit();
+    focusInvalid();
   };
   return (
     <div className="mx-auto flex min-h-svh max-w-sm flex-col justify-center gap-6 px-4 py-10">
@@ -38,7 +42,7 @@ export default function AuthCard({ title, description, notice = '', submitLabel,
             </p>
           )}
         </CardHeader>
-        <form onSubmit={submit} noValidate>
+        <form ref={ref} onSubmit={submit} noValidate>
           <CardContent className="space-y-4">
             {children}
             {error && (

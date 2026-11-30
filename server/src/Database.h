@@ -1,12 +1,16 @@
 #pragma once
 
+#include <map>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include <nlohmann/json.hpp>
+
+#include "Dates.h"
 
 struct sqlite3;
 
@@ -43,20 +47,14 @@ struct SavedPlan {
   std::string lastSaved;
 };
 
-// A calendar day in the server's time zone, for deciding which quarters have ended.
-struct Date {
-  int year;
-  int month;  // 1 to 12
-  int day;
-};
-
 // One unit of other credit on a plan: AP, transfer, study abroad, or Core/elective units
 // that aren't courses in our catalog.
 struct PlanCredit {
   std::string kind;  // "core", "elective", "ap", "transfer" or "abroad"
   std::string description;
   int units;  // 1 to 60
-  std::optional<int> requirementId;  // the requirement it counts toward, if any
+  std::optional<int> requirementId;  // the University Core requirement it counts toward, if any
+  std::optional<std::string> courseCode;  // the catalog course it stands in for, if any
 };
 
 struct PlanRow {
@@ -85,7 +83,9 @@ class Database {
   nlohmann::json programs();
   // Replaces every course in one of the student's plans. Throws NotFound if it isn't theirs.
   // With credits, also replaces all of the plan's other credit; without, leaves it as it is.
-  // Throws BadRequest for a credit whose requirementId isn't a requirement.
+  // Throws BadRequest for a credit whose requirementId isn't a Core requirement, a credit whose
+  // courseCode isn't a course, is another credit's too, or is also one of the plan's courses,
+  // or for a change to a confirmed quarter's courses (only their results can change).
   SavedPlan savePlan(int studentId, int planId, const std::vector<PlanRow>& rows,
                      const std::optional<std::vector<PlanCredit>>& credits = std::nullopt);
 
@@ -95,7 +95,7 @@ class Database {
   // shared is true while the plan has a share link.
   nlohmann::json plans(int studentId);
   // A new plan, empty or with copyFrom's courses and other credit. Returns it in the same
-  // shape as plans().
+  // shape as plans(). Throws BadRequest if the student already has 20 plans.
   nlohmann::json createPlan(int studentId, const std::string& name, std::optional<int> programId,
                             std::optional<int> copyFrom);
   nlohmann::json updatePlan(int studentId, int planId, const PlanChanges& changes);
@@ -118,8 +118,12 @@ class Database {
   // planId's courses and results, and copies those quarters into the student's other plans.
   // All or nothing. Throws NotFound if planId isn't the student's, and BadRequest if the
   // quarter hasn't ended by `today`, a course in a confirmed quarter is still "planned", or
-  // another plan would then have a course again after passing it.
+  // another plan would then have a course again after passing it, or both a course and a
+  // credit standing in for it.
   void confirmQuarters(int studentId, int planId, int quarter, const Date& today);
+  // Unlocks every quarter (confirmedThrough becomes std::nullopt), so the student can change
+  // a confirmed quarter's courses. Copies nothing.
+  void clearConfirmedQuarters(int studentId);
 
   // Share link. Turns on planId's read-only link and returns its token: newToken if the plan
   // wasn't shared yet, or the token it already has. Throws NotFound if it isn't the student's.
@@ -138,21 +142,54 @@ class Database {
 
  private:
   void exec(const std::string& sql);
+
+  // Schema and migrations (DatabaseSchema.cpp).
+  // Creates the tables, and brings an older database up to date. Run by the constructor.
+  void migrate();
   void createTables();
   void createPlanCourse(const std::string& table);
   bool hasColumn(const std::string& table, const std::string& column);
 
   void createProgramTable();
+  void addPlanColumns();
+  void neverReusePlanIds();
   void addStudentColumns();
   void createCreditTable();
   void addShareColumn();
-  void addPlanColumns();
-  void neverReusePlanIds();
+  void addCreditCourseColumn();
+
   // Callers must hold mutex_.
+  // The codes of the courses planId's credits stand in for.
+  std::set<std::string> creditCourses(int planId);
   bool ownsPlan(int studentId, int planId);
   nlohmann::json planSummary(int planId);
   nlohmann::json planWithCourses(int planId);
+  // Throws BadRequest if rows add, remove or move a course in a quarter the student has
+  // confirmed, or leave one there "planned".
+  void checkConfirmedQuarters(int studentId, int planId, const std::vector<PlanRow>& rows,
+                              const std::vector<int>& courseIds);
   void checkEmphasis(std::optional<int> programId);
+
+  // seed()'s steps, each inside its transaction. Return name -> id maps for the later steps.
+  std::map<std::string, int> seedCourses(const nlohmann::json& courseData);
+  void seedPrerequisites(const nlohmann::json& courseData, const std::map<std::string, int>& courseIds);
+  std::map<std::string, int> seedPrograms(const nlohmann::json& programData);
+  void seedRequirements(const nlohmann::json& requirementData, const std::map<std::string, int>& courseIds,
+                        const std::map<std::string, int>& programIds);
+
+  // savePlan()'s steps.
+  // rows[i]'s course_id. Throws BadRequest for a course that isn't offered or a quarter over
+  // the unit limit.
+  std::vector<int> courseIdsFor(const std::vector<PlanRow>& rows);
+  // Throws BadRequest for a requirementId that isn't a University Core requirement.
+  void checkCreditRequirements(const std::vector<PlanCredit>& credits);
+  // The course_id each credit stands in for, if any. Throws BadRequest for a course that isn't
+  // offered, is named by two credits, or is also one of rows' courses.
+  std::vector<std::optional<int>> creditCourseIdsFor(const std::vector<PlanCredit>& credits,
+                                                     const std::vector<PlanRow>& rows);
+  void replacePlanCourses(int planId, const std::vector<PlanRow>& rows, const std::vector<int>& courseIds);
+  void replacePlanCredits(int planId, const std::vector<PlanCredit>& credits,
+                          const std::vector<std::optional<int>>& creditCourseIds);
 
   sqlite3* db_ = nullptr;
   std::mutex mutex_;
