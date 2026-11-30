@@ -413,6 +413,26 @@ export class DegreePlan {
     );
   }
 
+  // This plan with `saved`'s courses in the quarters up to `through` (the confirmed past).
+  // Used when another tab confirms quarters while this plan has unsaved edits: the server
+  // only accepts the confirmed past's courses as it has them, though their results (completed
+  // or failed) can change. So later quarters and changed results are kept from this plan,
+  // and which courses are in the past comes from the server.
+  withPastFrom(saved: DegreePlan, through: number): DegreePlan {
+    if (through < 0) return this;
+    const mine = new Map(this.toRows().map((r) => [`${r.quarter}|${r.code}`, r.status]));
+    const past = saved
+      .toRows()
+      .filter((r) => r.quarter <= through)
+      .map((r) => {
+        const status = mine.get(`${r.quarter}|${r.code}`);
+        return status && status !== 'planned' ? { ...r, status } : r;
+      });
+    const rows = [...past, ...this.toRows().filter((r) => r.quarter > through)];
+    const rebased = DegreePlan.fromRows(rows, this.offered, this.credits);
+    return rebased.sameAs(this) ? this : rebased;
+  }
+
   toRows(): PlanCourse[] {
     return this.entries().map((e) => ({ code: e.course.code, quarter: e.quarter, status: e.status }));
   }
