@@ -151,16 +151,26 @@ function CourseSkeleton() {
 
 function AuthSkeleton() {
   return (
-    <main className="flex min-h-screen items-center justify-center px-4">
-      <Card className="w-full max-w-sm">
+    <div className="mx-auto flex min-h-svh max-w-sm flex-col justify-center gap-6 px-4 py-10">
+      <div className="flex items-center justify-center gap-2">
+        <Skeleton className="size-8 rounded-md" />
+        <Skeleton className="h-5 w-40" />
+      </div>
+      <Card>
+        <CardHeader className="space-y-2">
+          <Skeleton className="h-5 w-24" />
+          <Skeleton className="h-4 w-56" />
+        </CardHeader>
         <CardContent className="space-y-4">
-          <Skeleton className="mx-auto size-10 rounded-md" />
-          <Skeleton className="mx-auto h-6 w-32" />
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
+          {[0, 1].map((i) => (
+            <div key={i} className="space-y-1.5">
+              <Skeleton className="h-4 w-16" />
+              <Skeleton className="h-9 w-full" />
+            </div>
+          ))}
           <Skeleton className="h-9 w-full" />
         </CardContent>
       </Card>
-    </main>
+    </div>
   );
 }

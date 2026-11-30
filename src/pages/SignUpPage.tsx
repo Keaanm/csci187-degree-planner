@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router';
 import AuthCard from '@/components/AuthCard';
 import Field from '@/components/Field';
 import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { useSignUp } from '@/queries';
 
 // Fall quarters a student could have started in: the last 8 years, and next fall for
@@ -16,13 +17,20 @@ export default function SignUpPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [startYear, setStartYear] = useState('');
-  const [missingYear, setMissingYear] = useState(false);
+  // Every field's problem is pointed out on submit, all at once, before asking the server.
+  const [submitted, setSubmitted] = useState(false);
   const signUp = useSignUp();
   const { state } = useLocation();
-  const yearMissing = missingYear && !startYear;
+  const problems = {
+    email: !email.trim() ? 'Enter your email' : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? 'Enter an email like name@scu.edu' : '',
+    password: password.length < 8 ? 'Use at least 8 characters' : '',
+    startYear: !startYear ? 'Choose the quarter you started at SCU' : '',
+  };
+  const shown = (problem: string) => (submitted ? problem : '');
 
   const submit = () => {
-    if (!startYear) return setMissingYear(true);
+    setSubmitted(true);
+    if (Object.values(problems).some(Boolean)) return;
     signUp.mutate({ email, password, startYear: Number(startYear) });
   };
 
@@ -32,7 +40,7 @@ export default function SignUpPage() {
       description="Your plan is saved to your account, so it's there whenever you log in."
       submitLabel="Create account"
       pending={signUp.isPending}
-      error={yearMissing ? 'Choose the quarter you started at SCU' : (signUp.error?.message ?? '')}
+      error={signUp.error?.message ?? ''}
       onSubmit={submit}
       footer={
         <span>
@@ -43,10 +51,10 @@ export default function SignUpPage() {
         </span>
       }
     >
-      <Field label="Email">
+      <Field label="Email" error={shown(problems.email)}>
         <Input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       </Field>
-      <Field label="Password" hint="At least 8 characters.">
+      <Field label="Password" hint="At least 8 characters." error={shown(problems.password)}>
         <Input
           type="password"
           autoComplete="new-password"
@@ -54,22 +62,20 @@ export default function SignUpPage() {
           onChange={(e) => setPassword(e.target.value)}
         />
       </Field>
-      <Field label="First quarter at SCU" hint="Year 1 of your plan starts this fall.">
-        <select
-          className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+      <Field label="First quarter at SCU" hint="Year 1 of your plan starts this fall." error={shown(problems.startYear)}>
+        <NativeSelect
           value={startYear}
-          aria-invalid={yearMissing || undefined}
           onChange={(e) => setStartYear(e.target.value)}
         >
-          <option value="" disabled>
+          <NativeSelectOption value="" disabled>
             Choose…
-          </option>
+          </NativeSelectOption>
           {startYearChoices().map((year) => (
-            <option key={year} value={year}>
+            <NativeSelectOption key={year} value={year}>
               Fall {year}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       </Field>
     </AuthCard>
   );

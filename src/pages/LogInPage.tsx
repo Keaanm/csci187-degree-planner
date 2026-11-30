@@ -8,6 +8,10 @@ import { useLogIn, useSessionEnd } from '@/queries';
 export default function LogInPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  // Empty fields are pointed out on submit, before asking the server.
+  const [submitted, setSubmitted] = useState(false);
+  const emailProblem = submitted && !email.trim() ? 'Enter your email' : '';
+  const passwordProblem = submitted && !password ? 'Enter your password' : '';
   const logIn = useLogIn();
   const sessionEnd = useSessionEnd();
   // Kept when switching to sign-up, so either way the student returns to the page they asked for.
@@ -25,7 +29,10 @@ export default function LogInPage() {
       submitLabel="Log in"
       pending={logIn.isPending}
       error={logIn.error?.message ?? ''}
-      onSubmit={() => logIn.mutate({ email, password })}
+      onSubmit={() => {
+        setSubmitted(true);
+        if (email.trim() && password) logIn.mutate({ email, password });
+      }}
       footer={
         <span>
           New here?{' '}
@@ -35,10 +42,10 @@ export default function LogInPage() {
         </span>
       }
     >
-      <Field label="Email">
+      <Field label="Email" error={emailProblem}>
         <Input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       </Field>
-      <Field label="Password">
+      <Field label="Password" error={passwordProblem}>
         <Input
           type="password"
           autoComplete="current-password"

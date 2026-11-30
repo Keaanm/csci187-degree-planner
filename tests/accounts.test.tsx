@@ -54,6 +54,23 @@ describe('accounts', () => {
     expect(screen.queryByText('My Plan')).toBeNull();
   });
 
+  it('keeps the confirmed quarters locked after logging in again', async () => {
+    // Log-in's answer has no confirmedThrough; the app loads the student again for it.
+    fakeBackend({
+      loggedIn: false,
+      confirmedThrough: 0,
+      saved: { lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 0, status: 'completed' }] },
+    });
+    renderAppAt('/login');
+    await screen.findByRole('heading', { name: 'Log in' });
+    type('Email', ACCOUNT.email);
+    type('Password', PASSWORD);
+    submit('Log in');
+    // Year 1 Fall stays confirmed: only the quarters after it are asked about.
+    expect(await screen.findByText(/^Year 1 Winter to /)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add a course to Year 1 Fall' })).toBeNull();
+  });
+
   it('logs in and shows the plan, with an account menu that has the email and Log out', async () => {
     fakeBackend({ loggedIn: false });
     renderAppAt('/login');
@@ -106,6 +123,32 @@ describe('accounts', () => {
     expect(backend.posts).toEqual([
       { url: '/api/signup', body: { email: 'ben@scu.edu', password: 'a long password', startYear: 2025 } },
     ]);
+  });
+
+  it('points out empty log-in fields without asking the server', async () => {
+    const backend = fakeBackend({ loggedIn: false });
+    renderAppAt('/login');
+    await screen.findByRole('heading', { name: 'Log in' });
+    submit('Log in');
+    expect(await screen.findByText('Enter your email')).toBeTruthy();
+    expect(screen.getByText('Enter your password')).toBeTruthy();
+    expect(screen.getByLabelText('Email').getAttribute('aria-invalid')).toBe('true');
+    expect(backend.posts).toEqual([]);
+    type('Email', ACCOUNT.email);
+    expect(screen.queryByText('Enter your email')).toBeNull();
+  });
+
+  it('points out every sign-up problem at once, before asking the server', async () => {
+    const backend = fakeBackend({ loggedIn: false });
+    renderAppAt('/signup');
+    await screen.findByRole('heading', { name: 'Create an account' });
+    submit('Create account');
+    expect(await screen.findByText('Enter your email')).toBeTruthy();
+    expect(screen.getByText('Use at least 8 characters')).toBeTruthy();
+    expect(screen.getByText('Choose the quarter you started at SCU')).toBeTruthy();
+    type('Email', 'ben');
+    expect(screen.getByText('Enter an email like name@scu.edu')).toBeTruthy();
+    expect(backend.posts).toEqual([]);
   });
 
   it('asks for the start quarter before sending a sign-up', async () => {

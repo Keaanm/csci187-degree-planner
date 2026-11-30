@@ -112,7 +112,12 @@ function useStartSession() {
 export function useLogIn() {
   const startSession = useStartSession();
   return useMutation({
-    mutationFn: ({ email, password }: { email: string; password: string }) => logIn(email, password),
+    // Log-in answers with the email and start year only, so the student is loaded again for
+    // the rest (which quarters they've confirmed).
+    mutationFn: async ({ email, password }: { email: string; password: string }) => {
+      const student = await logIn(email, password);
+      return (await fetchMe()) ?? student;
+    },
     onSuccess: startSession,
   });
 }
