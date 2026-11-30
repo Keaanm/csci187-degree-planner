@@ -309,6 +309,9 @@ describe('plan names', () => {
     fireEvent.change(name, { target: { value: '🎓'.repeat(61) } });
     click('Rename', await dialog());
     expect(await screen.findByText('Use at most 60 characters')).toBeTruthy();
+    fireEvent.change(name, { target: { value: 'Study\tabroad' } });
+    click('Rename', await dialog());
+    expect(await screen.findByText('Remove the tab or line break from the name')).toBeTruthy();
     fireEvent.change(name, { target: { value: '🎓'.repeat(60) } });
     click('Rename', await dialog());
     await waitFor(() => expect(backend.plans()[0].name).toBe('🎓'.repeat(60)));

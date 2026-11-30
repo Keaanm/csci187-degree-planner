@@ -101,6 +101,13 @@ export const CREDIT_KIND_LABELS: Record<CreditKind, string> = {
 };
 export const MAX_CREDITS = 100;
 export const MAX_CREDIT_DESCRIPTION_LENGTH = 100;
+
+// Tabs, line breaks and other control characters, which the server refuses in names and
+// descriptions (a pasted tab from a spreadsheet is the usual way one gets in).
+export function hasControlCharacter(text: string): boolean {
+  // oxlint-disable-next-line no-control-regex
+  return /[\u0000-\u001f\u007f]/.test(text);
+}
 export const MAX_CREDIT_UNITS = 60;
 
 // Units that aren't a course in the plan: a Core or elective class, AP or transfer credit,
@@ -168,6 +175,8 @@ export class DegreePlan {
     if (!description) problems.description = 'Describe the credit, like "AP Calculus BC"';
     else if ([...description].length > MAX_CREDIT_DESCRIPTION_LENGTH) {
       problems.description = `Use at most ${MAX_CREDIT_DESCRIPTION_LENGTH} characters`;
+    } else if (hasControlCharacter(description)) {
+      problems.description = 'Remove the tab or line break from the description';
     }
     if (!Number.isInteger(credit.units) || credit.units < 1 || credit.units > MAX_CREDIT_UNITS) {
       problems.units = `Units must be a whole number from 1 to ${MAX_CREDIT_UNITS}`;

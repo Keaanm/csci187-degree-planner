@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ChevronDown, Link2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { MAX_PLAN_NAME_LENGTH } from '@/api';
+import { hasControlCharacter } from '@/DegreePlan';
 import type { PlanInfo } from '@/api';
 import Field from '@/components/Field';
 import { useFocusFirstInvalid } from '@/useFocusFirstInvalid';
@@ -158,6 +159,7 @@ function nameProblem(name: string): string | null {
   const trimmed = name.trim();
   if (!trimmed) return 'Give the plan a name';
   if ([...trimmed].length > MAX_PLAN_NAME_LENGTH) return `Use at most ${MAX_PLAN_NAME_LENGTH} characters`;
+  if (hasControlCharacter(trimmed)) return 'Remove the tab or line break from the name';
   return null;
 }
 
