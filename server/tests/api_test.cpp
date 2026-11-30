@@ -1363,6 +1363,42 @@ int main() {
     std::filesystem::remove(path);
   }
 
+  // Rebuilding degree_plan for AUTOINCREMENT keeps every column it has, including a share
+  // link, in case a database has one before it was rebuilt.
+  {
+    auto path = std::filesystem::temp_directory_path() / "degree_planner_rebuild_share_test.db";
+    std::filesystem::remove(path);
+    int studentId;
+    {
+      Database fresh(path.string());
+      fresh.seed(DEFAULT_DATA_DIR);
+      studentId = fresh.createStudent("jo@scu.edu", auth::hashPassword("correct horse"), 2025);
+      fresh.sharePlan(studentId, firstPlanId(fresh, studentId), std::string(64, 'd'));
+    }
+    sqlite3* old = nullptr;
+    sqlite3_open(path.string().c_str(), &old);
+    sqlite3_exec(old, R"sql(
+      PRAGMA foreign_keys = OFF;
+      CREATE TABLE degree_plan_old (
+        plan_id     INTEGER PRIMARY KEY,
+        student_id  INTEGER NOT NULL REFERENCES student(student_id) ON DELETE CASCADE,
+        last_saved  TEXT NOT NULL,
+        name        TEXT NOT NULL DEFAULT 'Main plan',
+        program_id  INTEGER REFERENCES program(program_id) ON DELETE SET NULL,
+        share_token TEXT);
+      INSERT INTO degree_plan_old SELECT plan_id, student_id, last_saved, name, program_id, share_token FROM degree_plan;
+      DROP TABLE degree_plan;
+      ALTER TABLE degree_plan_old RENAME TO degree_plan;
+    )sql", nullptr, nullptr, nullptr);
+    sqlite3_close(old);
+    {
+      Database migrated(path.string());
+      CHECK(migrated.plans(studentId)[0]["shared"] == true);
+      CHECK(migrated.sharedPlan(std::string(64, 'd')).has_value());
+    }
+    std::filesystem::remove(path);
+  }
+
   // A quarter ends on Dec 15 (Fall), Mar 25 (Winter) or Jun 15 (Spring) of its school year,
   // and can be confirmed from that day on.
   {

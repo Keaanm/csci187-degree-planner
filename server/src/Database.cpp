@@ -227,12 +227,32 @@ void Database::addPlanColumns() {
 // Without AUTOINCREMENT, SQLite gives a new plan the id of the newest plan if it was
 // deleted. A browser that still had the deleted plan open would then save its courses over
 // the new plan (#22). Older databases are rebuilt with AUTOINCREMENT, keeping every plan
-// and its id, so saved courses stay attached.
+// and its id, so saved courses stay attached. The share link's unique index is dropped with
+// the old table; addShareColumn, which runs after this, makes it again.
 void Database::neverReusePlanIds() {
   Statement autoincrement(db_, R"sql(
     SELECT 1 FROM sqlite_master
     WHERE type = 'table' AND name = 'degree_plan' AND sql LIKE '%AUTOINCREMENT%')sql");
   if (autoincrement.step()) return;
+
+  // This runs before addShareColumn, so share_token is usually added afterwards, but copy it
+  // if it's already there. Any other column would be lost, so refuse to start instead: a
+  // new degree_plan column added before this point must be copied here too.
+  std::string columns = "plan_id, student_id, last_saved, name, program_id";
+  std::string shareColumn;
+  if (hasColumn("degree_plan", "share_token")) {
+    columns += ", share_token";
+    shareColumn = ",\n        share_token TEXT";
+  }
+  {
+    Statement unknown(db_, R"sql(
+      SELECT name FROM pragma_table_info('degree_plan')
+      WHERE name NOT IN ('plan_id', 'student_id', 'last_saved', 'name', 'program_id', 'share_token'))sql");
+    if (unknown.step()) {
+      throw std::runtime_error("Rebuilding degree_plan would lose its column " + unknown.textAt(0));
+    }
+  }
+
   // Foreign keys must be off while degree_plan is dropped, or dropping it would delete
   // every plan_course row. The pragma can't change inside a transaction.
   exec("PRAGMA foreign_keys = OFF");
@@ -244,10 +264,10 @@ void Database::neverReusePlanIds() {
         student_id INTEGER NOT NULL REFERENCES student(student_id) ON DELETE CASCADE,
         last_saved TEXT NOT NULL,
         name       TEXT NOT NULL DEFAULT 'Main plan',
-        program_id INTEGER REFERENCES program(program_id) ON DELETE SET NULL
+        program_id INTEGER REFERENCES program(program_id) ON DELETE SET NULL)sql" +
+         shareColumn + R"sql(
       );
-      INSERT INTO degree_plan_new (plan_id, student_id, last_saved, name, program_id)
-        SELECT plan_id, student_id, last_saved, name, program_id FROM degree_plan;
+      INSERT INTO degree_plan_new ()sql" + columns + ") SELECT " + columns + R"sql( FROM degree_plan;
       DROP TABLE degree_plan;
       ALTER TABLE degree_plan_new RENAME TO degree_plan;
       CREATE INDEX IF NOT EXISTS degree_plan_student ON degree_plan(student_id);
@@ -667,6 +687,7 @@ json Database::createPlan(int studentId, const std::string& name, std::optional<
   count.bind(1, studentId);
   count.step();
   if (count.intAt(0) >= kMaxPlans) throw BadRequest("You can have at most " + std::to_string(kMaxPlans) + " plans");
+  int planId;
   exec("BEGIN");
   try {
     Statement create(db_, "INSERT INTO degree_plan (student_id, last_saved, name, program_id) VALUES (?, ?, ?, ?)");
@@ -675,7 +696,7 @@ json Database::createPlan(int studentId, const std::string& name, std::optional<
     create.bind(1, studentId).bind(2, copyFrom ? nowIso() : NEVER_SAVED).bind(3, name);
     if (programId) create.bind(4, *programId);  // left unbound, it's NULL
     create.run();
-    int planId = static_cast<int>(sqlite3_last_insert_rowid(db_));
+    planId = static_cast<int>(sqlite3_last_insert_rowid(db_));
     if (copyFrom) {
       // Every column but plan_id, so the copy keeps whatever plan_course stores.
       Statement copy(db_, R"sql(
@@ -704,11 +725,12 @@ json Database::createPlan(int studentId, const std::string& name, std::optional<
       }
     }
     exec("COMMIT");
-    return planSummary(planId);
   } catch (...) {
     exec("ROLLBACK");
     throw;
   }
+  // After the try: once COMMIT has run there's no transaction left to roll back.
+  return planSummary(planId);
 }
 
 json Database::updatePlan(int studentId, int planId, const PlanChanges& changes) {
