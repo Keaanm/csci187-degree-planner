@@ -1,0 +1,179 @@
+// Keaan Mirchandani
+// Tests finished quarters: when a quarter has ended, confirming which courses were passed,
+// copying them into every plan, and locking them.
+// @vitest-environment jsdom
+import { Suspense } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import FinishedQuarters from '../src/components/FinishedQuarters';
+import PlansProvider from '../src/components/PlansProvider';
+import YearRow from '../src/components/YearRow';
+import { lastEndedQuarter, quarterEnd } from '../src/DegreePlan';
+import { createQueryClient } from '../src/queries';
+import { ACCOUNT, fakeBackend } from './fakeBackend';
+
+// ACCOUNT started in Fall 2025, so on this day Year 1 Fall, Winter and Spring have ended.
+const SUMMER_2026 = new Date(2026, 6, 1);
+
+function renderPlan(today: Date) {
+  render(
+    <QueryClientProvider client={createQueryClient({ retry: 0 })}>
+      <MemoryRouter>
+        <Suspense fallback={<p>Loading…</p>}>
+          <PlansProvider student={ACCOUNT} autosaveDelay={10}>
+            <FinishedQuarters today={today} />
+            <YearRow year={0} />
+            <YearRow year={1} />
+          </PlansProvider>
+        </Suspense>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const year = (n: number) => screen.getByRole('region', { name: `Year ${n}` });
+const dialog = () => screen.getByRole('dialog');
+const choose = (course: string, result: 'Passed' | 'Failed') =>
+  fireEvent.click(within(within(dialog()).getByRole('group', { name: course })).getByRole('radio', { name: result }));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('when quarters end', () => {
+  it('ends Fall on Dec 15, Winter on Mar 25 and Spring on Jun 15, from that day on', () => {
+    expect(quarterEnd(2025, 0)).toEqual(new Date(2025, 11, 15));
+    expect(quarterEnd(2025, 1)).toEqual(new Date(2026, 2, 25));
+    expect(quarterEnd(2025, 5)).toEqual(new Date(2027, 5, 15));
+    expect(lastEndedQuarter(2025, new Date(2025, 11, 14, 23, 59))).toBeNull();
+    expect(lastEndedQuarter(2025, new Date(2025, 11, 15))).toBe(0);
+    expect(lastEndedQuarter(2025, new Date(2026, 2, 24))).toBe(0);
+    expect(lastEndedQuarter(2025, new Date(2026, 2, 25))).toBe(1);
+    expect(lastEndedQuarter(2025, new Date(2040, 0, 1))).toBe(11);
+  });
+
+  it('asks nothing before the first quarter ends', async () => {
+    fakeBackend();
+    renderPlan(new Date(2025, 11, 14));
+    await screen.findByRole('region', { name: 'Year 1' });
+    expect(screen.queryByRole('button', { name: 'Confirm results' })).toBeNull();
+    expect(screen.queryByText(/Results confirmed/)).toBeNull();
+  });
+});
+
+describe('confirming results', () => {
+  const saved = {
+    lastSaved: '2026-11-01T18:00:00.000Z',
+    courses: [
+      { code: 'CSCI 10', quarter: 0, status: 'planned' },
+      { code: 'MATH 11', quarter: 1, status: 'completed' },
+      { code: 'CSCI 60', quarter: 3, status: 'planned' },
+    ],
+  };
+
+  it('asks for every course in the ended quarters, then copies them into every plan and locks them', async () => {
+    const backend = fakeBackend({ saved, extraPlans: [{ name: 'Abroad', courses: [{ code: 'CHEM 11', quarter: 0, status: 'planned' }] }] });
+    renderPlan(SUMMER_2026);
+    expect(await screen.findByText(/Year 1 Fall to Year 1 Spring have ended/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm results' }));
+
+    // MATH 11 starts as passed, from the plan. CSCI 10 needs a choice first.
+    expect(within(dialog()).getByText('No courses')).toBeTruthy();
+    expect((within(dialog()).getByRole('group', { name: 'MATH 11 in Year 1 Winter' }).querySelector('input:checked') as HTMLInputElement).parentElement?.textContent).toBe('Passed');
+    const confirm = within(dialog()).getByRole('button', { name: 'Confirm' }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    expect(within(dialog()).getByText('Choose Passed or Failed for CSCI 10.')).toBeTruthy();
+    expect(within(dialog()).queryByText(/CSCI 60/)).toBeNull();
+
+    choose('CSCI 10 in Year 1 Fall', 'Failed');
+    fireEvent.click(confirm);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText(/Results confirmed through Year 1 Spring/)).toBeTruthy();
+
+    // Saved first, then confirmed, and copied into "Abroad", which keeps its later quarters.
+    const patch = backend.requests.indexOf('PATCH /api/me');
+    expect(patch).toBeGreaterThan(backend.requests.lastIndexOf('PUT /api/me/plans/1'));
+    expect(backend.at(-1)).toEqual({
+      courses: [
+        { code: 'CSCI 10', quarter: 0, status: 'failed' },
+        { code: 'MATH 11', quarter: 1, status: 'completed' },
+        { code: 'CSCI 60', quarter: 3, status: 'planned' },
+      ],
+    });
+    expect(backend.plans()[1].courses).toEqual([
+      { code: 'CSCI 10', quarter: 0, status: 'failed' },
+      { code: 'MATH 11', quarter: 1, status: 'completed' },
+    ]);
+
+    // Confirmed quarters can't be changed in the plan, but later ones can.
+    const fall = within(year(1));
+    expect(fall.queryByRole('button', { name: 'Add a course to Year 1 Fall' })).toBeNull();
+    expect(fall.queryByRole('button', { name: 'Remove CSCI 10 from Year 1 Fall' })).toBeNull();
+    expect((fall.getByRole('button', { name: 'CSCI 10 status: Failed' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(fall.getAllByText(/Confirmed ·/)).toHaveLength(3);
+    expect(within(year(2)).getByRole('button', { name: 'Add a course to Year 2 Fall' })).toBeTruthy();
+    expect(within(year(2)).getByRole('button', { name: 'Remove CSCI 60 from Year 2 Fall' })).toBeTruthy();
+
+    // The failed course is retaken after the confirmed quarters, never in them.
+    fireEvent.click(fall.getByRole('button', { name: 'Retake CSCI 10' }));
+    expect(screen.queryByRole('button', { name: /^Year 1 Spring/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Year 2 Fall/ })).toBeTruthy();
+  });
+
+  it("shows the server's reason and confirms nothing when it fails", async () => {
+    fakeBackend({ saved, confirmError: 'In "Abroad": CSCI 62 is in the plan more than once' });
+    renderPlan(SUMMER_2026);
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm results' }));
+    choose('CSCI 10 in Year 1 Fall', 'Passed');
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Confirm' }));
+    expect(
+      await within(dialog()).findByText('Couldn\'t confirm: In "Abroad": CSCI 62 is in the plan more than once'),
+    ).toBeTruthy();
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Not now' }));
+    expect(screen.getByRole('button', { name: 'Confirm results' })).toBeTruthy();
+    expect(within(year(1)).getByRole('button', { name: 'Add a course to Year 1 Fall' })).toBeTruthy();
+  });
+
+  it("keeps a retaken attempt failed in the dialog", async () => {
+    fakeBackend({
+      saved: {
+        lastSaved: '2026-11-01T18:00:00.000Z',
+        courses: [
+          { code: 'CSCI 10', quarter: 0, status: 'failed' },
+          { code: 'CSCI 10', quarter: 1, status: 'planned' },
+        ],
+      },
+    });
+    renderPlan(SUMMER_2026);
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm results' }));
+    const first = within(within(dialog()).getByRole('group', { name: 'CSCI 10 in Year 1 Fall' }));
+    expect((first.getByRole('radio', { name: 'Failed' }) as HTMLInputElement).checked).toBe(true);
+    expect((first.getByRole('radio', { name: 'Passed' }) as HTMLInputElement).disabled).toBe(true);
+    expect(within(dialog()).getByText('Choose Passed or Failed for CSCI 10.')).toBeTruthy();
+  });
+
+  it('only asks about new quarters, and "Change results" fixes a confirmed one', async () => {
+    const backend = fakeBackend({
+      confirmedThrough: 0,
+      saved: { lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 0, status: 'completed' }] },
+    });
+    renderPlan(new Date(2026, 3, 1));
+    // Year 1 Winter has ended too, and it has no courses.
+    expect(await screen.findByText(/Year 1 Winter has ended/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm results' }));
+    expect(within(dialog()).queryByRole('region', { name: 'Year 1 Fall' })).toBeNull();
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByText(/Results confirmed through Year 1 Winter/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change results' }));
+    expect(within(dialog()).getByRole('region', { name: 'Year 1 Fall' })).toBeTruthy();
+    choose('CSCI 10 in Year 1 Fall', 'Failed');
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(backend.plans()[0].courses).toEqual([{ code: 'CSCI 10', quarter: 0, status: 'failed' }]);
+    expect(backend.requests.filter((r) => r === 'PATCH /api/me')).toHaveLength(2);
+  });
+});

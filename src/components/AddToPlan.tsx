@@ -4,14 +4,17 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { MAX_UNITS_PER_QUARTER, QUARTER_COUNT, quarterLabel } from '@/DegreePlan';
 import { usePlan } from '@/PlanContext';
+import { useConfirmedThrough } from '@/queries';
 
 // Adds a course to a quarter the student picks. With `after`, it retakes a course failed in
-// that quarter, so it only offers the quarters after it.
+// that quarter, so it only offers the quarters after it. Confirmed quarters are locked, so
+// they're never offered.
 export default function AddToPlan({ code, after }: { code: string; after?: number }) {
   const { plan, changePlan } = usePlan();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
-  const first = after === undefined ? 0 : after + 1;
+  const confirmed = useConfirmedThrough();
+  const first = Math.max(after === undefined ? 0 : after + 1, confirmed + 1);
   const quarters = Array.from({ length: QUARTER_COUNT - first }, (_, i) => first + i);
 
   function changeOpen(next: boolean) {
@@ -46,7 +49,7 @@ export default function AddToPlan({ code, after }: { code: string; after?: numbe
           {after === undefined ? `Add ${code} to…` : `Retake ${code} in…`}
         </p>
         {quarters.length === 0 && (
-          <p className="px-2 pb-1 text-sm text-muted-foreground">There's no later quarter in the plan.</p>
+          <p className="px-2 pb-1 text-sm text-muted-foreground">There's no quarter left to add it to.</p>
         )}
         <ul className="max-h-72 overflow-y-auto">
           {quarters.map((q) => (

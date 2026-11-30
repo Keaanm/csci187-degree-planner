@@ -1,3 +1,4 @@
+import FinishedQuarters from '@/components/FinishedQuarters';
 import PlanSummary from '@/components/PlanSummary';
 import PlanSwitcher from '@/components/PlanSwitcher';
 import RequirementsPanel from '@/components/RequirementsPanel';
@@ -16,6 +17,7 @@ export default function PlanPage() {
         </div>
         <SaveStatus />
       </div>
+      <FinishedQuarters />
       <PlanSummary />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="space-y-6">

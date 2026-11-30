@@ -37,10 +37,22 @@ const CREATED_AT = '2026-11-12T18:00:00.000Z';
 // It returns the PUT bodies, with extras: `mostAtOnce` is the most PUTs in flight at the
 // same time, `posts` records each POST as { url, body }, `requests` records every request
 // as "METHOD url", `plans()` is the logged-in student's plans now, and `endSession()` ends
-// the session on the server, as if it expired. Setting `meStillLoggedIn` makes /api/me keep
+// the session on the server, as if it expired. `confirmedThrough` is the student's last
+// confirmed quarter, and `confirmError` makes PATCH /api/me fail. Setting `meStillLoggedIn` makes /api/me keep
 // answering as ACCOUNT after that, as when a session ends between two requests.
-export function fakeBackend({ saved, saveError, saveDelayMs = 0, loggedIn = true, extraPlans = [], programId = 2 }: {
+export function fakeBackend({
+  saved,
+  saveError,
+  saveDelayMs = 0,
+  loggedIn = true,
+  extraPlans = [],
+  programId = 2,
+  confirmedThrough = null,
+  confirmError,
+}: {
   programId?: number | null;
+  confirmedThrough?: number | null;
+  confirmError?: string;
   saved?: SavedPlan;
   saveError?: string;
   saveDelayMs?: number;
@@ -48,6 +60,7 @@ export function fakeBackend({ saved, saveError, saveDelayMs = 0, loggedIn = true
   extraPlans?: { name: string; courses?: SavedPlan['courses'] }[];
 } = {}) {
   let me: typeof ACCOUNT | null = loggedIn ? ACCOUNT : null;
+  let confirmed = confirmedThrough;
   let inFlight = 0;
   let nextPlanId = 1;
   const newPlan = (
@@ -112,8 +125,27 @@ export function fakeBackend({ saved, saveError, saveDelayMs = 0, loggedIn = true
       return json(200, programData.map((p, i) => ({ programId: i + 1, ...p })));
     }
     if (url === '/api/me') {
-      if (puts.meStillLoggedIn) return json(200, ACCOUNT);
-      return me ? json(200, me) : loggedOut();
+      if (puts.meStillLoggedIn) return json(200, { ...ACCOUNT, confirmedThrough: confirmed });
+      if (!me) return loggedOut();
+      if (init?.method === 'PATCH') {
+        // Like the server: copies the confirmed quarters into the other plans. The server
+        // also checks dates and the retake rule; these tests don't need that.
+        if (confirmError) return json(400, { error: confirmError });
+        const from = myPlans().find((p) => p.planId === body.planId);
+        if (!from) return json(404, { error: 'Plan not found' });
+        if (from.courses.some((c) => c.quarter <= body.confirmedThrough && c.status === 'planned')) {
+          return json(400, { error: 'A confirmed quarter has a planned course' });
+        }
+        for (const other of myPlans()) {
+          if (other === from) continue;
+          other.courses = [
+            ...from.courses.filter((c) => c.quarter <= body.confirmedThrough),
+            ...other.courses.filter((c) => c.quarter > body.confirmedThrough),
+          ];
+        }
+        confirmed = body.confirmedThrough;
+      }
+      return json(200, { ...me, confirmedThrough: confirmed });
     }
     if (url === '/api/login') {
       if (body.email !== ACCOUNT.email || body.password !== PASSWORD) return json(401, { error: 'Wrong email or password' });
