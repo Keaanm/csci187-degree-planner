@@ -32,8 +32,8 @@ export default function GraduationStatus({ plan, requirements, startYear, own = 
   }
   const done = status !== null;
   return (
-    <p className={`flex items-center gap-2 font-semibold ${done ? 'text-green-700 dark:text-green-500' : ''}`}>
-      <GraduationCap className="size-5 shrink-0" />
+    <p className={`flex items-start gap-2 font-semibold ${done ? 'text-green-700 dark:text-green-500' : ''}`}>
+      <GraduationCap className="mt-0.5 size-5 shrink-0" />
       {headline}
     </p>
   );

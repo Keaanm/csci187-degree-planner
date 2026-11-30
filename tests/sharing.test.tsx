@@ -102,6 +102,8 @@ describe('the shared page', () => {
   it('says so when the link was turned off', async () => {
     fakeBackend({ loggedIn: false });
     renderAt(`/shared/${'f'.repeat(64)}`);
-    expect(await screen.findByText(/This link was turned off or never existed/)).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: "This plan isn't shared" })).toBeTruthy();
+    expect(screen.getByText(/turned this link off/)).toBeTruthy();
+    expect(screen.queryByText(/Couldn't load/)).toBeNull();
   });
 });

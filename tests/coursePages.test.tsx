@@ -95,7 +95,8 @@ describe('course page', () => {
 
   it('says so for a code that is not offered', async () => {
     renderAt('/courses/FAKE%201');
-    expect(await screen.findByText('No offered course has the code FAKE 1.')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Course not found' })).toBeTruthy();
+    expect(screen.getByText(/No offered course has the code FAKE 1\./)).toBeTruthy();
   });
 
   it("shows the whole prerequisite chain as a graph, colored by the plan", async () => {

@@ -8,6 +8,7 @@ import AccountMenu from '@/components/AccountMenu';
 import LoadError from '@/components/LoadError';
 import Logo from '@/components/Logo';
 import NavItem from '@/components/NavItem';
+import PageSkeleton from '@/components/PageSkeleton';
 import PlansProvider from '@/components/PlansProvider';
 import CoursePage from '@/pages/CoursePage';
 import CoursesPage from '@/pages/CoursesPage';
@@ -27,13 +28,13 @@ export default function App() {
   );
 }
 
-// Shows "Loading…" while data loads, and LoadError (with Try again) if it can't.
+// Shows the page's shape while data loads, and LoadError (with Try again) if it can't.
 function Loading({ children }: { children: ReactNode }) {
   return (
     <QueryErrorResetBoundary>
       {({ reset }) => (
         <ErrorBoundary onReset={reset} FallbackComponent={LoadError}>
-          <Suspense fallback={<p className="px-4 py-6">Loading…</p>}>{children}</Suspense>
+          <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
         </ErrorBoundary>
       )}
     </QueryErrorResetBoundary>
@@ -77,11 +78,12 @@ function Planner({ student }: { student: Student }) {
     <Loading>
       <PlansProvider student={student}>
         <header className="border-b">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <nav className="flex items-center gap-5">
-              <Link to="/" className="flex items-center gap-2 font-semibold">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+            <nav className="flex min-w-0 items-center gap-5">
+              {/* On a phone, the logo alone, so the header stays one line. */}
+              <Link to="/" className="flex shrink-0 items-center gap-2 font-semibold" aria-label="SCU Degree Planner">
                 <Logo className="size-7" />
-                SCU Degree Planner
+                <span className="hidden sm:inline">SCU Degree Planner</span>
               </Link>
               <NavItem to="/">My Plan</NavItem>
               <NavItem to="/courses">Courses</NavItem>

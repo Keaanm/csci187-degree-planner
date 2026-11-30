@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useParams } from 'react-router';
+import type { SharedPlan as SharedPlanData } from '@/api';
 import { CircleCheck, CircleX, Circle } from 'lucide-react';
 import GraduationStatus from '@/components/GraduationStatus';
 import Logo from '@/components/Logo';
@@ -18,12 +19,24 @@ const REQUIREMENT_STATE = { completed: 'Completed', planned: 'Covered by the pla
 // A plan someone shared, read-only, for anyone with the link (no login needed).
 export default function SharedPlanPage() {
   const { token = '' } = useParams();
-  const { plan, name, programId, startYear, lastSaved } = useSharedPlan(token);
-  const programs = usePrograms();
-  const requirements = requirementsFor(useRequirements(), programs, programId);
-  const progress = plan.requirementProgress(requirements);
-  const emphasis = programs.find((p) => p.programId === programId)?.name;
+  const shared = useSharedPlan(token);
+  if (!shared) {
+    return (
+      <Page>
+        <div className="max-w-prose space-y-2">
+          <h1 className="text-2xl font-semibold">This plan isn't shared</h1>
+          <p className="text-muted-foreground">
+            The student turned this link off, or it isn't a whole link. Ask them to share the plan again.
+          </p>
+        </div>
+      </Page>
+    );
+  }
+  return <SharedPlan {...shared} />;
+}
 
+// The header every shared page has, with no account or navigation.
+function Page({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
@@ -33,6 +46,19 @@ export default function SharedPlanPage() {
         </div>
         <span className="text-sm text-muted-foreground">A shared plan, read-only</span>
       </header>
+      {children}
+    </div>
+  );
+}
+
+function SharedPlan({ plan, name, programId, startYear, lastSaved }: SharedPlanData) {
+  const programs = usePrograms();
+  const requirements = requirementsFor(useRequirements(), programs, programId);
+  const progress = plan.requirementProgress(requirements);
+  const emphasis = programs.find((p) => p.programId === programId)?.name;
+
+  return (
+    <Page>
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold">{name}</h1>
         <p className="text-sm text-muted-foreground">
@@ -137,6 +163,6 @@ export default function SharedPlanPage() {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </Page>
   );
 }

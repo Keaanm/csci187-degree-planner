@@ -1,6 +1,7 @@
 import { useParams } from 'react-router';
 import BackLink from '@/components/BackLink';
 import CourseLink from '@/components/CourseLink';
+import StatusBadge from '@/components/StatusBadge';
 import PrerequisiteGraph from '@/components/PrerequisiteGraph';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,7 +19,8 @@ export default function CoursePage() {
     return (
       <div className="space-y-4">
         <BackLink />
-        <p>No offered course has the code {code}.</p>
+        <h1 className="text-2xl font-semibold">Course not found</h1>
+        <p className="text-muted-foreground">No offered course has the code {code}. Search all courses instead.</p>
       </div>
     );
   }
@@ -38,9 +40,9 @@ export default function CoursePage() {
         <div className="mt-2 flex flex-wrap gap-2">
           <Badge variant="secondary">{course.units} units</Badge>
           {attempts.map((a) => (
-            <Badge key={a.quarter} variant={a.status === 'failed' ? 'destructive' : 'default'}>
+            <StatusBadge key={a.quarter} status={a.status}>
               {STATUS[a.status]} in {quarterLabel(a.quarter)}
-            </Badge>
+            </StatusBadge>
           ))}
         </div>
       </div>
