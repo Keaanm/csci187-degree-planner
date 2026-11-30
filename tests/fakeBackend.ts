@@ -43,6 +43,12 @@ const CREATED_AT = '2026-11-12T18:00:00.000Z';
 // the session on the server, as if it expired. `confirmedThrough` is the student's last
 // confirmed quarter, and `confirmError` makes PATCH /api/me fail. Setting `meStillLoggedIn` makes /api/me keep
 // answering as ACCOUNT after that, as when a session ends between two requests.
+//
+// Failures, each answered with a 400 and its message: `createError` (POST a plan),
+// `updateError` (PATCH a plan: rename or emphasis), `deleteError` (DELETE a plan),
+// `shareError` (turning a link on, or getting one that's on), `stopSharingError` (turning
+// it off) and `logOutError`. `coursesFailures` makes that many GET /api/courses fail as if
+// the server can't be reached. `shared` starts "Main plan" with its link on.
 export function fakeBackend({
   saved,
   saveError,
@@ -52,7 +58,23 @@ export function fakeBackend({
   programId = 2,
   confirmedThrough = null,
   confirmError,
+  createError,
+  updateError,
+  deleteError,
+  shareError,
+  stopSharingError,
+  logOutError,
+  coursesFailures = 0,
+  shared: mainShared = false,
 }: {
+  createError?: string;
+  updateError?: string;
+  deleteError?: string;
+  shareError?: string;
+  stopSharingError?: string;
+  logOutError?: string;
+  coursesFailures?: number;
+  shared?: boolean;
   programId?: number | null;
   confirmedThrough?: number | null;
   confirmError?: string;
@@ -83,7 +105,11 @@ export function fakeBackend({
     [
       ACCOUNT.email,
       [
-        { ...newPlan('Main plan', saved?.courses, saved?.lastSaved ?? null, programId), credits: saved?.credits ?? [] },
+        {
+          ...newPlan('Main plan', saved?.courses, saved?.lastSaved ?? null, programId),
+          credits: saved?.credits ?? [],
+          ...(mainShared ? { shareToken: 'token1'.padEnd(64, '0') } : {}),
+        },
         ...extraPlans.map((p) => newPlan(p.name, p.courses, SAVED_AT)),
       ],
     ],
@@ -106,13 +132,21 @@ export function fakeBackend({
   });
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
   const loggedOut = () => json(401, { error: 'You need to log in' });
+  let coursesFailed = 0;
 
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     if (init?.method === 'POST') puts.posts.push({ url, body });
     puts.requests.push(`${init?.method ?? 'GET'} ${url}`);
 
-    if (url === '/api/courses') return json(200, courseData);
+    if (url === '/api/courses') {
+      // A 502 with no message, like the dev proxy when the backend is down.
+      if (coursesFailed < coursesFailures) {
+        coursesFailed++;
+        return new Response(null, { status: 502 });
+      }
+      return json(200, courseData);
+    }
     if (url === '/api/requirements') {
       return json(
         200,
@@ -163,6 +197,7 @@ export function fakeBackend({
       return json(201, me);
     }
     if (url === '/api/logout') {
+      if (logOutError) return json(400, { error: logOutError });
       me = null;
       return new Response(null, { status: 204 });
     }
@@ -183,6 +218,7 @@ export function fakeBackend({
 
     if (url === '/api/me/plans') {
       if (init?.method !== 'POST') return json(200, plans.map(info));
+      if (createError) return json(400, { error: createError });
       const problem = badName(body.name);
       if (problem) return json(400, { error: problem });
       if (body.programId !== undefined && !isEmphasis(body.programId)) return json(400, { error: 'Not an emphasis' });
@@ -196,16 +232,19 @@ export function fakeBackend({
 
     const shared = plans.find((p) => url === `/api/me/plans/${p.planId}/share`);
     if (shared && init?.method === 'POST') {
+      if (shareError) return json(400, { error: shareError });
       shared.shareToken ??= `token${shared.planId}`.padEnd(64, '0');
       return json(200, { shareToken: shared.shareToken });
     }
     if (shared && init?.method === 'DELETE') {
+      if (stopSharingError) return json(400, { error: stopSharingError });
       delete shared.shareToken;
       return new Response(null, { status: 204 });
     }
     const plan = plans.find((p) => url === `/api/me/plans/${p.planId}`);
     if (!plan) return json(404, { error: 'Plan not found' });
     if (init?.method === 'PATCH') {
+      if (updateError) return json(400, { error: updateError });
       if (body.name !== undefined) {
         const problem = badName(body.name);
         if (problem) return json(400, { error: problem });
@@ -218,6 +257,7 @@ export function fakeBackend({
       return json(200, info(plan));
     }
     if (init?.method === 'DELETE') {
+      if (deleteError) return json(400, { error: deleteError });
       if (plans.length === 1) return json(400, { error: 'You need at least one plan' });
       plans.splice(plans.indexOf(plan), 1);
       // Like SQLite's INTEGER PRIMARY KEY, deleting the newest plan frees its id for the next one.

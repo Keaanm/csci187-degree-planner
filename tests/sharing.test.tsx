@@ -2,7 +2,7 @@
 // Tests sharing a read-only link to a plan, and the page someone opens from it.
 // @vitest-environment jsdom
 import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { createQueryClient } from '../src/queries';
@@ -44,6 +44,7 @@ describe('sharing a plan', () => {
     expect(writeText).toHaveBeenCalledWith(link.value);
 
     fireEvent.click(dialog().getByRole('button', { name: 'Turn off link' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Turn off link' }));
     expect(await dialog().findByText('The link is off.')).toBeTruthy();
     expect(dialog().queryByRole('textbox', { name: 'Share link' })).toBeNull();
     expect(backend.requests).toContain('DELETE /api/me/plans/1/share');
@@ -62,6 +63,96 @@ describe('sharing a plan', () => {
     await planAction('Sharing…');
     await screen.findByRole('dialog');
     expect(((await dialog().findByRole('textbox', { name: 'Share link' })) as HTMLInputElement).value).toContain(TOKEN);
+  });
+});
+
+describe('sharing a plan: one request, asking first, and failures', () => {
+  const sharePosts = (backend: ReturnType<typeof fakeBackend>) => backend.posts.filter((p) => p.url.endsWith('/share'));
+  const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+
+  it('turns the link on with one request, without "Getting the link…" in between', async () => {
+    const backend = fakeBackend();
+    renderAt('/');
+    await planAction('Share…');
+    fireEvent.click((await screen.findByRole('dialog')) && dialog().getByRole('button', { name: 'Turn on link' }));
+    await dialog().findByRole('textbox', { name: 'Share link' });
+    await wait(50);
+    expect(dialog().queryByText('Getting the link…')).toBeNull();
+    expect(sharePosts(backend)).toHaveLength(1);
+  });
+
+  it('gets the link of a plan that is already shared once', async () => {
+    const backend = fakeBackend({ shared: true });
+    renderAt('/');
+    await planAction('Sharing…');
+    await screen.findByRole('dialog');
+    await dialog().findByRole('textbox', { name: 'Share link' });
+    await wait(50);
+    expect(sharePosts(backend)).toHaveLength(1);
+  });
+
+  it('asks before turning the link off, and can keep it on', async () => {
+    const backend = fakeBackend({ shared: true });
+    renderAt('/');
+    await planAction('Sharing…');
+    await screen.findByRole('dialog');
+    await dialog().findByRole('textbox', { name: 'Share link' });
+    fireEvent.click(dialog().getByRole('button', { name: 'Turn off link' }));
+    const ask = within(await screen.findByRole('alertdialog'));
+    expect(ask.getByRole('heading', { name: 'Turn off the link?' })).toBeTruthy();
+    expect(ask.getByText(/can't open it anymore/)).toBeTruthy();
+    fireEvent.click(ask.getByRole('button', { name: 'Keep it on' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(backend.requests).not.toContain('DELETE /api/me/plans/1/share');
+    expect(dialog().getByRole('textbox', { name: 'Share link' })).toBeTruthy();
+  });
+
+  it("says why the link couldn't be turned on", async () => {
+    fakeBackend({ shareError: 'The server returned 500' });
+    renderAt('/');
+    await planAction('Share…');
+    fireEvent.click((await screen.findByRole('dialog')) && dialog().getByRole('button', { name: 'Turn on link' }));
+    expect(await dialog().findByText("Couldn't turn the link on: The server returned 500")).toBeTruthy();
+    expect(dialog().getByText('The link is off.')).toBeTruthy();
+  });
+
+  it("says the link couldn't be loaded, not turned on, for a plan that is already shared", async () => {
+    fakeBackend({ shared: true, shareError: 'The server returned 500' });
+    renderAt('/');
+    await planAction('Sharing…');
+    await screen.findByRole('dialog');
+    expect(await dialog().findByText("Couldn't get the link: The server returned 500")).toBeTruthy();
+    expect(dialog().queryByText(/turn the link on/)).toBeNull();
+    expect(dialog().getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it("says why the link couldn't be turned off, and keeps it", async () => {
+    fakeBackend({ shared: true, stopSharingError: 'The server returned 500' });
+    renderAt('/');
+    await planAction('Sharing…');
+    await screen.findByRole('dialog');
+    await dialog().findByRole('textbox', { name: 'Share link' });
+    fireEvent.click(dialog().getByRole('button', { name: 'Turn off link' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Turn off link' }));
+    expect(await dialog().findByText("Couldn't turn the link off: The server returned 500")).toBeTruthy();
+    expect(dialog().getByRole('textbox', { name: 'Share link' })).toBeTruthy();
+  });
+
+  it.each([
+    ['there is no clipboard (a plain http page)', undefined],
+    ['the browser refuses', { writeText: async () => Promise.reject(new Error('Not allowed')) }],
+  ])('selects the link to copy by hand when %s', async (_, clipboard) => {
+    fakeBackend({ shared: true });
+    vi.stubGlobal('navigator', { ...navigator, clipboard });
+    renderAt('/');
+    await planAction('Sharing…');
+    await screen.findByRole('dialog');
+    const link = (await dialog().findByRole('textbox', { name: 'Share link' })) as HTMLInputElement;
+    fireEvent.click(dialog().getByRole('button', { name: 'Copy link' }));
+    expect(await dialog().findByText('Press Ctrl+C (⌘C on a Mac) to copy the link.')).toBeTruthy();
+    expect(document.activeElement).toBe(link);
+    expect([link.selectionStart, link.selectionEnd]).toEqual([0, link.value.length]);
+    expect(dialog().queryByRole('button', { name: 'Copied' })).toBeNull();
   });
 });
 
