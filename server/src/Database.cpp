@@ -85,7 +85,7 @@ std::string quarterLabel(int quarter) {
 // databases), and the API sends it as null, so a new plan doesn't claim to have been saved.
 const char* const NEVER_SAVED = "";
 
-json savedAt(const std::string& lastSaved) {
+json lastSavedJson(const std::string& lastSaved) {
   return lastSaved == NEVER_SAVED ? json(nullptr) : json(lastSaved);
 }
 
@@ -593,7 +593,7 @@ json Database::planWithCourses(int planId) {
   find.bind(1, planId);
   find.step();
   json result = {
-      {"planId", planId}, {"lastSaved", savedAt(find.textAt(0))}, {"courses", json::array()}, {"credits", json::array()}};
+      {"planId", planId}, {"lastSaved", lastSavedJson(find.textAt(0))}, {"courses", json::array()}, {"credits", json::array()}};
 
   Statement rows(db_, R"sql(
     SELECT c.code, pc.quarter, pc.status FROM plan_course pc
@@ -630,7 +630,7 @@ json Database::planSummary(int planId) {
   return {{"planId", planId},
           {"name", find.textAt(0)},
           {"programId", find.isNull(1) ? json(nullptr) : json(find.intAt(1))},
-          {"lastSaved", savedAt(find.textAt(2))},
+          {"lastSaved", lastSavedJson(find.textAt(2))},
           {"shared", find.intAt(3) != 0}};
 }
 

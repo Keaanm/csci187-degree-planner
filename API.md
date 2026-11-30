@@ -158,7 +158,7 @@ Deletes a plan, its courses and credits, and its share link. Response **204**. *
 
 ### `GET /api/me/plans/:planId`
 
-One plan. Quarters are numbered 0 to 11 (0 = Year 1 Fall, 11 = Year 4 Spring). `status` is `"planned"`, `"completed"` or `"failed"` (didn't pass or withdrew). A failed course counts toward nothing, and the same course can then be planned again in a later quarter, so a course is in a plan more than once when every earlier attempt is `"failed"`. Courses come back in the order they were added within each quarter.
+One plan. Quarters are numbered 0 to 11 (0 = Year 1 Fall, 11 = Year 4 Spring). `status` is `"planned"`, `"completed"` or `"failed"` (didn't pass or withdrew). A failed course counts toward nothing, and the same course can then be planned again in a later quarter, so a course is in a plan more than once when every earlier attempt is `"failed"`. Courses come back in the order they were added within each quarter. `lastSaved` is `null` until the plan is first saved.
 
 ```json
 {
@@ -247,7 +247,7 @@ Needs no login. The shared page also loads `GET /api/courses`, `GET /api/require
 }
 ```
 
-**404** `"This link was turned off or doesn't exist"` for a token that was never given out or was turned off. The response has `Cache-Control: no-store`, so a browser doesn't keep a copy after the link is turned off.
+`lastSaved` is `null` if the plan was never saved. **404** `"This link was turned off or doesn't exist"` for a token that was never given out or was turned off. The response has `Cache-Control: no-store`, so a browser doesn't keep a copy after the link is turned off.
 
 ## `GET /api/programs`
 
