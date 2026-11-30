@@ -1,25 +1,30 @@
 import { GraduationCap } from 'lucide-react';
 import { UNITS_TO_GRADUATE, calendarTerm, quarterLabel } from '@/DegreePlan';
-import { usePlan } from '@/PlanContext';
-import { useMe, usePlanRequirements } from '@/queries';
+import type { DegreePlan } from '@/DegreePlan';
+import type { DegreeRequirement } from '@/DegreeRequirement';
 
 // When the plan finishes, and whether it meets every requirement and the units to graduate.
 // Not a live region: it changes with every edit, and the summary already says the same.
-export default function GraduationStatus() {
-  const requirements = usePlanRequirements();
-  const student = useMe();
-  const { plan } = usePlan();
+// `startYear` names quarters on the calendar, when known. `own` is false for a plan someone
+// shared, so it says "This student" instead of "You".
+export default function GraduationStatus({ plan, requirements, startYear, own = true }: {
+  plan: DegreePlan;
+  requirements: readonly DegreeRequirement[];
+  startYear: number | null;
+  own?: boolean;
+}) {
   const last = plan.lastQuarter();
   const status = plan.graduation(requirements);
   const units = plan.graduationUnits();
   const uncovered = plan.requirementProgress(requirements).filter((p) => p.state === 'missing').length;
-  const when = (q: number) => (student ? `${quarterLabel(q)} (${calendarTerm(student.startYear, q)})` : quarterLabel(q));
+  const when = (q: number) => (startYear !== null ? `${quarterLabel(q)} (${calendarTerm(startYear, q)})` : quarterLabel(q));
 
   if (status === 'completed') {
     return (
       <p className="flex items-center gap-2 text-sm font-medium text-green-700 dark:text-green-500">
         <GraduationCap className="size-4 shrink-0" />
-        You've completed every requirement and {UNITS_TO_GRADUATE} units. You've met everything to graduate.
+        {own ? "You've" : 'This student has'} completed every requirement and {UNITS_TO_GRADUATE} units, everything
+        needed to graduate.
       </p>
     );
   }

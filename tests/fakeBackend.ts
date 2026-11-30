@@ -22,6 +22,7 @@ export interface FakePlan {
   lastSaved: string | null;
   courses: SavedPlan['courses'];
   credits: unknown[];
+  shareToken?: string;
 }
 
 const SAVED_AT = '2026-11-02T20:00:00.000Z';
@@ -92,7 +93,7 @@ export function fakeBackend({
     if (!plansByEmail.has(me.email)) plansByEmail.set(me.email, [newPlan('Main plan')]);
     return plansByEmail.get(me.email) as FakePlan[];
   };
-  const info = ({ courses: _courses, credits: _credits, ...p }: FakePlan) => ({ ...p, shared: false });
+  const info = ({ courses: _courses, credits: _credits, shareToken, ...p }: FakePlan) => ({ ...p, shared: !!shareToken });
   const puts = Object.assign([] as unknown[], {
     mostAtOnce: 0,
     posts: [] as { url: string; body: unknown }[],
@@ -165,6 +166,14 @@ export function fakeBackend({
       me = null;
       return new Response(null, { status: 204 });
     }
+    if (url.startsWith('/api/shared/')) {
+      // Needs no login. Only ACCOUNT's plans can be shared in these tests.
+      const token = decodeURIComponent(url.slice('/api/shared/'.length));
+      const plan = (plansByEmail.get(ACCOUNT.email) ?? []).find((p) => p.shareToken && p.shareToken === token);
+      if (!plan) return json(404, { error: 'This link was turned off or never existed' });
+      const { name, programId, lastSaved, courses, credits } = plan;
+      return json(200, { name, programId, lastSaved, courses, credits, startYear: ACCOUNT.startYear });
+    }
     if (!url.startsWith('/api/me/plans')) return json(404, { error: 'Not found' });
     if (!me) return loggedOut();
     const plans = myPlans();
@@ -185,6 +194,15 @@ export function fakeBackend({
       return json(201, info(created));
     }
 
+    const shared = plans.find((p) => url === `/api/me/plans/${p.planId}/share`);
+    if (shared && init?.method === 'POST') {
+      shared.shareToken ??= `token${shared.planId}`.padEnd(64, '0');
+      return json(200, { shareToken: shared.shareToken });
+    }
+    if (shared && init?.method === 'DELETE') {
+      delete shared.shareToken;
+      return new Response(null, { status: 204 });
+    }
     const plan = plans.find((p) => url === `/api/me/plans/${p.planId}`);
     if (!plan) return json(404, { error: 'Plan not found' });
     if (init?.method === 'PATCH') {

@@ -162,6 +162,51 @@ export async function fetchPlan(planId: number, offered: readonly Course[], fetc
   return { plan: DegreePlan.fromRows(saved.courses, offered, saved.credits ?? []), lastSaved: saved.lastSaved };
 }
 
+// Turns on a plan's read-only link, or returns the one it already has.
+export async function sharePlan(planId: number, fetchFn: Fetch = fetch): Promise<string> {
+  const response = await fetchFn(`/api/me/plans/${planId}/share`, { method: 'POST' });
+  return (await readJson<{ shareToken: string }>(response)).shareToken;
+}
+
+// Turns a plan's link off, so the old link stops working.
+export async function stopSharing(planId: number, fetchFn: Fetch = fetch): Promise<void> {
+  const response = await fetchFn(`/api/me/plans/${planId}/share`, { method: 'DELETE' });
+  if (!response.ok) await readJson(response);
+}
+
+// A plan someone shared, read-only. Needs no login.
+export interface SharedPlan {
+  plan: DegreePlan;
+  name: string;
+  programId: number | null;
+  startYear: number;
+  lastSaved: string | null;
+}
+
+interface SharedPlanJson {
+  name: string;
+  programId: number | null;
+  startYear: number;
+  lastSaved: string | null;
+  courses: PlanCourse[];
+  credits?: Credit[];
+}
+
+export async function fetchSharedPlan(
+  shareToken: string,
+  offered: readonly Course[],
+  fetchFn: Fetch = fetch,
+): Promise<SharedPlan> {
+  const shared = await getJson<SharedPlanJson>(fetchFn, `/api/shared/${encodeURIComponent(shareToken)}`);
+  return {
+    plan: DegreePlan.fromRows(shared.courses, offered, shared.credits ?? []),
+    name: shared.name,
+    programId: shared.programId,
+    startYear: shared.startYear,
+    lastSaved: shared.lastSaved,
+  };
+}
+
 // Replaces everything saved in one of the student's plans.
 export async function savePlan(planId: number, plan: DegreePlan, fetchFn: Fetch = fetch): Promise<string> {
   const response = await sendJson(fetchFn, 'PUT', `/api/me/plans/${planId}`, {

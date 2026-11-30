@@ -13,6 +13,7 @@ import CoursePage from '@/pages/CoursePage';
 import CoursesPage from '@/pages/CoursesPage';
 import LogInPage from '@/pages/LogInPage';
 import PlanPage from '@/pages/PlanPage';
+import SharedPlanPage from '@/pages/SharedPlanPage';
 import SignUpPage from '@/pages/SignUpPage';
 import { useMe, useSessionEnd } from '@/queries';
 
@@ -45,6 +46,14 @@ function AuthGate() {
   const student = useMe();
   const sessionEnd = useSessionEnd();
   const location = useLocation();
+  // A shared plan is read-only and needs no login, so it shows the same either way.
+  if (location.pathname.startsWith('/shared/')) {
+    return (
+      <Routes>
+        <Route path="/shared/:token" element={<SharedPlanPage />} />
+      </Routes>
+    );
+  }
   if (!student) {
     // Remember the page to come back to, except after logging out on purpose: the next
     // person to log in shouldn't land on the last student's page.

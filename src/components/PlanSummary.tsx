@@ -1,11 +1,12 @@
 import GraduationStatus from '@/components/GraduationStatus';
 import { Card, CardContent } from '@/components/ui/card';
 import { usePlan } from '@/PlanContext';
-import { usePlanRequirements } from '@/queries';
+import { useMe, usePlanRequirements } from '@/queries';
 
 export default function PlanSummary() {
   const requirements = usePlanRequirements();
   const { plan } = usePlan();
+  const student = useMe();
   const units = plan.requirementUnits(requirements);
   const unplanned = units.needed - units.completed - units.planned;
   const percent = (n: number) => `${(n / units.needed) * 100}%`;
@@ -16,7 +17,7 @@ export default function PlanSummary() {
   return (
     <Card className="gap-4">
       <CardContent className="space-y-4">
-        <GraduationStatus />
+        <GraduationStatus plan={plan} requirements={requirements} startYear={student?.startYear ?? null} />
         <p className="text-sm">
           {completed} of {progress.length} requirements completed
           {covered > 0 && <span className="text-muted-foreground">, {covered} more covered by your plan</span>}

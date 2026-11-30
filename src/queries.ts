@@ -22,11 +22,15 @@ import {
   fetchRequirements,
   logIn,
   logOut,
+  fetchSharedPlan,
   savePlan,
+  sharePlan,
   signUp,
+  stopSharing,
   updatePlan,
 } from './api';
-import type { LoadedPlan, PlanInfo, SignUp, Student } from './api';
+import type { LoadedPlan, PlanInfo, Program, SignUp, Student } from './api';
+import type { DegreeRequirement } from './DegreeRequirement';
 import { Catalog } from './Catalog';
 import type { Course } from './Course';
 import type { DegreePlan } from './DegreePlan';
@@ -145,11 +149,18 @@ export function usePlanRequirements() {
   const all = useRequirements();
   const programs = usePrograms();
   const emphasis = usePlans().openPlan.programId;
-  return useMemo(() => {
-    const checked = new Set(programs.filter((p) => p.kind !== 'emphasis').map((p) => p.programId));
-    if (emphasis !== null) checked.add(emphasis);
-    return all.filter((r) => r.programId !== null && checked.has(r.programId));
-  }, [all, programs, emphasis]);
+  return useMemo(() => requirementsFor(all, programs, emphasis), [all, programs, emphasis]);
+}
+
+// The requirements a plan with that emphasis checks: the major's, the Core's and the emphasis's.
+export function requirementsFor(
+  all: readonly DegreeRequirement[],
+  programs: readonly Program[],
+  emphasis: number | null,
+): DegreeRequirement[] {
+  const checked = new Set(programs.filter((p) => p.kind !== 'emphasis').map((p) => p.programId));
+  if (emphasis !== null) checked.add(emphasis);
+  return all.filter((r) => r.programId !== null && checked.has(r.programId));
 }
 
 export function useCatalog() {
@@ -261,4 +272,30 @@ export function useConfirmQuarters() {
       void queryClient.invalidateQueries({ queryKey: ['plan', student?.email ?? null] });
     },
   });
+}
+
+// Turns on the plan's read-only link (or gets the one it has) and returns its token.
+export function useSharePlan() {
+  const updatePlanList = useUpdatePlanList();
+  return useMutation({
+    mutationFn: (planId: number) => sharePlan(planId),
+    onSuccess: (_, planId) => updatePlanList(planId, (p) => ({ ...p, shared: true })),
+  });
+}
+
+export function useStopSharing() {
+  const updatePlanList = useUpdatePlanList();
+  return useMutation({
+    mutationFn: (planId: number) => stopSharing(planId),
+    onSuccess: (_, planId) => updatePlanList(planId, (p) => ({ ...p, shared: false })),
+  });
+}
+
+// A plan someone shared. Not under 'plan', so it isn't tied to who is logged in.
+export function useSharedPlan(shareToken: string) {
+  const courses = useCourses();
+  return useSuspenseQuery({
+    queryKey: ['shared', shareToken],
+    queryFn: () => fetchSharedPlan(shareToken, courses),
+  }).data;
 }
