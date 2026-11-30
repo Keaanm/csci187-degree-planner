@@ -50,6 +50,7 @@ const CREATED_AT = '2026-11-12T18:00:00.000Z';
 // it off) and `logOutError`. `coursesFailures` makes that many GET /api/courses fail as if
 // the server can't be reached. `saveFailures` makes that many PUTs fail (with
 // `saveError`, or "The server returned 500"), then lets them through. `loadDelayMs` makes loading a plan's courses take that long.
+// `requirements` replaces the degree's requirements, so a test can meet them all.
 // `shared` starts "Main plan" with its link on.
 export function fakeBackend({
   saved,
@@ -57,6 +58,7 @@ export function fakeBackend({
   saveDelayMs = 0,
   saveFailures = 0,
   loadDelayMs = 0,
+  requirements = requirementData,
   loggedIn = true,
   extraPlans = [],
   programId = 2,
@@ -87,6 +89,7 @@ export function fakeBackend({
   saveDelayMs?: number;
   saveFailures?: number;
   loadDelayMs?: number;
+  requirements?: { description: string; program: string; courses: string[] }[];
   loggedIn?: boolean;
   extraPlans?: { name: string; courses?: SavedPlan['courses'] }[];
 } = {}) {
@@ -157,7 +160,7 @@ export function fakeBackend({
     if (url === '/api/requirements') {
       return json(
         200,
-        requirementData.map(({ program, ...r }, i) => ({
+        requirements.map(({ program, ...r }, i) => ({
           requirementId: i + 1,
           count: r.courses.length,
           units: null,

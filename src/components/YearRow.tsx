@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { afterGraduationText, graduationQuarter } from '@/components/graduation';
 import QuarterCard from '@/components/QuarterCard';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { TERMS } from '@/DegreePlan';
 import type { PrerequisiteWarning } from '@/DegreePlan';
 import { usePlan } from '@/PlanContext';
-import { useConfirmedThrough } from '@/queries';
+import { usePlans } from '@/PlansContext';
+import { useConfirmedThrough, usePlanRequirements } from '@/queries';
 
 // One year of the plan. A year whose results are all confirmed can't change, so it starts
 // folded into one line, which opens on click.
@@ -16,6 +18,9 @@ export default function YearRow({ year }: { year: number }) {
   const [open, setOpen] = useState(!confirmed);
   const warnings = plan.prerequisiteWarnings();
   const units = quarters.reduce((sum, q) => sum + plan.unitsIn(q), 0);
+  // Once the plan meets everything to graduate, the quarters after it say so.
+  const graduated = graduationQuarter(plan, usePlanRequirements(), usePlans().openPlan.programId !== null);
+  const afterGraduation = (q: number) => graduated !== null && q > graduated;
   // The year's name labels its section; the units are extra detail in the heading.
   const name = (
     <span id={`year-${year + 1}`} className="text-lg font-semibold">
@@ -25,7 +30,7 @@ export default function YearRow({ year }: { year: number }) {
   const detail = (
     <span className="ml-auto text-sm font-normal text-muted-foreground">
       {confirmed && 'Confirmed · '}
-      {units} units
+      {quarters.every(afterGraduation) ? afterGraduationText(units) : `${units} units`}
     </span>
   );
 
@@ -43,7 +48,7 @@ export default function YearRow({ year }: { year: number }) {
             </CollapsibleTrigger>
           </h2>
           <CollapsibleContent>
-            <Quarters quarters={quarters} warnings={warnings} />
+            <Quarters quarters={quarters} warnings={warnings} afterGraduation={afterGraduation} />
           </CollapsibleContent>
         </Collapsible>
       ) : (
@@ -51,18 +56,22 @@ export default function YearRow({ year }: { year: number }) {
           <h2 className="flex items-baseline">
             {name} {detail}
           </h2>
-          <Quarters quarters={quarters} warnings={warnings} />
+          <Quarters quarters={quarters} warnings={warnings} afterGraduation={afterGraduation} />
         </>
       )}
     </section>
   );
 }
 
-function Quarters({ quarters, warnings }: { quarters: number[]; warnings: PrerequisiteWarning[] }) {
+function Quarters({ quarters, warnings, afterGraduation }: {
+  quarters: number[];
+  warnings: PrerequisiteWarning[];
+  afterGraduation: (quarter: number) => boolean;
+}) {
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       {quarters.map((q) => (
-        <QuarterCard key={q} quarter={q} warnings={warnings} />
+        <QuarterCard key={q} quarter={q} warnings={warnings} afterGraduation={afterGraduation(q)} />
       ))}
     </div>
   );

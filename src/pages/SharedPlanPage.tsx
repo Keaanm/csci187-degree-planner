@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import { useParams } from 'react-router';
 import type { SharedPlan as SharedPlanData } from '@/api';
 import { Circle, CircleCheck, CircleDashed, CircleX } from 'lucide-react';
+import { cn } from 'cn';
 import GraduationStatus from '@/components/GraduationStatus';
+import { afterGraduationText, graduationQuarter } from '@/components/graduation';
 import Logo from '@/components/Logo';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { CREDIT_KIND_LABELS, TERMS, YEARS, calendarTerm } from '@/DegreePlan';
@@ -69,6 +71,9 @@ function SharedPlan({ plan, name, programId, startYear, lastSaved }: SharedPlanD
   const requirements = requirementsFor(useRequirements(), programs, programId);
   const progress = plan.requirementProgress(requirements);
   const emphasis = programs.find((p) => p.programId === programId)?.name;
+  // Like the plan page, quarters after the plan meets everything to graduate say so.
+  const graduated = graduationQuarter(plan, requirements, programId !== null);
+  const afterGraduation = (q: number) => graduated !== null && q > graduated;
 
   return (
     <Page>
@@ -97,51 +102,64 @@ function SharedPlan({ plan, name, programId, startYear, lastSaved }: SharedPlanD
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="space-y-6">
-          {Array.from({ length: YEARS }, (_, year) => (
-            <section key={year} aria-labelledby={`shared-year-${year + 1}`} className="space-y-2">
-              <h2 id={`shared-year-${year + 1}`} className="text-lg font-semibold">
-                Year {year + 1}
-              </h2>
-              <div className="grid gap-3 sm:grid-cols-3">
-                {TERMS.map((term, t) => {
-                  const q = year * TERMS.length + t;
-                  return (
-                    <Card key={q} className="gap-2 py-3">
-                      <CardHeader className="flex items-baseline justify-between px-3">
-                        <CardTitle className="text-sm">{term}</CardTitle>
-                        <CardDescription className="text-xs">{plan.unitsIn(q)} units</CardDescription>
-                      </CardHeader>
-                      <CardContent className="px-3">
-                        {plan.coursesIn(q).length === 0 ? (
-                          <p className="text-xs text-muted-foreground">No courses</p>
-                        ) : (
-                          <ul className="space-y-1.5">
-                            {plan.coursesIn(q).map((c) => {
-                              const status = STATUS[plan.statusIn(q, c.code)];
-                              return (
-                                <li key={c.code} className="flex items-start gap-2 rounded-md border p-2 text-sm">
-                                  <span className="mt-0.5" aria-label={status.label} role="img">
-                                    {status.icon}
-                                  </span>
-                                  <div className="min-w-0">
-                                    <span className="font-medium">{c.code}</span>{' '}
-                                    <span className="text-xs text-muted-foreground">{c.units}u</span>
-                                    <div className="truncate text-xs text-muted-foreground" title={c.title}>
-                                      {c.title}
+          {Array.from({ length: YEARS }, (_, year) => {
+            const quarters = TERMS.map((_, t) => year * TERMS.length + t);
+            const units = quarters.reduce((sum, q) => sum + plan.unitsIn(q), 0);
+            return (
+              <section key={year} aria-labelledby={`shared-year-${year + 1}`} className="space-y-2">
+                <h2 className="flex items-baseline">
+                  <span id={`shared-year-${year + 1}`} className="text-lg font-semibold">
+                    Year {year + 1}
+                  </span>{' '}
+                  {quarters.every(afterGraduation) && (
+                    <span className="ml-auto text-sm font-normal text-muted-foreground">{afterGraduationText(units)}</span>
+                  )}
+                </h2>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {TERMS.map((term, t) => {
+                    const q = year * TERMS.length + t;
+                    return (
+                      <Card key={q} className={cn('gap-2 py-3', afterGraduation(q) && 'border-dashed bg-muted/40 shadow-none')}>
+                        <CardHeader className="flex items-baseline justify-between px-3">
+                          <CardTitle className="text-sm">{term}</CardTitle>
+                          <CardDescription className="text-xs">
+                            {afterGraduation(q)
+                              ? `After graduation${plan.unitsIn(q) > 0 ? ` · ${plan.unitsIn(q)} units` : ''}`
+                              : `${plan.unitsIn(q)} units`}
+                          </CardDescription>
+                        </CardHeader>
+                        <CardContent className="px-3">
+                          {plan.coursesIn(q).length === 0 ? (
+                            <p className="text-xs text-muted-foreground">No courses</p>
+                          ) : (
+                            <ul className="space-y-1.5">
+                              {plan.coursesIn(q).map((c) => {
+                                const status = STATUS[plan.statusIn(q, c.code)];
+                                return (
+                                  <li key={c.code} className="flex items-start gap-2 rounded-md border p-2 text-sm">
+                                    <span className="mt-0.5" aria-label={status.label} role="img">
+                                      {status.icon}
+                                    </span>
+                                    <div className="min-w-0">
+                                      <span className="font-medium">{c.code}</span>{' '}
+                                      <span className="text-xs text-muted-foreground">{c.units}u</span>
+                                      <div className="truncate text-xs text-muted-foreground" title={c.title}>
+                                        {c.title}
+                                      </div>
                                     </div>
-                                  </div>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        )}
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          )}
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
           <Card className="gap-3">
             <CardHeader>
               <CardTitle>Other credit</CardTitle>
