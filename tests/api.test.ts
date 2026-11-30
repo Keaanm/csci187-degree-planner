@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ApiError,
+  confirmQuarters,
   createPlan,
   deletePlan,
   fetchCourses,
@@ -10,11 +11,14 @@ import {
   fetchPlan,
   fetchPlans,
   fetchRequirements,
+  fetchSharedPlan,
   logIn,
   logOut,
   updatePlan,
   savePlan,
+  sharePlan,
   signUp,
+  stopSharing,
 } from '../src/api';
 import { Course } from '../src/Course';
 import { DegreePlan } from '../src/DegreePlan';
@@ -237,5 +241,94 @@ describe('API client accounts', () => {
     await logOut(fetchFn);
     expect(calls[0].url).toBe('/api/logout');
     expect(calls[0].init?.method).toBe('POST');
+  });
+});
+
+// fetch rejects, instead of answering, when there's no connection or the server is down.
+const offline = (async () => {
+  throw new TypeError('Failed to fetch');
+}) as typeof fetch;
+
+describe("API client when the server can't be reached or sends something unreadable", () => {
+  it("says the server can't be reached instead of the browser's message", async () => {
+    const unreachable = "The server can't be reached. Check your connection and try again.";
+    await expect(fetchCourses(offline)).rejects.toThrow(unreachable);
+    await expect(fetchMe(offline)).rejects.toThrow(unreachable);
+    await expect(savePlan(1, DegreePlan.empty(catalog), offline)).rejects.toThrow(unreachable);
+    await expect(deletePlan(1, offline)).rejects.toThrow(unreachable);
+    await expect(logOut(offline)).rejects.toThrow(unreachable);
+    await expect(sharePlan(1, offline)).rejects.toThrow(unreachable);
+    await expect(stopSharing(1, offline)).rejects.toThrow(unreachable);
+    const error = await fetchCourses(offline).catch((e) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    // No response came back, so there's no status, and it's never mistaken for a 401.
+    expect(error.status).toBe(0);
+  });
+
+  it('says the reply was unreadable when a success has a body that isn\'t JSON', async () => {
+    const html = (async () => new Response('<html>Proxy page</html>', { status: 200 })) as typeof fetch;
+    const unreadable = "The server sent a reply the app couldn't read. Try again.";
+    await expect(fetchCourses(html)).rejects.toThrow(unreadable);
+    await expect(savePlan(1, DegreePlan.empty(catalog), html)).rejects.toThrow(unreadable);
+    await expect(fetchMe(html)).rejects.toThrow(unreadable);
+  });
+});
+
+describe('API client confirming quarters and sharing', () => {
+  it('confirms quarters with a JSON PATCH to /api/me and returns the student', async () => {
+    const { fetchFn, calls } = fakeFetch(200, { email: 'ana@scu.edu', startYear: 2025, confirmedThrough: 2 });
+    expect((await confirmQuarters(2, 3, fetchFn)).confirmedThrough).toBe(2);
+    expect(calls[0]).toMatchObject({ url: '/api/me', init: { method: 'PATCH' } });
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual({ confirmedThrough: 2, planId: 3 });
+  });
+
+  it("shows the server's reason when confirming fails", async () => {
+    const rejected = fakeFetch(400, { error: 'A confirmed quarter has a planned course' });
+    await expect(confirmQuarters(2, 3, rejected.fetchFn)).rejects.toThrow('A confirmed quarter has a planned course');
+    const gone = await confirmQuarters(2, 3, fakeFetch(404, { error: 'Plan not found' }).fetchFn).catch((e) => e);
+    expect(gone).toBeInstanceOf(ApiError);
+    expect(gone.status).toBe(404);
+  });
+
+  it("turns a plan's link on and returns its token, or shows why it can't", async () => {
+    const { fetchFn, calls } = fakeFetch(200, { shareToken: 'abc' });
+    expect(await sharePlan(3, fetchFn)).toBe('abc');
+    expect(calls[0]).toMatchObject({ url: '/api/me/plans/3/share', init: { method: 'POST' } });
+    await expect(sharePlan(3, fakeFetch(404, { error: 'Plan not found' }).fetchFn)).rejects.toThrow('Plan not found');
+    await expect(sharePlan(3, fakeFetch(500).fetchFn)).rejects.toThrow("The server can't be reached (500)");
+  });
+
+  it("turns a plan's link off, or shows why it can't", async () => {
+    const { fetchFn, calls } = fakeFetch(204);
+    await stopSharing(3, fetchFn);
+    expect(calls[0]).toMatchObject({ url: '/api/me/plans/3/share', init: { method: 'DELETE' } });
+    await expect(stopSharing(3, fakeFetch(404, { error: 'Plan not found' }).fetchFn)).rejects.toThrow('Plan not found');
+    const loggedOut = await stopSharing(3, fakeFetch(401, { error: 'You need to log in' }).fetchFn).catch((e) => e);
+    expect(loggedOut.status).toBe(401);
+  });
+
+  it('loads a shared plan by its token, escaped in the URL', async () => {
+    const { fetchFn, calls } = fakeFetch(200, {
+      name: 'Main plan',
+      programId: 2,
+      startYear: 2025,
+      lastSaved: null,
+      courses: [{ code: 'CSCI 10', quarter: 0, status: 'completed' }],
+    });
+    const shared = await fetchSharedPlan('a/b', catalog, fetchFn);
+    expect(calls[0].url).toBe('/api/shared/a%2Fb');
+    expect(shared.plan.isCompleted('CSCI 10')).toBe(true);
+    // A backend from before other credit leaves `credits` out.
+    expect(shared.plan.credits).toEqual([]);
+  });
+
+  it('keeps the status of a shared link that was turned off, so the page can say so', async () => {
+    const gone = await fetchSharedPlan('abc', catalog, fakeFetch(404, { error: 'This link was turned off' }).fetchFn).catch(
+      (e) => e,
+    );
+    expect(gone).toBeInstanceOf(ApiError);
+    expect(gone.status).toBe(404);
+    expect(gone.message).toBe('This link was turned off');
+    await expect(fetchSharedPlan('abc', catalog, offline)).rejects.toThrow("The server can't be reached");
   });
 });

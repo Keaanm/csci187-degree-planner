@@ -137,6 +137,22 @@ describe('autosaving the plan', () => {
     await waitFor(() => expect(puts).toHaveLength(2), { timeout: 2000 });
   });
 
+  it("says the server can't be reached, not the browser's message, when the save never gets there", async () => {
+    fakeBackend();
+    // Like a lost connection: fetch rejects with the browser's own wording.
+    const backend = globalThis.fetch;
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      init?.method === 'PUT' ? Promise.reject(new TypeError('Failed to fetch')) : backend(url, init),
+    );
+    renderApp();
+    await click('Add CSCI 10');
+    expect(
+      await screen.findByText("Couldn't save: The server can't be reached. Check your connection and try again.", {}, { timeout: 2000 }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+    expect(screen.getByText('CSCI 10 completed')).toBeTruthy();
+  });
+
   it('clears the save error and saves again once the plan changes', async () => {
     const puts = fakeBackend({ saveError: 'CSCI 10 is not an offered course' });
     renderApp();
