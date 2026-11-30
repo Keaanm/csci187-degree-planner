@@ -6,8 +6,8 @@ We ran two usability tests of the finished app, each with two of us interviewing
 
 | Test | Lead interviewer | Note-taker | Participant |
 | --- | --- | --- | --- |
-| 1 | _(name)_ | _(name)_ | _(year, major)_ |
-| 2 | _(name)_ | _(name)_ | _(year, major)_ |
+| 1 | Keaan Mirchandani | Darren Hu | _(year, major)_ |
+| 2 | William Tran-Nguyen | Darren Hu | _(year, major)_ |
 
 ## Summary
 

@@ -95,6 +95,8 @@ Everything for the final project is in [`docs/`](docs):
 | Students don't always pass, so don't mark a year completed by date alone | Once a quarter ends, the student confirms what they passed; a failed course can be retaken (specs 13, 14) |
 | CRC: add looking up courses, which requirements a course satisfies, saving the plan, and a class for course data | `Catalog` holds the course data and does the lookups; `DegreePlan` saves and loads the plan |
 | Peer review: keep "what if" plans clearly separate | Several named plans, made, copied, renamed and switched from one plan menu (spec 11) |
+| Peer review: progress was on one page and adding courses on another, so it was hard to see what still needed to change | One My Plan page: the summary on top, the 4-year plan, and the requirements panel beside it, where each missing course has a button that adds it to a quarter |
+| Peer review: how does the plan handle graduating early? | The summary says which quarter the plan finishes, and the quarters after it say "After graduation" (spec 16) |
 | MVP: use a SQL database, not the browser's storage | Everything is saved in SQLite by the C++ backend |
 
 ## Design
