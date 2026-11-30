@@ -3,7 +3,7 @@
 // @vitest-environment jsdom
 import { Suspense } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import PlansProvider from '../src/components/PlansProvider';
@@ -93,6 +93,29 @@ describe('plan page', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove MATH 12 from Year 1 Fall' }));
     expect(screen.queryByText(error)).toBeNull();
+  });
+
+  it('removes a planned course straight away', async () => {
+    renderPage({ lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 0, status: 'planned' }] });
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove CSCI 10 from Year 1 Fall' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^CSCI 10 status/ })).toBeNull();
+  });
+
+  it.each(['completed', 'failed'])('asks before removing a %s course, since its result goes too', async (status) => {
+    renderPage({ lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 0, status }] });
+    const remove = await screen.findByRole('button', { name: 'Remove CSCI 10 from Year 1 Fall' });
+    fireEvent.click(remove);
+    const ask = within(await screen.findByRole('alertdialog'));
+    expect(ask.getByRole('heading', { name: 'Remove CSCI 10 from Year 1 Fall?' })).toBeTruthy();
+    expect(ask.getByText(`It's marked ${status}. Removing it clears that too.`)).toBeTruthy();
+    fireEvent.click(ask.getByRole('button', { name: 'Keep it' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(screen.getByRole('button', { name: /^CSCI 10 status/ })).toBeTruthy();
+
+    fireEvent.click(remove);
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove course' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^CSCI 10 status/ })).toBeNull());
   });
 
   it('only offers courses that are not in the plan yet', async () => {

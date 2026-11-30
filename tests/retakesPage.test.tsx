@@ -3,7 +3,7 @@
 // @vitest-environment jsdom
 import { Suspense } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import PlansProvider from '../src/components/PlansProvider';
@@ -78,7 +78,10 @@ describe('failing and retaking a course', () => {
     });
 
     // Removing the retake lets the first attempt change again.
+    // It's completed, so removing it asks first.
     fireEvent.click(within(year(2)).getByRole('button', { name: 'Remove CSCI 10 from Year 2 Fall' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove course' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect((within(year(1)).getByRole('button', { name: 'CSCI 10 status: Failed' }) as HTMLButtonElement).disabled).toBe(
       false,
     );
