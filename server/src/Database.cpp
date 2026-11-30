@@ -81,6 +81,14 @@ std::string quarterLabel(int quarter) {
   return "Year " + std::to_string(quarter / 3 + 1) + " " + terms[quarter % 3];
 }
 
+// A plan nobody has saved yet stores "" in last_saved (the column is NOT NULL in older
+// databases), and the API sends it as null, so a new plan doesn't claim to have been saved.
+const char* const NEVER_SAVED = "";
+
+json lastSavedJson(const std::string& lastSaved) {
+  return lastSaved == NEVER_SAVED ? json(nullptr) : json(lastSaved);
+}
+
 // ISO 8601 in UTC with milliseconds, like JavaScript's toISOString().
 std::string nowIso() {
   using namespace std::chrono;
@@ -208,7 +216,7 @@ void Database::addPlanColumns() {
     INSERT INTO degree_plan (student_id, last_saved)
       SELECT student_id, ? FROM student
       WHERE student_id NOT IN (SELECT student_id FROM degree_plan))sql");
-  backfill.bind(1, nowIso());
+  backfill.bind(1, NEVER_SAVED);
   backfill.run();
 }
 
@@ -585,7 +593,7 @@ json Database::planWithCourses(int planId) {
   find.bind(1, planId);
   find.step();
   json result = {
-      {"planId", planId}, {"lastSaved", find.textAt(0)}, {"courses", json::array()}, {"credits", json::array()}};
+      {"planId", planId}, {"lastSaved", lastSavedJson(find.textAt(0))}, {"courses", json::array()}, {"credits", json::array()}};
 
   Statement rows(db_, R"sql(
     SELECT c.code, pc.quarter, pc.status FROM plan_course pc
@@ -622,7 +630,7 @@ json Database::planSummary(int planId) {
   return {{"planId", planId},
           {"name", find.textAt(0)},
           {"programId", find.isNull(1) ? json(nullptr) : json(find.intAt(1))},
-          {"lastSaved", find.textAt(2)},
+          {"lastSaved", lastSavedJson(find.textAt(2))},
           {"shared", find.intAt(3) != 0}};
 }
 
@@ -654,7 +662,9 @@ json Database::createPlan(int studentId, const std::string& name, std::optional<
   exec("BEGIN");
   try {
     Statement create(db_, "INSERT INTO degree_plan (student_id, last_saved, name, program_id) VALUES (?, ?, ?, ?)");
-    create.bind(1, studentId).bind(2, nowIso()).bind(3, name);
+    // A copy's courses are saved, so it has a save time. A new plan hasn't been saved yet,
+    // even when it starts with the student's confirmed quarters.
+    create.bind(1, studentId).bind(2, copyFrom ? nowIso() : NEVER_SAVED).bind(3, name);
     if (programId) create.bind(4, *programId);  // left unbound, it's NULL
     create.run();
     int planId = static_cast<int>(sqlite3_last_insert_rowid(db_));
@@ -812,7 +822,7 @@ int Database::createStudent(const std::string& email, const std::string& passwor
     insert.run();
     int studentId = static_cast<int>(sqlite3_last_insert_rowid(db_));
     Statement plan(db_, "INSERT INTO degree_plan (student_id, last_saved, name) VALUES (?, ?, 'Main plan')");
-    plan.bind(1, studentId).bind(2, nowIso());
+    plan.bind(1, studentId).bind(2, NEVER_SAVED);
     plan.run();
     exec("COMMIT");
     return studentId;
