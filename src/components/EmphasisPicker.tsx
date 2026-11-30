@@ -31,7 +31,7 @@ export default function EmphasisPicker() {
         ))}
       </select>
       {current === null && !update.isPending && (
-        <p className="text-sm text-muted-foreground">Choose your emphasis to see its requirements. Until then, only the major's requirements are checked.</p>
+        <p className="text-sm text-muted-foreground">Choose your emphasis to see its requirements. Until then, only the major's and the University Core's requirements are checked.</p>
       )}
       {update.isError && (
         <p className="text-sm text-destructive" role="alert">
