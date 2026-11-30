@@ -97,120 +97,133 @@ void Database::seed(const std::string& dataDir) {
   std::lock_guard<std::mutex> lock(mutex_);
   exec("BEGIN");
   try {
-    // Upsert by code so course_ids (and the saved plans that use them) survive a reseed.
-    Statement upsert(db_, R"sql(
-      INSERT INTO course (code, title, units, description) VALUES (?, ?, ?, ?)
-      ON CONFLICT(code) DO UPDATE SET
-        title = excluded.title, units = excluded.units, description = excluded.description)sql");
-    std::set<std::string> offered;
-    for (const auto& c : courseData) {
-      std::string code = c.at("code");
-      offered.insert(code);
-      upsert.bind(1, code).bind(2, c.at("title").get<std::string>())
-          .bind(3, c.at("units").get<int>()).bind(4, c.at("description").get<std::string>());
-      upsert.run();
-    }
-
-    // Courses dropped from the list are removed (and so are plan rows that used them).
-    std::vector<std::string> dropped;
-    {
-      Statement all(db_, "SELECT code FROM course");
-      while (all.step()) {
-        if (!offered.count(all.textAt(0))) dropped.push_back(all.textAt(0));
-      }
-    }
-    Statement drop(db_, "DELETE FROM course WHERE code = ?");
-    for (const auto& code : dropped) {
-      drop.bind(1, code);
-      drop.run();
-    }
-
-    std::map<std::string, int> ids;
-    {
-      Statement all(db_, "SELECT code, course_id FROM course");
-      while (all.step()) ids[all.textAt(0)] = all.intAt(1);
-    }
-
-    exec("DELETE FROM course_prerequisite");
-    Statement prereq(db_,
-        "INSERT OR IGNORE INTO course_prerequisite (course_id, prerequisite_id, prereq_group) VALUES (?, ?, ?)");
-    for (const auto& c : courseData) {
-      int courseId = ids.at(c.at("code").get<std::string>());
-      int group = 0;
-      for (const auto& alternatives : c.at("prerequisites")) {
-        for (const auto& code : alternatives) {
-          auto it = ids.find(code.get<std::string>());
-          if (it == ids.end()) {
-            throw std::runtime_error(c.at("code").get<std::string>() + " lists the prerequisite " +
-                                     code.get<std::string>() + ", which isn't in courses.json");
-          }
-          prereq.bind(1, courseId).bind(2, it->second).bind(3, group);
-          prereq.run();
-        }
-        ++group;
-      }
-    }
-
+    std::map<std::string, int> courseIds = seedCourses(courseData);
+    seedPrerequisites(courseData, courseIds);
     // Requirements are deleted first because they point at programs.
     exec("DELETE FROM course_requirement");
     exec("DELETE FROM degree_requirement");
-
-    // Program ids are their position in programs.json, starting at 1. Upserted by id, not
-    // deleted and reinserted, so anything that points at a program keeps pointing at it.
-    Statement program(db_, R"sql(
-      INSERT INTO program (program_id, name, kind) VALUES (?, ?, ?)
-      ON CONFLICT(program_id) DO UPDATE SET name = excluded.name, kind = excluded.kind)sql");
-    std::map<std::string, int> programIds;  // name -> program_id
-    int programId = 1;
-    for (const auto& p : programData) {
-      std::string kind = p.at("kind");
-      if (kind != "major" && kind != "emphasis" && kind != "core") {
-        throw std::runtime_error("programs.json: \"" + kind + "\" isn't major, emphasis or core");
-      }
-      std::string name = p.at("name");
-      programIds[name] = programId;
-      program.bind(1, programId++).bind(2, name).bind(3, kind);
-      program.run();
-    }
-    Statement dropPrograms(db_, "DELETE FROM program WHERE program_id >= ?");
-    dropPrograms.bind(1, programId);
-    dropPrograms.run();
-
-    // Requirement ids are their position in requirements.json, starting at 1.
-    Statement requirement(db_, R"sql(
-      INSERT INTO degree_requirement (requirement_id, description, count, program_id, units)
-      VALUES (?, ?, ?, ?, ?))sql");
-    Statement satisfies(db_,
-        "INSERT OR IGNORE INTO course_requirement (course_id, requirement_id, position) VALUES (?, ?, ?)");
-    int requirementId = 1;
-    for (const auto& r : requirementData) {
-      const auto& courses = r.at("courses");
-      std::string description = r.at("description");
-      int count = r.contains("count") ? r.at("count").get<int>() : static_cast<int>(courses.size());
-      auto owner = programIds.find(r.at("program").get<std::string>());
-      if (owner == programIds.end()) {
-        throw std::runtime_error("requirements.json: \"" + description + "\" names the program \"" +
-                                 r.at("program").get<std::string>() + "\", which isn't in programs.json");
-      }
-      requirement.bind(1, requirementId).bind(2, description).bind(3, count).bind(4, owner->second);
-      if (r.contains("units")) requirement.bind(5, r.at("units").get<int>());  // left unbound: NULL
-      requirement.run();
-      int position = 0;
-      for (const auto& code : courses) {
-        auto it = ids.find(code.get<std::string>());
-        if (it == ids.end()) {
-          throw std::runtime_error("requirements.json lists " + code.get<std::string>() +
-                                   ", which isn't in courses.json");
-        }
-        satisfies.bind(1, it->second).bind(2, requirementId).bind(3, position++);
-        satisfies.run();
-      }
-      ++requirementId;
-    }
+    std::map<std::string, int> programIds = seedPrograms(programData);
+    seedRequirements(requirementData, courseIds, programIds);
     exec("COMMIT");
   } catch (...) {
     exec("ROLLBACK");
     throw;
+  }
+}
+
+std::map<std::string, int> Database::seedCourses(const json& courseData) {
+  // Upsert by code so course_ids (and the saved plans that use them) survive a reseed.
+  Statement upsert(db_, R"sql(
+    INSERT INTO course (code, title, units, description) VALUES (?, ?, ?, ?)
+    ON CONFLICT(code) DO UPDATE SET
+      title = excluded.title, units = excluded.units, description = excluded.description)sql");
+  std::set<std::string> offered;
+  for (const auto& c : courseData) {
+    std::string code = c.at("code");
+    offered.insert(code);
+    upsert.bind(1, code).bind(2, c.at("title").get<std::string>())
+        .bind(3, c.at("units").get<int>()).bind(4, c.at("description").get<std::string>());
+    upsert.run();
+  }
+
+  // Courses dropped from the list are removed (and so are plan rows that used them).
+  std::vector<std::string> dropped;
+  {
+    Statement all(db_, "SELECT code FROM course");
+    while (all.step()) {
+      if (!offered.count(all.textAt(0))) dropped.push_back(all.textAt(0));
+    }
+  }
+  Statement drop(db_, "DELETE FROM course WHERE code = ?");
+  for (const auto& code : dropped) {
+    drop.bind(1, code);
+    drop.run();
+  }
+
+  std::map<std::string, int> ids;
+  Statement all(db_, "SELECT code, course_id FROM course");
+  while (all.step()) ids[all.textAt(0)] = all.intAt(1);
+  return ids;
+}
+
+void Database::seedPrerequisites(const json& courseData, const std::map<std::string, int>& courseIds) {
+  exec("DELETE FROM course_prerequisite");
+  Statement prereq(db_,
+      "INSERT OR IGNORE INTO course_prerequisite (course_id, prerequisite_id, prereq_group) VALUES (?, ?, ?)");
+  for (const auto& c : courseData) {
+    int courseId = courseIds.at(c.at("code").get<std::string>());
+    int group = 0;
+    for (const auto& alternatives : c.at("prerequisites")) {
+      for (const auto& code : alternatives) {
+        auto it = courseIds.find(code.get<std::string>());
+        if (it == courseIds.end()) {
+          throw std::runtime_error(c.at("code").get<std::string>() + " lists the prerequisite " +
+                                   code.get<std::string>() + ", which isn't in courses.json");
+        }
+        prereq.bind(1, courseId).bind(2, it->second).bind(3, group);
+        prereq.run();
+      }
+      ++group;
+    }
+  }
+}
+
+std::map<std::string, int> Database::seedPrograms(const json& programData) {
+  // Program ids are their position in programs.json, starting at 1. Upserted by id, not
+  // deleted and reinserted, so anything that points at a program keeps pointing at it.
+  Statement program(db_, R"sql(
+    INSERT INTO program (program_id, name, kind) VALUES (?, ?, ?)
+    ON CONFLICT(program_id) DO UPDATE SET name = excluded.name, kind = excluded.kind)sql");
+  std::map<std::string, int> programIds;  // name -> program_id
+  int programId = 1;
+  for (const auto& p : programData) {
+    std::string kind = p.at("kind");
+    if (kind != "major" && kind != "emphasis" && kind != "core") {
+      throw std::runtime_error("programs.json: \"" + kind + "\" isn't major, emphasis or core");
+    }
+    std::string name = p.at("name");
+    programIds[name] = programId;
+    program.bind(1, programId++).bind(2, name).bind(3, kind);
+    program.run();
+  }
+  Statement dropPrograms(db_, "DELETE FROM program WHERE program_id >= ?");
+  dropPrograms.bind(1, programId);
+  dropPrograms.run();
+  return programIds;
+}
+
+void Database::seedRequirements(const json& requirementData, const std::map<std::string, int>& courseIds,
+                                const std::map<std::string, int>& programIds) {
+  // Requirement ids are their position in requirements.json, starting at 1.
+  Statement requirement(db_, R"sql(
+    INSERT INTO degree_requirement (requirement_id, description, count, program_id, units)
+    VALUES (?, ?, ?, ?, ?))sql");
+  Statement satisfies(db_,
+      "INSERT OR IGNORE INTO course_requirement (course_id, requirement_id, position) VALUES (?, ?, ?)");
+  int requirementId = 1;
+  for (const auto& r : requirementData) {
+    const auto& courses = r.at("courses");
+    std::string description = r.at("description");
+    int count = r.contains("count") ? r.at("count").get<int>() : static_cast<int>(courses.size());
+    auto owner = programIds.find(r.at("program").get<std::string>());
+    if (owner == programIds.end()) {
+      throw std::runtime_error("requirements.json: \"" + description + "\" names the program \"" +
+                               r.at("program").get<std::string>() + "\", which isn't in programs.json");
+    }
+    requirement.bind(1, requirementId).bind(2, description).bind(3, count).bind(4, owner->second);
+    if (r.contains("units")) requirement.bind(5, r.at("units").get<int>());  // left unbound: NULL
+    requirement.run();
+    int position = 0;
+    for (const auto& code : courses) {
+      auto it = courseIds.find(code.get<std::string>());
+      if (it == courseIds.end()) {
+        throw std::runtime_error("requirements.json lists " + code.get<std::string>() +
+                                 ", which isn't in courses.json");
+      }
+      satisfies.bind(1, it->second).bind(2, requirementId).bind(3, position++);
+      satisfies.run();
+    }
+    ++requirementId;
   }
 }
 
@@ -485,11 +498,7 @@ void Database::checkConfirmedQuarters(int studentId, int planId, const std::vect
   }
 }
 
-SavedPlan Database::savePlan(int studentId, int planId, const std::vector<PlanRow>& rows,
-                             const std::optional<std::vector<PlanCredit>>& credits) {
-  std::lock_guard<std::mutex> lock(mutex_);
-
-  // Check every row before writing anything.
+std::vector<int> Database::courseIdsFor(const std::vector<PlanRow>& rows) {
   std::vector<int> courseIds;
   std::map<int, int> unitsInQuarter;
   Statement findCourse(db_, "SELECT course_id, units FROM course WHERE code = ?");
@@ -503,41 +512,93 @@ SavedPlan Database::savePlan(int studentId, int planId, const std::vector<PlanRo
     }
     findCourse.reset();
   }
-  checkAttempts(rows);
-  if (credits) {
-    // Only a Core requirement: Core courses aren't in our catalog, so credit is the only way
-    // to meet them. A credit toward a course-list requirement names the course instead.
-    Statement findRequirement(db_, R"sql(
-      SELECT p.kind FROM degree_requirement r JOIN program p ON p.program_id = r.program_id
-      WHERE r.requirement_id = ?)sql");
-    for (const auto& credit : *credits) {
-      if (!credit.requirementId) continue;
-      findRequirement.bind(1, *credit.requirementId);
-      if (!findRequirement.step()) {
-        throw BadRequest("Requirement " + std::to_string(*credit.requirementId) + " doesn't exist");
-      }
-      if (findRequirement.textAt(0) != "core") {
-        throw BadRequest("\"requirementId\" must be a University Core requirement");
-      }
-      findRequirement.reset();
+  return courseIds;
+}
+
+void Database::checkCreditRequirements(const std::vector<PlanCredit>& credits) {
+  // Only a Core requirement: Core courses aren't in our catalog, so credit is the only way
+  // to meet them. A credit toward a course-list requirement names the course instead.
+  Statement findRequirement(db_, R"sql(
+    SELECT p.kind FROM degree_requirement r JOIN program p ON p.program_id = r.program_id
+    WHERE r.requirement_id = ?)sql");
+  for (const auto& credit : credits) {
+    if (!credit.requirementId) continue;
+    findRequirement.bind(1, *credit.requirementId);
+    if (!findRequirement.step()) {
+      throw BadRequest("Requirement " + std::to_string(*credit.requirementId) + " doesn't exist");
+    }
+    if (findRequirement.textAt(0) != "core") {
+      throw BadRequest("\"requirementId\" must be a University Core requirement");
+    }
+    findRequirement.reset();
+  }
+}
+
+std::vector<std::optional<int>> Database::creditCourseIdsFor(const std::vector<PlanCredit>& credits,
+                                                             const std::vector<PlanRow>& rows) {
+  std::vector<std::optional<int>> creditCourseIds;
+  std::set<std::string> named;
+  Statement findCourse(db_, "SELECT course_id FROM course WHERE code = ?");
+  for (const auto& credit : credits) {
+    creditCourseIds.emplace_back();
+    if (!credit.courseCode) continue;
+    findCourse.bind(1, *credit.courseCode);
+    if (!findCourse.step()) throw BadRequest(*credit.courseCode + " is not an offered course");
+    creditCourseIds.back() = findCourse.intAt(0);
+    findCourse.reset();
+    if (!named.insert(*credit.courseCode).second) {
+      throw BadRequest("Two credits can't both stand in for " + *credit.courseCode);
     }
   }
+  checkCreditCourses(rows, named);
+  return creditCourseIds;
+}
+
+void Database::replacePlanCourses(int planId, const std::vector<PlanRow>& rows, const std::vector<int>& courseIds) {
+  Statement clear(db_, "DELETE FROM plan_course WHERE plan_id = ?");
+  clear.bind(1, planId);
+  clear.run();
+
+  Statement insert(db_,
+      "INSERT INTO plan_course (plan_id, course_id, quarter, status, position) VALUES (?, ?, ?, ?, ?)");
+  for (size_t i = 0; i < rows.size(); ++i) {
+    insert.bind(1, planId).bind(2, courseIds[i]).bind(3, rows[i].quarter)
+        .bind(4, rows[i].status).bind(5, static_cast<int>(i));
+    insert.run();
+  }
+}
+
+void Database::replacePlanCredits(int planId, const std::vector<PlanCredit>& credits,
+                                  const std::vector<std::optional<int>>& creditCourseIds) {
+  Statement clearCredits(db_, "DELETE FROM plan_credit WHERE plan_id = ?");
+  clearCredits.bind(1, planId);
+  clearCredits.run();
+  Statement insertCredit(db_, R"sql(
+    INSERT INTO plan_credit (plan_id, kind, description, units, requirement_id, course_id, position)
+    VALUES (?, ?, ?, ?, ?, ?, ?))sql");
+  for (size_t i = 0; i < credits.size(); ++i) {
+    const PlanCredit& credit = credits[i];
+    insertCredit.bind(1, planId).bind(2, credit.kind).bind(3, credit.description)
+        .bind(4, credit.units).bind(7, static_cast<int>(i));
+    // Left unbound, each is NULL.
+    if (credit.requirementId) insertCredit.bind(5, *credit.requirementId);
+    if (creditCourseIds[i]) insertCredit.bind(6, *creditCourseIds[i]);
+    insertCredit.run();
+  }
+}
+
+SavedPlan Database::savePlan(int studentId, int planId, const std::vector<PlanRow>& rows,
+                             const std::optional<std::vector<PlanCredit>>& credits) {
+  std::lock_guard<std::mutex> lock(mutex_);
+
+  // Check every row and credit before writing anything.
+  std::vector<int> courseIds = courseIdsFor(rows);
+  checkAttempts(rows);
   // The course each credit stands in for (course_id, in the same order as credits).
   std::vector<std::optional<int>> creditCourseIds;
   if (credits) {
-    std::set<std::string> named;
-    for (const auto& credit : *credits) {
-      creditCourseIds.emplace_back();
-      if (!credit.courseCode) continue;
-      findCourse.bind(1, *credit.courseCode);
-      if (!findCourse.step()) throw BadRequest(*credit.courseCode + " is not an offered course");
-      creditCourseIds.back() = findCourse.intAt(0);
-      findCourse.reset();
-      if (!named.insert(*credit.courseCode).second) {
-        throw BadRequest("Two credits can't both stand in for " + *credit.courseCode);
-      }
-    }
-    checkCreditCourses(rows, named);
+    checkCreditRequirements(*credits);
+    creditCourseIds = creditCourseIdsFor(*credits, rows);
   }
 
   std::string lastSaved = nowIso();
@@ -550,36 +611,8 @@ SavedPlan Database::savePlan(int studentId, int planId, const std::vector<PlanRo
     Statement touch(db_, "UPDATE degree_plan SET last_saved = ? WHERE plan_id = ?");
     touch.bind(1, lastSaved).bind(2, planId);
     touch.run();
-
-    Statement clear(db_, "DELETE FROM plan_course WHERE plan_id = ?");
-    clear.bind(1, planId);
-    clear.run();
-
-    Statement insert(db_,
-        "INSERT INTO plan_course (plan_id, course_id, quarter, status, position) VALUES (?, ?, ?, ?, ?)");
-    for (size_t i = 0; i < rows.size(); ++i) {
-      insert.bind(1, planId).bind(2, courseIds[i]).bind(3, rows[i].quarter)
-          .bind(4, rows[i].status).bind(5, static_cast<int>(i));
-      insert.run();
-    }
-
-    if (credits) {
-      Statement clearCredits(db_, "DELETE FROM plan_credit WHERE plan_id = ?");
-      clearCredits.bind(1, planId);
-      clearCredits.run();
-      Statement insertCredit(db_, R"sql(
-        INSERT INTO plan_credit (plan_id, kind, description, units, requirement_id, course_id, position)
-        VALUES (?, ?, ?, ?, ?, ?, ?))sql");
-      for (size_t i = 0; i < credits->size(); ++i) {
-        const PlanCredit& credit = (*credits)[i];
-        insertCredit.bind(1, planId).bind(2, credit.kind).bind(3, credit.description)
-            .bind(4, credit.units).bind(7, static_cast<int>(i));
-        // Left unbound, each is NULL.
-        if (credit.requirementId) insertCredit.bind(5, *credit.requirementId);
-        if (creditCourseIds[i]) insertCredit.bind(6, *creditCourseIds[i]);
-        insertCredit.run();
-      }
-    }
+    replacePlanCourses(planId, rows, courseIds);
+    if (credits) replacePlanCredits(planId, *credits, creditCourseIds);
     exec("COMMIT");
   } catch (...) {
     exec("ROLLBACK");

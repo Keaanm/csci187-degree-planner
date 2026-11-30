@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -165,6 +166,27 @@ class Database {
   void checkConfirmedQuarters(int studentId, int planId, const std::vector<PlanRow>& rows,
                               const std::vector<int>& courseIds);
   void checkEmphasis(std::optional<int> programId);
+
+  // seed()'s steps, each inside its transaction. Return name -> id maps for the later steps.
+  std::map<std::string, int> seedCourses(const nlohmann::json& courseData);
+  void seedPrerequisites(const nlohmann::json& courseData, const std::map<std::string, int>& courseIds);
+  std::map<std::string, int> seedPrograms(const nlohmann::json& programData);
+  void seedRequirements(const nlohmann::json& requirementData, const std::map<std::string, int>& courseIds,
+                        const std::map<std::string, int>& programIds);
+
+  // savePlan()'s steps.
+  // rows[i]'s course_id. Throws BadRequest for a course that isn't offered or a quarter over
+  // the unit limit.
+  std::vector<int> courseIdsFor(const std::vector<PlanRow>& rows);
+  // Throws BadRequest for a requirementId that isn't a University Core requirement.
+  void checkCreditRequirements(const std::vector<PlanCredit>& credits);
+  // The course_id each credit stands in for, if any. Throws BadRequest for a course that isn't
+  // offered, is named by two credits, or is also one of rows' courses.
+  std::vector<std::optional<int>> creditCourseIdsFor(const std::vector<PlanCredit>& credits,
+                                                     const std::vector<PlanRow>& rows);
+  void replacePlanCourses(int planId, const std::vector<PlanRow>& rows, const std::vector<int>& courseIds);
+  void replacePlanCredits(int planId, const std::vector<PlanCredit>& credits,
+                          const std::vector<std::optional<int>>& creditCourseIds);
 
   sqlite3* db_ = nullptr;
   std::mutex mutex_;
