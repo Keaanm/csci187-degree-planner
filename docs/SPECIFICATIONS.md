@@ -294,6 +294,8 @@ These specifications cover the final project as built.
     - Afterwards the summary says "Results confirmed through" the last one, with "Change results".
     - "Change results" opens the same list for every ended quarter, so a wrong result can be fixed and confirmed again.
     - It never confirms fewer quarters than before.
+    - "Unlock past quarters", next to "Change results", fixes a course that was left out or is in the wrong quarter. It asks first ("Unlock past quarters?", with "Keep them locked" and "Unlock"), then unlocks every confirmed quarter in every plan, so courses can be added, removed and moved again. The summary then asks to confirm those quarters again.
+    - The backend unlocks when PATCH /api/me sends `confirmedThrough: null`, and copies nothing.
 
 15. **Add other credit, and meet the University Core with it.**
 
