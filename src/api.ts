@@ -54,12 +54,23 @@ export interface Program {
   kind: 'major' | 'emphasis' | 'core';
 }
 
+// A backend from before credit could name a course leaves out `courseCode`, and
+// `requirementId` may be left out too; both mean null.
+type CreditJson = Omit<Credit, 'requirementId' | 'courseCode'> & {
+  requirementId?: number | null;
+  courseCode?: string | null;
+};
+
+function creditFromJson({ requirementId = null, courseCode = null, ...credit }: CreditJson): Credit {
+  return { ...credit, requirementId, courseCode };
+}
+
 interface PlanJson {
   planId: number;
   lastSaved: string | null;
   courses: PlanCourse[];
   // Left out by a backend from before other credit.
-  credits?: Credit[];
+  credits?: CreditJson[];
 }
 
 // One of the student's plans, without its courses.
@@ -157,10 +168,18 @@ export async function deletePlan(planId: number, fetchFn: Fetch = fetch): Promis
   if (!response.ok) await readJson(response);
 }
 
-// One of the student's plans. `offered` is the course list from fetchCourses.
-export async function fetchPlan(planId: number, offered: readonly Course[], fetchFn: Fetch = fetch): Promise<LoadedPlan> {
+// One of the student's plans. `offered` is the course list from fetchCourses, and
+// `requirements` the list from fetchRequirements, to drop credit links the server would
+// no longer accept (see DegreePlan.fromRows).
+export async function fetchPlan(
+  planId: number,
+  offered: readonly Course[],
+  fetchFn: Fetch = fetch,
+  requirements?: readonly DegreeRequirement[],
+): Promise<LoadedPlan> {
   const saved = await getJson<PlanJson>(fetchFn, `/api/me/plans/${planId}`);
-  return { plan: DegreePlan.fromRows(saved.courses, offered, saved.credits ?? []), lastSaved: saved.lastSaved };
+  const credits = (saved.credits ?? []).map(creditFromJson);
+  return { plan: DegreePlan.fromRows(saved.courses, offered, credits, requirements), lastSaved: saved.lastSaved };
 }
 
 // Turns on a plan's read-only link, or returns the one it already has.
@@ -190,7 +209,7 @@ interface SharedPlanJson {
   startYear: number;
   lastSaved: string | null;
   courses: PlanCourse[];
-  credits?: Credit[];
+  credits?: CreditJson[];
 }
 
 export async function fetchSharedPlan(
@@ -200,7 +219,7 @@ export async function fetchSharedPlan(
 ): Promise<SharedPlan> {
   const shared = await getJson<SharedPlanJson>(fetchFn, `/api/shared/${encodeURIComponent(shareToken)}`);
   return {
-    plan: DegreePlan.fromRows(shared.courses, offered, shared.credits ?? []),
+    plan: DegreePlan.fromRows(shared.courses, offered, (shared.credits ?? []).map(creditFromJson)),
     name: shared.name,
     programId: shared.programId,
     startYear: shared.startYear,

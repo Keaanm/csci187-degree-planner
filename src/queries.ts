@@ -50,8 +50,13 @@ const programsQuery = queryOptions({ queryKey: ['programs'], queryFn: () => fetc
 // Every key starts with 'plan', so ending a session removes them all.
 const planListKey = (student: Student | null) => ['plan', student?.email ?? null, 'list'];
 const planKey = (student: Student | null, planId: number) => ['plan', student?.email ?? null, planId];
-const planQuery = (student: Student | null, planId: number, courses: readonly Course[]) =>
-  queryOptions({ queryKey: planKey(student, planId), queryFn: () => fetchPlan(planId, courses) });
+const planQuery = (
+  student: Student | null,
+  planId: number,
+  courses: readonly Course[],
+  requirements: readonly DegreeRequirement[],
+) =>
+  queryOptions({ queryKey: planKey(student, planId), queryFn: () => fetchPlan(planId, courses, fetch, requirements) });
 
 // A 401 from any route means the session ended (it expired, or the student logged out in
 // another tab), so the app goes back to the login page.
@@ -223,8 +228,9 @@ function useUpdatePlanList() {
 // The plan only accepts courses the server offers, so it loads after the courses.
 export function useSavedPlan(planId: number) {
   const courses = useCourses();
+  const requirements = useRequirements();
   const student = useMe();
-  return useSuspenseQuery(planQuery(student, planId, courses)).data;
+  return useSuspenseQuery(planQuery(student, planId, courses, requirements)).data;
 }
 
 export function useSavePlan(planId: number) {
@@ -270,10 +276,11 @@ export function useDeletePlan() {
   const queryClient = useQueryClient();
   const student = useMe();
   const courses = useCourses();
+  const requirements = useRequirements();
   const updatePlanList = useUpdatePlanList();
   return useMutation({
     mutationFn: async ({ planId, next }: { planId: number; next: number }) => {
-      await queryClient.ensureQueryData(planQuery(student, next, courses));
+      await queryClient.ensureQueryData(planQuery(student, next, courses, requirements));
       await deletePlan(planId);
     },
     onSuccess: (_, { planId }) => updatePlanList(planId, () => null),

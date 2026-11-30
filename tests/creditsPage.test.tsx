@@ -57,7 +57,9 @@ describe('other credit', () => {
     const backend = renderPage();
     await openCore();
     fireEvent.click(await screen.findByRole('button', { name: 'Add credit for Core: Ethics' }));
-    expect((dialog().getByLabelText('Counts toward') as HTMLSelectElement).selectedOptions[0].text).toBe('Core: Ethics');
+    expect((dialog().getByLabelText('Counts toward a Core requirement') as HTMLSelectElement).selectedOptions[0].text).toBe(
+      'Core: Ethics',
+    );
     expect((dialog().getByLabelText('Kind') as HTMLSelectElement).value).toBe('core');
     type('Description', '  PHIL 6  ');
     fireEvent.click(dialog().getByRole('button', { name: 'Add credit' }));
@@ -74,7 +76,7 @@ describe('other credit', () => {
     expect(await screen.findByText(/^Saved /, {}, { timeout: 2000 })).toBeTruthy();
     expect(backend.at(-1)).toEqual({
       courses: [],
-      credits: [{ kind: 'core', description: 'PHIL 6', units: 4, requirementId: 27 }],
+      credits: [{ kind: 'core', description: 'PHIL 6', units: 4, requirementId: 27, courseCode: null }],
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove PHIL 6' }));
@@ -87,27 +89,82 @@ describe('other credit', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add credit' }));
     expect((dialog().getByLabelText('Kind') as HTMLSelectElement).value).toBe('ap');
     fireEvent.click(dialog().getByRole('button', { name: 'Add credit' }));
-    expect(dialog().getByRole('alert').textContent).toBe('Describe the credit, like "AP Calculus BC"');
+    expect(dialog().getByText('Describe the credit, like "AP Calculus BC"')).toBeTruthy();
     type('Description', 'AP Calculus BC');
     type('Units', '0');
     fireEvent.click(dialog().getByRole('button', { name: 'Add credit' }));
-    expect(dialog().getByRole('alert').textContent).toBe('Units must be a whole number from 1 to 60');
+    expect(dialog().queryByText(/Describe the credit/)).toBeNull();
+    expect(dialog().getByText('Units must be a whole number from 1 to 60')).toBeTruthy();
     type('Units', '8');
     fireEvent.click(dialog().getByRole('button', { name: 'Add credit' }));
     expect(screen.getByText("Doesn't count toward a requirement")).toBeTruthy();
     expect(screen.getByText(/8 units in all/)).toBeTruthy();
   });
 
-  it('counts AP credit toward a course requirement', async () => {
+  it('shows each problem under its own field, and marks only that field invalid', async () => {
     renderPage();
-    // Credit for a course requirement is added from the Other credit card.
     fireEvent.click(await screen.findByRole('button', { name: 'Add credit' }));
-    type('Description', 'AP Chemistry');
-    const toward = dialog().getByLabelText('Counts toward') as HTMLSelectElement;
-    const science = [...toward.options].find((o) => o.text === 'Natural science (one course)')!;
-    fireEvent.change(toward, { target: { value: science.value } });
+    // Nothing is pointed out before the student tries to add it.
+    expect(dialog().getByLabelText('Description').getAttribute('aria-invalid')).toBeNull();
+    type('Description', 'AP Calculus BC');
+    type('Units', '61');
     fireEvent.click(dialog().getByRole('button', { name: 'Add credit' }));
-    expect(within(requirement('Natural science (one course)')).getByText('Completed')).toBeTruthy();
+    const units = dialog().getByLabelText('Units');
+    expect(units.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(units.getAttribute('aria-describedby')!)?.textContent).toBe(
+      'Units must be a whole number from 1 to 60',
+    );
+    expect(dialog().getByLabelText('Description').getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('only offers University Core requirements to count toward', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add credit' }));
+    const toward = dialog().getByLabelText('Counts toward a Core requirement') as HTMLSelectElement;
+    const names = [...toward.options].map((o) => o.text);
+    expect(names[0]).toBe('None');
+    expect(names).toHaveLength(21);
+    expect(names.slice(1).every((n) => n.startsWith('Core: '))).toBe(true);
+    expect(names).not.toContain('Natural science (one course)');
+  });
+
+  it('counts AP credit as the course it replaces, toward requirements and prerequisites, and saves which course', async () => {
+    const backend = renderPage({
+      lastSaved: '2026-11-01T18:00:00.000Z',
+      courses: [{ code: 'MATH 12', quarter: 0, status: 'planned' }],
+    });
+    const fall = within(await screen.findByRole('region', { name: 'Year 1' }));
+    expect(await fall.findByText(/Take MATH 11 in an earlier quarter first/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add credit' }));
+    type('Description', 'AP Calculus AB');
+    type('Units', '8');
+    fireEvent.change(dialog().getByLabelText('Counts as course'), { target: { value: 'MATH 11' } });
+    fireEvent.click(dialog().getByRole('button', { name: 'Add credit' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Counts as MATH 11')).toBeTruthy();
+    expect(fall.queryByText(/Take MATH 11 in an earlier quarter first/)).toBeNull();
+    expect(within(requirement('Mathematics')).getByText('With AP Calculus AB')).toBeTruthy();
+    // MATH 11 is met, so the requirement only asks for MATH 13 now.
+    expect(within(requirement('Mathematics')).queryByRole('link', { name: 'MATH 11' })).toBeNull();
+
+    expect(await screen.findByText(/^Saved /, {}, { timeout: 2000 })).toBeTruthy();
+    expect(backend.at(-1)).toEqual({
+      courses: [{ code: 'MATH 12', quarter: 0, status: 'planned' }],
+      credits: [{ kind: 'ap', description: 'AP Calculus AB', units: 8, requirementId: null, courseCode: 'MATH 11' }],
+    });
+  });
+
+  it("won't name a course that's already in the plan, and says why under the course", async () => {
+    renderPage({ lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'MATH 11', quarter: 0, status: 'completed' }] });
+    fireEvent.click(await screen.findByRole('button', { name: 'Add credit' }));
+    type('Description', 'AP Calculus AB');
+    fireEvent.change(dialog().getByLabelText('Counts as course'), { target: { value: 'MATH 11' } });
+    fireEvent.click(dialog().getByRole('button', { name: 'Add credit' }));
+    expect(dialog().getByLabelText('Counts as course').getAttribute('aria-invalid')).toBe('true');
+    expect(dialog().getByText('MATH 11 is already in your plan. Remove it from the plan first.')).toBeTruthy();
   });
 
   it('loads saved credits with the plan', async () => {

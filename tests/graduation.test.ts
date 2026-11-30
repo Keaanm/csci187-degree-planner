@@ -13,6 +13,7 @@ const elective = (units: number, requirementId: number | null = null): Credit =>
   description: 'Units',
   units,
   requirementId,
+  courseCode: null,
 });
 // 10 units of courses plus 165 of other credit: exactly 175.
 const enough = (plan: DegreePlan) =>

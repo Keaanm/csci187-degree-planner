@@ -22,6 +22,7 @@ import {
 } from '../src/api';
 import { Course } from '../src/Course';
 import { DegreePlan } from '../src/DegreePlan';
+import { DegreeRequirement } from '../src/DegreeRequirement';
 import { catalog } from './catalog';
 
 interface Call {
@@ -132,6 +133,37 @@ describe('API client', () => {
       credits: [],
     });
     expect(lastSaved).toBe('2026-10-30T21:00:00.000Z');
+  });
+
+  it('saves and loads the course a credit counts as', async () => {
+    const apCalc = { kind: 'ap' as const, description: 'AP Calculus AB', units: 8, requirementId: null, courseCode: 'MATH 11' };
+    const { fetchFn, calls } = fakeFetch(200, { planId: 1, lastSaved: '2026-10-30T21:00:00.000Z' });
+    await savePlan(1, DegreePlan.empty(catalog).addCredit(apCalc), fetchFn);
+    expect(JSON.parse(String(calls[0].init?.body)).credits).toEqual([apCalc]);
+    const loaded = await fetchPlan(1, catalog, fakeFetch(200, { planId: 1, lastSaved: null, courses: [], credits: [apCalc] }).fetchFn);
+    expect(loaded.plan.credits).toEqual([apCalc]);
+  });
+
+  it('loads a credit without a course or requirement, as an older server sends it, as null for both', async () => {
+    const { fetchFn } = fakeFetch(200, {
+      planId: 1,
+      lastSaved: null,
+      courses: [],
+      credits: [{ kind: 'transfer', description: 'De Anza ENGL 1A', units: 5 }],
+    });
+    const { plan } = await fetchPlan(1, catalog, fetchFn);
+    expect(plan.credits).toEqual([
+      { kind: 'transfer', description: 'De Anza ENGL 1A', units: 5, requirementId: null, courseCode: null },
+    ]);
+  });
+
+  it("drops a saved credit's link to a requirement that lists courses, given the requirements", async () => {
+    const math = new DegreeRequirement('Mathematics', ['MATH 11'], 1, 1, 2);
+    const ethics = new DegreeRequirement('Core: Ethics', [], 1, 6, 27);
+    const credit = (requirementId: number) => ({ kind: 'ap', description: 'Old', units: 4, requirementId });
+    const { fetchFn } = fakeFetch(200, { planId: 1, lastSaved: null, courses: [], credits: [credit(2), credit(27)] });
+    const { plan } = await fetchPlan(1, catalog, fetchFn, [math, ethics]);
+    expect(plan.credits.map((c) => c.requirementId)).toEqual([null, 27]);
   });
 
   it("shows the server's error message when it sends one", async () => {
