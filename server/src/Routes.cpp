@@ -288,17 +288,8 @@ int planIdFrom(const httplib::Request& req) {
   return static_cast<int>(id);
 }
 
-// Today in the server's time zone, for deciding which quarters have ended.
-Date serverToday() {
-  std::time_t now = std::time(nullptr);
-  std::tm local{};
-#ifdef _WIN32
-  localtime_s(&local, &now);
-#else
-  localtime_r(&now, &local);
-#endif
-  return {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday};
-}
+// Today at SCU, for deciding which quarters have ended (see santaClaraDate).
+Date serverToday() { return santaClaraDate(std::time(nullptr)); }
 
 // GET /api/me's body: { email, startYear, confirmedThrough }.
 std::optional<json> meBody(Database& db, int studentId) {

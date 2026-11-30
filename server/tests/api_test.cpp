@@ -1466,6 +1466,21 @@ int main() {
     std::filesystem::remove(path);
   }
 
+  // "Today" is the date in Santa Clara (America/Los_Angeles), whatever the server's own time
+  // zone: UTC-8, or UTC-7 from the second Sunday in March to the first Sunday in November.
+  {
+    auto same = [](Date a, Date b) { return a.year == b.year && a.month == b.month && a.day == b.day; };
+    CHECK(same(santaClaraDate(1797321599), {2026, 12, 14}));  // 2026-12-15 07:59:59 UTC
+    CHECK(same(santaClaraDate(1797321600), {2026, 12, 15}));  // 08:00 UTC is midnight PST
+    CHECK(same(santaClaraDate(1781506799), {2026, 6, 14}));   // 2026-06-15 06:59:59 UTC
+    CHECK(same(santaClaraDate(1781506800), {2026, 6, 15}));   // 07:00 UTC is midnight PDT
+    CHECK(same(santaClaraDate(1772955000), {2026, 3, 7}));    // 2026-03-08 07:30 UTC, still PST
+    CHECK(same(santaClaraDate(1773041400), {2026, 3, 9}));    // 2026-03-09 07:30 UTC, now PDT
+    CHECK(same(santaClaraDate(1793518200), {2026, 11, 1}));   // 2026-11-01 07:30 UTC, still PDT
+    CHECK(same(santaClaraDate(1793604600), {2026, 11, 1}));   // 2026-11-02 07:30 UTC, now PST
+    CHECK(same(santaClaraDate(1798790399), {2026, 12, 31}));  // 2027-01-01 07:59:59 UTC
+  }
+
   // A quarter ends on Dec 15 (Fall), Mar 25 (Winter) or Jun 15 (Spring) of its school year,
   // and can be confirmed from that day on.
   {

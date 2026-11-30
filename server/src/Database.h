@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ctime>
 #include <mutex>
 #include <optional>
 #include <stdexcept>
@@ -43,12 +44,17 @@ struct SavedPlan {
   std::string lastSaved;
 };
 
-// A calendar day in the server's time zone, for deciding which quarters have ended.
+// A calendar day, for deciding which quarters have ended.
 struct Date {
   int year;
   int month;  // 1 to 12
   int day;
 };
+
+// The date in Santa Clara (America/Los_Angeles) at Unix time `now`, whatever the server's
+// own time zone, so a quarter ends at midnight on SCU's calendar. The frontend uses the
+// same zone.
+Date santaClaraDate(std::time_t now);
 
 // One unit of other credit on a plan: AP, transfer, study abroad, or Core/elective units
 // that aren't courses in our catalog.
