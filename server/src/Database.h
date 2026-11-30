@@ -92,6 +92,7 @@ class Database {
   // Several plans. Every method throws NotFound for a plan id that isn't the student's,
   // and BadRequest for a program id that isn't an emphasis.
   // The student's plans, oldest first: { planId, name, programId, lastSaved, shared }.
+  // shared is true while the plan has a share link.
   nlohmann::json plans(int studentId);
   // A new plan, empty or with copyFrom's courses and other credit. Returns it in the same
   // shape as plans().
@@ -120,6 +121,15 @@ class Database {
   // another plan would then have a course again after passing it.
   void confirmQuarters(int studentId, int planId, int quarter, const Date& today);
 
+  // Share link. Turns on planId's read-only link and returns its token: newToken if the plan
+  // wasn't shared yet, or the token it already has. Throws NotFound if it isn't the student's.
+  std::string sharePlan(int studentId, int planId, const std::string& newToken);
+  // Turns the link off, so its token stops working. Throws NotFound if it isn't the student's.
+  void unsharePlan(int studentId, int planId);
+  // The plan a token links to: { name, programId, startYear, lastSaved, courses, credits },
+  // with no plan id or email. std::nullopt for an unknown token or one that was turned off.
+  std::optional<nlohmann::json> sharedPlan(const std::string& token);
+
   // A negative lifetime makes a session that has already expired (used by the tests).
   void createSession(const std::string& token, int studentId, int lifetimeSeconds);
   // The logged-in student, or std::nullopt if the token is unknown or expired.
@@ -135,6 +145,7 @@ class Database {
   void createProgramTable();
   void addStudentColumns();
   void createCreditTable();
+  void addShareColumn();
   void addPlanColumns();
   void neverReusePlanIds();
   // Callers must hold mutex_.

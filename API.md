@@ -126,11 +126,11 @@ Confirming an earlier quarter than before is allowed, and lowers `confirmedThrou
 
 ## Several plans
 
-A student can have several plans, for example a copy to try a "what if". Every route here needs a login (**401** without one). A plan id that isn't one of the logged-in student's plans is a **404**, the same as one that doesn't exist, so a student can't find out which plan ids exist. `POST`, `PATCH` and `PUT` need `Content-Type: application/json`.
+A student can have several plans, for example a copy to try a "what if". Every route here needs a login (**401** without one). A plan id that isn't one of the logged-in student's plans is a **404**, the same as one that doesn't exist, so a student can't find out which plan ids exist. `POST`, `PATCH` and `PUT` need `Content-Type: application/json`, except `POST .../share`, which has no body.
 
 ### `GET /api/me/plans`
 
-The student's plans, oldest first. `programId` is the emphasis the plan follows, or `null` until one is chosen. `shared` is `false` until share links are built.
+The student's plans, oldest first. `programId` is the emphasis the plan follows, or `null` until one is chosen. `shared` is `true` while the plan has a share link (see "Share link" below).
 
 ```json
 [{ "planId": 3, "name": "Main plan", "programId": 2, "lastSaved": "2026-11-12T18:00:00.000Z", "shared": false }]
@@ -154,7 +154,7 @@ Renames a plan or changes its emphasis. Body: `{ "name": "...", "programId": 2 }
 
 ### `DELETE /api/me/plans/:planId`
 
-Deletes a plan and its courses. Response **204**. **400** `"You need at least one plan"` for the student's only plan. The frontend asks before deleting.
+Deletes a plan, its courses and credits, and its share link. Response **204**. **400** `"You need at least one plan"` for the student's only plan. The frontend asks before deleting.
 
 ### `GET /api/me/plans/:planId`
 
@@ -214,9 +214,44 @@ Each credit is:
 
 `GET` and `PUT /api/me/plan` (a student's first plan, with no id in the URL) were removed once the frontend moved to these routes.
 
+### Share link
+
+A student can share a read-only link to one plan, for example with their advisor. The link holds a random 64-character token; anyone who has it can see the plan, and nobody can change it through the link.
+
+#### `POST /api/me/plans/:planId/share`
+
+Turns on the plan's link. No body. Needs a login and one of the student's plans (**404** otherwise). Unlike the other `POST`s it doesn't need `Content-Type: application/json`, since there's no body; the `SameSite=Lax` session cookie already keeps other sites from calling it. Response **200**:
+
+```json
+{ "shareToken": "9f3a…c21" }
+```
+
+Calling it again returns the same token. The frontend builds the link as `/shared/<shareToken>`. A copy of a shared plan (`copyFrom`) isn't shared.
+
+#### `DELETE /api/me/plans/:planId/share`
+
+Turns the link off, and the old link stops working. Response **204**, also when the plan wasn't shared. Sharing again afterwards makes a new token, so an old link never comes back. Deleting the plan also turns its link off.
+
+#### `GET /api/shared/:shareToken`
+
+Needs no login. The shared page also loads `GET /api/courses`, `GET /api/requirements` and `GET /api/programs`, which need none either. The shared plan as it is now, with `programId` (so the right emphasis's requirements show) and the owner's `startYear`, but not their email or the plan id:
+
+```json
+{
+  "name": "Main plan",
+  "programId": 2,
+  "startYear": 2025,
+  "lastSaved": "2026-10-30T20:00:00.000Z",
+  "courses": [{ "code": "CSCI 10", "quarter": 0, "status": "completed" }],
+  "credits": []
+}
+```
+
+**404** `"This link was turned off or doesn't exist"` for a token that was never given out or was turned off. The response has `Cache-Control: no-store`, so a browser doesn't keep a copy after the link is turned off.
+
 ## `GET /api/programs`
 
-Every program: the major, its emphases and the University Core. `kind` is `"major"`, `"emphasis"` or `"core"`. A plan's requirements are the major's, its emphasis's, and the Core's (the frontend doesn't check the Core's until other credit is built). **401** if not logged in.
+Every program: the major, its emphases and the University Core. `kind` is `"major"`, `"emphasis"` or `"core"`. A plan's requirements are the major's, its emphasis's, and the Core's (the frontend doesn't check the Core's until other credit is built). Needs no login, so a shared plan's page can show its emphasis.
 
 ```json
 [
@@ -230,20 +265,6 @@ Every program: the major, its emphases and the University Core. `kind` is `"majo
 ```
 
 Program ids are the program's position in `src/data/programs.json`, starting at 1, and stay the same when the server reseeds.
-
-## Next routes (agreed, not built yet)
-
-These are the routes for the rest of the final project, agreed before anyone builds them, so the backend and frontend can be built at the same time. Move each one into the sections above (and remove this note from it) in the pull request that builds it.
-
-Schema changes must keep existing students and plans: add columns with `ALTER TABLE ... ADD COLUMN`, or copy into a new table and rename it. Don't drop a table that holds student data (the drop for pre-account plans was only safe because no student could reach them). Every route here needs a login (**401** without one), and a plan id that isn't one of the logged-in student's plans is a **404**, so a student can't find out which plan ids exist.
-
-### Share link (due Sun Nov 22)
-
-`POST /api/me/plans/:planId/share` turns on a read-only link and returns `{ "shareToken": "<64 hex characters>" }`. Calling it again returns the same token. `DELETE` on the same route turns the link off (**204**), and the old link stops working.
-
-`GET /api/shared/:shareToken` needs no login and returns the plan: its `courses`, `credits`, `lastSaved`, `name`, `programId` (so the right emphasis's requirements show), and the owner's `startYear`, but not their email or the plan id. **404** for a token that doesn't exist or was turned off.
-
-The shared page also loads `GET /api/courses`, `GET /api/requirements` and `GET /api/programs` without a login. The first two already need none; `GET /api/programs` needs one today, so this route should drop that check. `GET /api/me/plans` sets `shared: true` for a plan whose link is on.
 
 ## Tables (from the ER diagram)
 
@@ -260,6 +281,8 @@ plan_course         (plan_id, course_id, quarter, status, position) -- contains;
 plan_credit         (credit_id PK, plan_id, kind, description, units, requirement_id, position) -- includes
 ```
 
+Schema changes must keep existing students and plans: add columns with `ALTER TABLE ... ADD COLUMN`, or copy into a new table and rename it. Don't drop a table that holds student data.
+
 Differences from the ER diagram, in `server/src/Database.cpp`:
 
 - `position` keeps the order of courses within a requirement and within a plan's quarter.
@@ -267,6 +290,7 @@ Differences from the ER diagram, in `server/src/Database.cpp`:
 - `expires_at` on `session` is Unix time in seconds. Expired sessions are deleted the next time anyone logs in or signs up.
 - `student.confirmed_through` is the last confirmed quarter, or NULL. It was added with `ALTER TABLE`, so students from before it are kept, with nothing confirmed.
 - `degree_plan` also has `name` and `program_id` (the emphasis, or NULL). They were added with `ALTER TABLE`, so plans saved before them are kept and named "Main plan".
+- `degree_plan.share_token` is the plan's share link token, or NULL while it isn't shared. It was added with `ALTER TABLE`, so existing plans are kept, not shared. A unique index makes sure no two plans have the same token.
 - `degree_plan.plan_id` is `AUTOINCREMENT`, so a deleted plan's id is never reused. A browser that still has a deleted plan open can't save over a newer plan. Older databases are rebuilt on start, keeping every plan, its id and its courses.
 - `plan_credit` is the ER diagram's OtherCredit, kept per plan so "what if" plans can differ. `requirement_id` has no foreign key, because the server reloads `degree_requirement` on every start; `PUT` checks that it exists instead. Requirement ids only stay the same if new requirements are added at the end of `requirements.json`. `position` keeps the order credits were saved in. Deleting a plan deletes its credits.
 - Plans saved before accounts existed had no owner, so the server drops them the first time it starts with the new tables.
