@@ -53,6 +53,14 @@ describe('adding other credit', () => {
     // A credit that isn't valid any more is skipped, like a course that isn't offered.
     expect(DegreePlan.fromRows([], catalog, [credit({ units: 0 }), credit()]).credits).toHaveLength(1);
   });
+
+  it("compares credits by their fields, whatever order the server sends the fields in", () => {
+    const plan = empty().addCredit(credit());
+    const reordered = empty().addCredit({ requirementId: 27, units: 4, description: 'PHIL 6', kind: 'core' });
+    expect(plan.sameAs(reordered)).toBe(true);
+    expect(plan.sameAs(empty().addCredit(credit({ units: 5 })))).toBe(false);
+    expect(plan.sameAs(empty().addCredit(credit({ requirementId: null })))).toBe(false);
+  });
 });
 
 describe('counting other credit toward requirements', () => {

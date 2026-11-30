@@ -337,8 +337,17 @@ export class DegreePlan {
   }
 
   // Same courses in the same quarters and order, with the same statuses and other credit.
+  // Compared field by field, so credits loaded from the server match the same credits
+  // added here even when their fields come in another order.
   sameAs(other: DegreePlan): boolean {
-    return JSON.stringify([this.toRows(), this.credits]) === JSON.stringify([other.toRows(), other.credits]);
+    const rows = this.toRows();
+    const otherRows = other.toRows();
+    return (
+      rows.length === otherRows.length &&
+      rows.every((r, i) => r.code === otherRows[i].code && r.quarter === otherRows[i].quarter && r.status === otherRows[i].status) &&
+      this.credits.length === other.credits.length &&
+      this.credits.every((c, i) => sameCredit(c, other.credits[i]))
+    );
   }
 
   toRows(): PlanCourse[] {
@@ -421,6 +430,10 @@ function statusFor(
       credits: toward,
     };
   });
+}
+
+function sameCredit(a: Credit, b: Credit): boolean {
+  return a.kind === b.kind && a.description === b.description && a.units === b.units && a.requirementId === b.requirementId;
 }
 
 function key(quarter: number, code: string): string {

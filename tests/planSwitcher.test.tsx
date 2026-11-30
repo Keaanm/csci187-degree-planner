@@ -197,8 +197,8 @@ describe('making plans', () => {
   });
 });
 
-describe('a new plan that gets a deleted plan\'s id (#22)', () => {
-  // The server reuses the id of the newest plan after it's deleted.
+describe('a new plan made after deleting one (#22)', () => {
+  // The server never reuses a deleted plan's id, so a new plan can't pick up its cached courses.
   const makeAndOpen = async (name: string, copy = false) => {
     await planAction('New plan…');
     const form = await dialog();
@@ -222,7 +222,7 @@ describe('a new plan that gets a deleted plan\'s id (#22)', () => {
     await screen.findByText(/^Saved /, {}, { timeout: 2000 });
     await deleteOpenPlan();
     await makeAndOpen('Fresh');
-    expect(backend.plans()[1].planId).toBe(2);  // the deleted plan's id
+    expect(backend.plans()[1].planId).toBe(3);  // not the deleted plan's id
     expect(await courses('no courses')).toBeTruthy();
   });
 
