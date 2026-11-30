@@ -247,7 +247,7 @@ describe('plans changed in another tab', () => {
     const backend = fakeBackend({ extraPlans: [{ name: 'Abroad' }] });
     renderSwitcher();
     expect(await planNames()).toEqual(['Main plan', 'Abroad']);
-    backend.plans().splice(1, 1, { planId: 9, name: 'Made elsewhere', programId: null, lastSaved: null, courses: [] });
+    backend.plans().splice(1, 1, { planId: 9, name: 'Made elsewhere', programId: null, lastSaved: null, courses: [], credits: [] });
     act(() => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);
