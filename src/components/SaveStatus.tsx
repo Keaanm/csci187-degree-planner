@@ -19,14 +19,15 @@ export default function SaveStatus() {
     );
   }
   return (
-    <p className="text-sm text-muted-foreground" role="status">
+    <p className="text-sm text-muted-foreground" role="status" aria-label="Save status">
       {saving ? 'Saving…' : saved ? savedText(lastSaved) : 'Unsaved changes'}
     </p>
   );
 }
 
 function savedText(lastSaved: string | null): string {
-  if (!lastSaved) return 'Not saved yet';
+  // A plan nobody has saved yet says nothing: it saves itself once it changes.
+  if (!lastSaved) return '';
   const saved = new Date(lastSaved);
   const today = saved.toDateString() === new Date().toDateString();
   return `Saved ${today ? saved.toLocaleTimeString([], { timeStyle: 'short' }) : saved.toLocaleDateString([], { dateStyle: 'medium' })}`;

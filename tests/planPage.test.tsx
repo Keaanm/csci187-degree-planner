@@ -143,6 +143,6 @@ describe('plan page', () => {
   it('shows the save status on the plan page', async () => {
     renderPage();
     expect(await screen.findByRole('status')).toBeTruthy();
-    expect(screen.getByRole('status').textContent).toBe('Not saved yet');
+    expect(screen.getByRole('status', { name: 'Save status' }).textContent).toBe('');
   });
 });
