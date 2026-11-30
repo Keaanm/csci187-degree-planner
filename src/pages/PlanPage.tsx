@@ -1,4 +1,5 @@
 import FinishedQuarters from '@/components/FinishedQuarters';
+import OtherCredit from '@/components/OtherCredit';
 import PlanSummary from '@/components/PlanSummary';
 import PlanSwitcher from '@/components/PlanSwitcher';
 import RequirementsPanel from '@/components/RequirementsPanel';
@@ -24,6 +25,7 @@ export default function PlanPage() {
           {Array.from({ length: YEARS }, (_, year) => (
             <YearRow key={year} year={year} />
           ))}
+          <OtherCredit />
         </div>
         <RequirementsPanel />
       </div>

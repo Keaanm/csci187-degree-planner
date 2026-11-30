@@ -134,14 +134,19 @@ export function usePrograms() {
   return useSuspenseQuery(programsQuery).data;
 }
 
-// The requirements the open plan checks: the major's, and its emphasis's once one is
-// chosen. The University Core isn't checked until other credit can meet it.
+// Every program's requirements, whichever the open plan checks.
+export function useRequirements() {
+  return useSuspenseQuery(requirementsQuery).data;
+}
+
+// The requirements the open plan checks: the major's and the University Core's, and its
+// emphasis's once one is chosen.
 export function usePlanRequirements() {
-  const all = useSuspenseQuery(requirementsQuery).data;
+  const all = useRequirements();
   const programs = usePrograms();
   const emphasis = usePlans().openPlan.programId;
   return useMemo(() => {
-    const checked = new Set(programs.filter((p) => p.kind === 'major').map((p) => p.programId));
+    const checked = new Set(programs.filter((p) => p.kind !== 'emphasis').map((p) => p.programId));
     if (emphasis !== null) checked.add(emphasis);
     return all.filter((r) => r.programId !== null && checked.has(r.programId));
   }, [all, programs, emphasis]);

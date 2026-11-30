@@ -73,6 +73,7 @@ describe('failing and retaking a course', () => {
         { code: 'CSCI 10', quarter: 1, status: 'failed' },
         { code: 'CSCI 10', quarter: 3, status: 'completed' },
       ],
+      credits: [],
     });
 
     // Removing the retake lets the first attempt change again.

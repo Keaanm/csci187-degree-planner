@@ -117,7 +117,7 @@ describe('API client', () => {
     expect(() => plan.addCourse(0, 'CSCI 60')).toThrow('CSCI 60 is not an offered course');
   });
 
-  it('saves the whole plan as rows with a PUT and returns the new last-saved time', async () => {
+  it('saves the whole plan, as rows and its other credit, with a PUT and returns the new last-saved time', async () => {
     const { fetchFn, calls } = fakeFetch(200, { planId: 1, lastSaved: '2026-10-30T21:00:00.000Z' });
     const plan = DegreePlan.empty(catalog).addCourse(0, 'CSCI 10').markCompleted('CSCI 10');
     const lastSaved = await savePlan(3, plan, fetchFn);
@@ -125,6 +125,7 @@ describe('API client', () => {
     expect(calls[0].init?.method).toBe('PUT');
     expect(JSON.parse(String(calls[0].init?.body))).toEqual({
       courses: [{ code: 'CSCI 10', quarter: 0, status: 'completed' }],
+      credits: [],
     });
     expect(lastSaved).toBe('2026-10-30T21:00:00.000Z');
   });
