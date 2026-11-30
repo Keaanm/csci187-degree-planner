@@ -128,6 +128,20 @@ describe('plan page', () => {
     expect(screen.getByText('93 not planned yet, of the 102 units these requirements need')).toBeTruthy();
   });
 
+  it('says when the plan finishes and what it still needs to graduate', async () => {
+    renderPage();
+    expect(
+      await screen.findByText(
+        'This plan has no courses yet. Not done yet: 27 requirements not covered, and 175 more units needed to reach 175.',
+      ),
+    ).toBeTruthy();
+    cleanup();
+    renderPage({ lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 5, status: 'planned' }] });
+    // ACCOUNT started in Fall 2025.
+    expect(await screen.findByText(/This plan's last course is in Year 2 Spring \(Spring 2027\)\./)).toBeTruthy();
+    expect(screen.getByText(/170 more units needed/)).toBeTruthy();
+  });
+
   it('shows the save status on the plan page', async () => {
     renderPage();
     expect(await screen.findByRole('status')).toBeTruthy();

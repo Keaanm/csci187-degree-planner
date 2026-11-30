@@ -5,11 +5,21 @@ export const YEARS = 4;
 export const TERMS = ['Fall', 'Winter', 'Spring'] as const;
 export const QUARTER_COUNT = YEARS * TERMS.length;
 export const MAX_UNITS_PER_QUARTER = 18;
+// SCU's B.S. needs 175 units in all, counting courses outside the requirements too.
+export const UNITS_TO_GRADUATE = 175;
 
 // Label for a quarter index, e.g. 0 -> "Year 1 Fall", 4 -> "Year 2 Winter".
 export function quarterLabel(quarter: number): string {
   const year = Math.floor(quarter / TERMS.length) + 1;
   return `Year ${year} ${TERMS[quarter % TERMS.length]}`;
+}
+
+// The quarter's term on the calendar, for a student who started in Fall of startYear,
+// e.g. (2025, 0) -> "Fall 2025", (2025, 1) -> "Winter 2026".
+export function calendarTerm(startYear: number, quarter: number): string {
+  const fallYear = startYear + Math.floor(quarter / TERMS.length);
+  const term = TERMS[quarter % TERMS.length];
+  return `${term} ${term === 'Fall' ? fallYear : fallYear + 1}`;
 }
 
 // The day a quarter ends, for a student who started in Fall of startYear: Dec 15 (Fall),
@@ -155,6 +165,31 @@ export class DegreePlan {
 
   creditUnits(): number {
     return this.credits.reduce((sum, c) => sum + c.units, 0);
+  }
+
+  // Units toward graduation: courses that aren't failed, and other credit. With
+  // `completedOnly`, only completed courses and other credit.
+  graduationUnits(completedOnly = false): number {
+    return (completedOnly ? this.completedUnits() : this.totalUnits()) + this.creditUnits();
+  }
+
+  // The last quarter with a course that isn't failed, or null for a plan with none.
+  lastQuarter(): number | null {
+    for (let q = QUARTER_COUNT - 1; q >= 0; q--) {
+      if (this.coursesIn(q).some((c) => this.statusIn(q, c.code) !== 'failed')) return q;
+    }
+    return null;
+  }
+
+  // Whether the plan meets every requirement and UNITS_TO_GRADUATE: 'completed' when the
+  // completed courses and other credit do, 'planned' when the whole plan does, or null.
+  graduation(requirements: readonly DegreeRequirement[]): 'completed' | 'planned' | null {
+    const progress = this.requirementProgress(requirements);
+    if (progress.every((p) => p.state === 'completed') && this.graduationUnits(true) >= UNITS_TO_GRADUATE) {
+      return 'completed';
+    }
+    if (progress.every((p) => p.state !== 'missing') && this.graduationUnits() >= UNITS_TO_GRADUATE) return 'planned';
+    return null;
   }
 
   coursesIn(quarter: number): readonly Course[] {
