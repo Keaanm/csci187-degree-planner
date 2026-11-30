@@ -62,7 +62,7 @@ The data follows the 2026-27 SCU Undergraduate Bulletin (College of Arts and Sci
 
 A student logs in with their email and password. Signing up or logging in sets an **HttpOnly** cookie called `session`, which holds a random 64-character token. The browser sends it back on every request (the frontend and backend share an origin through the Vite proxy, so `fetch` sends it with no extra options). A session lasts 30 days. Page scripts can't read the cookie, so the frontend uses `GET /api/me` to find out who is logged in.
 
-Emails are trimmed and lowercased, so `Ana@SCU.edu` and `ana@scu.edu` are the same account. Passwords are hashed with argon2id (libsodium) and never stored or returned.
+Emails are trimmed (like plan names) and lowercased, so `Ana@SCU.edu` and `ana@scu.edu` are the same account. Passwords are hashed with argon2id (libsodium) and never stored or returned.
 
 Sign-up, login and `PATCH /api/me` need `Content-Type: application/json` (**400** `"Content-Type must be application/json"` otherwise). Only the media type before any `;` is checked, ignoring case and spaces, so `Application/JSON; charset=utf-8` is fine and `application/jsonp` isn't. A form on another site can only send form or plain-text bodies, so this stops it from logging a visitor into someone else's account.
 
@@ -114,9 +114,13 @@ Finished quarters: records that the student confirmed every quarter up to and in
 
 The past is the same in every plan, so the server copies those quarters (courses and results, retakes included) into the student's other plans, replacing what they had there. Their later quarters are kept, and their `lastSaved` changes. The plan sent is unchanged. Response **200** with the same body as `GET /api/me`.
 
+A lower `confirmedThrough` than before is allowed: it confirms (and copies) only the quarters through it, which unlocks the later ones.
+
+`{ "confirmedThrough": null }` unlocks every quarter, so the student can fix a forgotten or wrong course in a past quarter and then confirm again. `planId` isn't needed (it's ignored if sent), nothing is copied, and the response is **200** with `confirmedThrough: null`. After that a `PUT` can change any quarter.
+
 All or nothing: on any error below, nothing is confirmed or copied.
 
-- **400** if `confirmedThrough` isn't an integer from 0 to 11, or `planId` isn't an integer.
+- **400** if `confirmedThrough` isn't `null` or an integer from 0 to 11, or (for an integer) `planId` isn't an integer.
 - **400** `"Year 3 Fall hasn't ended yet"` for a quarter that hasn't ended. A quarter ends on Dec 15 (Fall), Mar 25 (Winter) or Jun 15 (Spring) of its school year (Year 1 is the school year starting in Fall of `startYear`), and can be confirmed from that day on. "Today" is the date in Santa Clara (time zone `America/Los_Angeles`, SCU's), whatever the server's own time zone; the frontend uses the same zone.
 - **400** `"CSCI 61 in Year 2 Winter needs a result: completed or failed"` if a course in a confirmed quarter is still `"planned"`.
 - **400** `"In \"Abroad\": CSCI 62 is in the plan more than once; only a failed attempt can be retaken"` if, after the copy, another plan would break the retake rule (for example, it plans a course again that the student has now passed). The student changes that plan first.
@@ -147,7 +151,7 @@ Creates a plan. `programId` and `copyFrom` are optional. With `copyFrom`, the ne
 { "name": "What if I study abroad", "programId": 2, "copyFrom": 3 }
 ```
 
-Response **201** with the new plan, in the same shape as the list. The name is trimmed. **400** for a missing or empty name, one over 60 characters (each UTF-8 character counts once), one with a control character (`"Plan name can't contain control characters"`: a byte below 0x20, such as a tab, newline or NUL, or 0x7F), or a `programId` that isn't an emphasis (`null` is fine). **400** `"You can have at most 20 plans"` if the student already has 20 (copies count too). **404** if `copyFrom` isn't one of the student's plans.
+Response **201** with the new plan, in the same shape as the list. The name is trimmed the way JavaScript's `trim()` does it, so Unicode spaces such as a no-break space (U+00A0) or an ideographic space (U+3000) count as spaces, and a name of only those is empty. **400** for a missing or empty name, one over 60 characters (each UTF-8 character counts once), one with a control character (`"Plan name can't contain control characters"`: a byte below 0x20, such as a tab, newline or NUL, or 0x7F), or a `programId` that isn't an emphasis (`null` is fine). **400** `"You can have at most 20 plans"` if the student already has 20 (copies count too). **404** if `copyFrom` isn't one of the student's plans.
 
 ### `PATCH /api/me/plans/:planId`
 
@@ -213,7 +217,7 @@ A rejected `PUT` saves nothing, neither courses nor credits.
 Each credit is:
 
 - `kind`: `"core"`, `"elective"`, `"ap"`, `"transfer"` or `"abroad"`.
-- `description`: what it is, like "AP Calculus BC". Trimmed, 1 to 100 characters, with no control characters (the same as a plan name).
+- `description`: what it is, like "AP Calculus BC". Trimmed like a plan name (Unicode spaces included), 1 to 100 characters, with no control characters (the same as a plan name).
 - `units`: an integer from 1 to 60.
 - `requirementId`: the University Core requirement it counts toward (an id from `GET /api/requirements` whose program has `kind` `"core"`), or `null`. It can be left out, which means `null`. A credit toward a major or emphasis requirement names the course it stands in for instead.
 - `courseCode`: the course in `GET /api/courses` it stands in for (AP Calculus for `"MATH 11"`, say), or `null`. It can be left out, which means `null`, so clients from before it keep working. The frontend counts it as that course completed. `GET` always includes it.
@@ -283,7 +287,7 @@ Program ids are the program's position in `src/data/programs.json`, starting at 
 
 ## Tables
 
-Every column of every table, as `server/src/Database.cpp` creates them (FK is a foreign key, and the comment is the ER diagram's relationship):
+Every column of every table, as `server/src/DatabaseSchema.cpp` creates them (FK is a foreign key, and the comment is the ER diagram's relationship):
 
 ```sql
 student             (student_id PK, email UNIQUE, password_hash, start_year, confirmed_through)

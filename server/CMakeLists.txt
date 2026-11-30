@@ -43,6 +43,8 @@ FetchContent_MakeAvailable(httplib json sqlite sodium)
 add_library(planner_core
   src/Auth.cpp
   src/Database.cpp
+  src/DatabaseSchema.cpp
+  src/Dates.cpp
   src/Routes.cpp)
 target_include_directories(planner_core PUBLIC src ${sqlite_SOURCE_DIR})
 target_link_libraries(planner_core PUBLIC httplib::httplib nlohmann_json::nlohmann_json SQLite3 sodium)
@@ -56,4 +58,11 @@ target_link_libraries(degree_planner_server PRIVATE planner_core)
 enable_testing()
 add_executable(api_test tests/api_test.cpp)
 target_link_libraries(api_test PRIVATE planner_core)
-add_test(NAME api_test COMMAND api_test)
+# One ctest test per test function: the names come from the NAMED(...) list in api_test.cpp,
+# and api_test runs just the one it's given.
+file(STRINGS tests/api_test.cpp api_test_entries REGEX "^    NAMED\\(test[A-Za-z]+\\),$")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS tests/api_test.cpp)
+foreach(entry IN LISTS api_test_entries)
+  string(REGEX REPLACE "^    NAMED\\((test[A-Za-z]+)\\),$" "\\1" test_name "${entry}")
+  add_test(NAME api_test.${test_name} COMMAND api_test ${test_name})
+endforeach()
