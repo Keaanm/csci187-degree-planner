@@ -3,7 +3,8 @@ import type { FormEvent } from 'react';
 import { ChevronDown, Link2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { MAX_PLAN_NAME_LENGTH } from '@/api';
 import type { PlanInfo } from '@/api';
-import Field, { useFocusFirstInvalid } from '@/components/Field';
+import Field from '@/components/Field';
+import { useFocusFirstInvalid } from '@/useFocusFirstInvalid';
 import ShareDialog from '@/components/ShareDialog';
 import { Button } from '@/components/ui/button';
 import {

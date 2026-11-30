@@ -1,5 +1,5 @@
 import type { FormEvent, ReactNode } from 'react';
-import { useFocusFirstInvalid } from '@/components/Field';
+import { useFocusFirstInvalid } from '@/useFocusFirstInvalid';
 import Logo from '@/components/Logo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';

@@ -25,11 +25,9 @@ import type { Course } from '@/Course';
 import { quarterLabel } from '@/DegreePlan';
 import type { CourseStatus, PrerequisiteWarning } from '@/DegreePlan';
 import { usePlan } from '@/PlanContext';
+import { TOUCH_TARGET } from '@/touchTarget';
 
 const LABEL: Record<CourseStatus, string> = { planned: 'Planned', completed: 'Completed', failed: 'Failed' };
-// On a touch screen, the small status and remove buttons get an invisible 40px target
-// around them, so they're easy to tap without making the course bigger.
-const TOUCH_TARGET = "relative pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5 pointer-coarse:after:content-['']";
 
 // `locked` is for a confirmed quarter: its results change with "Change results" instead.
 export default function PlannedCourse({ course, quarter, warning, locked = false }: {
