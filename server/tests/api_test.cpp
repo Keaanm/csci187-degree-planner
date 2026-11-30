@@ -1576,6 +1576,43 @@ int main() {
     std::filesystem::remove(path);
   }
 
+  // A database error is a 500 with a generic message, not a crash, and the server keeps
+  // answering. Dropping plan_credit behind the server's back makes loading a plan fail.
+  {
+    auto path = std::filesystem::temp_directory_path() / "degree_planner_server_error_test.db";
+    std::filesystem::remove(path);
+    {
+      Database broken(path.string());
+      broken.seed(DEFAULT_DATA_DIR);
+      httplib::Server errorServer;
+      registerRoutes(errorServer, broken);
+      int errorPort = errorServer.bind_to_any_port("127.0.0.1");
+      std::thread errorThread([&] { errorServer.listen_after_bind(); });
+      errorServer.wait_until_ready();
+
+      httplib::Client c("127.0.0.1", errorPort);
+      auto signup = post(c, "/api/signup", {{"email", "lee@scu.edu"}, {"password", "correct horse"}, {"startYear", 2025}});
+      c.set_default_headers({{"Cookie", sessionCookie(signup)}});
+      std::string planUrl = "/api/me/plans/" + std::to_string(body(c.Get("/api/me/plans"))[0].value("planId", 0));
+      CHECK(status(c.Get(planUrl)) == 200);
+
+      sqlite3* other = nullptr;
+      sqlite3_open(path.string().c_str(), &other);
+      sqlite3_exec(other, "DROP TABLE plan_credit", nullptr, nullptr, nullptr);
+      sqlite3_close(other);
+
+      std::cerr << "(The next line is the expected log of a test's server error.)\n";
+      auto failed = c.Get(planUrl);
+      CHECK(status(failed) == 500);
+      CHECK(body(failed) == json({{"error", "Internal server error"}}));
+      CHECK(status(c.Get("/api/courses")) == 200);
+
+      errorServer.stop();
+      errorThread.join();
+    }
+    std::filesystem::remove(path);
+  }
+
   // "Today" is the date in Santa Clara (America/Los_Angeles), whatever the server's own time
   // zone: UTC-8, or UTC-7 from the second Sunday in March to the first Sunday in November.
   {
