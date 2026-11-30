@@ -125,8 +125,8 @@ describe('confirming results', () => {
     expect(screen.getByRole('button', { name: /^Year 2 Fall/ })).toBeTruthy();
   });
 
-  it("shows the server's reason and confirms nothing when it fails", async () => {
-    fakeBackend({ saved, confirmError: 'In "Abroad": CSCI 62 is in the plan more than once' });
+  it("shows the server's reason and confirms nothing when it fails, putting the results back", async () => {
+    const puts = fakeBackend({ saved, confirmError: 'In "Abroad": CSCI 62 is in the plan more than once' });
     renderPlan(SUMMER_2026);
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm results' }));
     choose('CSCI 10 in Year 1 Fall', 'Passed');
@@ -134,9 +134,13 @@ describe('confirming results', () => {
     expect(
       await within(dialog()).findByText('Couldn\'t confirm: In "Abroad": CSCI 62 is in the plan more than once'),
     ).toBeTruthy();
+    // The results were saved before confirming, so they're put back and saved again: the
+    // plan's past stays the same as the other plans'.
+    await waitFor(() => expect(puts.at(-1)).toEqual({ courses: saved.courses, credits: [] }));
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Not now' }));
     expect(screen.getByRole('button', { name: 'Confirm results' })).toBeTruthy();
     expect(within(year(1)).getByRole('button', { name: 'Add a course to Year 1 Fall' })).toBeTruthy();
+    expect(within(year(1)).getByRole('button', { name: 'CSCI 10 status: Planned' })).toBeTruthy();
   });
 
   it("keeps a retaken attempt failed in the dialog", async () => {

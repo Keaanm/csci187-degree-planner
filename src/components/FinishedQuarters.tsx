@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CalendarCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -85,22 +85,34 @@ function ConfirmDialog({ first, last, onClose }: { first: number; last: number; 
     }
     return start;
   });
-  // The results are saved to the plan first, then confirmed.
+  // The results are saved to the plan first, then confirmed. If confirming fails, the plan
+  // they came from is put back (and saved again), so nothing is confirmed and this plan's
+  // past stays the same as the other plans'.
   const [waiting, setWaiting] = useState(false);
+  const before = useRef<DegreePlan | null>(null);
   const missing = quarters.flatMap((q) => plan.coursesIn(q).filter((c) => !results.has(key(q, c.code))));
 
   useEffect(() => {
     if (!waiting) return;
     if (saved) {
       setWaiting(false);
-      mutate({ confirmedThrough: last, planId }, { onSuccess: onClose });
+      mutate(
+        { confirmedThrough: last, planId },
+        {
+          onSuccess: onClose,
+          onError: () => {
+            if (before.current) changePlan(before.current);
+          },
+        },
+      );
     } else if (saveError) {
       setWaiting(false);
     }
-  }, [waiting, saved, saveError, mutate, last, planId, onClose]);
+  }, [waiting, saved, saveError, mutate, last, planId, onClose, changePlan]);
 
   const submit = () => {
     if (missing.length > 0 || waiting || confirm.isPending) return;
+    before.current = plan;
     changePlan(withResults(plan, results));
     setWaiting(true);
   };
