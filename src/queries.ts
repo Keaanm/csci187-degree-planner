@@ -27,6 +27,7 @@ import {
   sharePlan,
   signUp,
   stopSharing,
+  unlockQuarters,
   updatePlan,
 } from './api';
 import type { LoadedPlan, PlanInfo, Program, SignUp, Student } from './api';
@@ -304,6 +305,15 @@ export function useConfirmQuarters() {
       queryClient.setQueryData<Student | null>(meKey, me);
       void queryClient.invalidateQueries({ queryKey: ['plan', student?.email ?? null] });
     },
+  });
+}
+
+// Unlocks every confirmed quarter (see api.ts). Nothing is copied, so the plans stay as they are.
+export function useUnlockQuarters() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => unlockQuarters(),
+    onSuccess: (me) => queryClient.setQueryData<Student | null>(meKey, me),
   });
 }
 

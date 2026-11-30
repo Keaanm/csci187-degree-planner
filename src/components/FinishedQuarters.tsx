@@ -3,6 +3,16 @@ import { CalendarCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -14,7 +24,7 @@ import { lastEndedQuarter, quarterLabel } from '@/DegreePlan';
 import type { DegreePlan } from '@/DegreePlan';
 import { usePlan } from '@/PlanContext';
 import { usePlans } from '@/PlansContext';
-import { useConfirmQuarters, useConfirmedThrough, useMe } from '@/queries';
+import { useConfirmQuarters, useConfirmedThrough, useMe, useUnlockQuarters } from '@/queries';
 
 type Result = 'completed' | 'failed';
 const key = (quarter: number, code: string) => `${quarter}|${code}`;
@@ -26,6 +36,7 @@ export default function FinishedQuarters({ today: todayProp }: { today?: Date })
   const student = useMe();
   const confirmed = useConfirmedThrough();
   const [editing, setEditing] = useState<'new' | 'all' | null>(null);
+  const [unlocking, setUnlocking] = useState(false);
   const now = useToday();
   const today = todayProp ?? now;
   const last = student ? lastEndedQuarter(student.startYear, today) : null;
@@ -49,14 +60,22 @@ export default function FinishedQuarters({ today: todayProp }: { today?: Date })
             </Button>
           </AlertDescription>
         </Alert>
-      ) : (
+      ) : null}
+      {confirmed >= 0 && (
         <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
           Results confirmed through {quarterLabel(confirmed)}.
           <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setEditing('all')}>
             Change results
           </Button>
+          <span aria-hidden="true">·</span>
+          {/* Change results only changes Passed and Failed, so a course that was left out, or
+              is in the wrong quarter, needs the quarters unlocked. */}
+          <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setUnlocking(true)}>
+            Unlock past quarters
+          </Button>
         </p>
       )}
+      {unlocking && <UnlockDialog onClose={() => setUnlocking(false)} />}
       {editing && (
         <ConfirmDialog
           first={editing === 'all' ? 0 : confirmed + 1}
@@ -66,6 +85,43 @@ export default function FinishedQuarters({ today: todayProp }: { today?: Date })
         />
       )}
     </>
+  );
+}
+
+// Asks before unlocking every confirmed quarter, since the student then has to confirm
+// results again to count them as completed and lock them in every plan.
+function UnlockDialog({ onClose }: { onClose: () => void }) {
+  const unlock = useUnlockQuarters();
+  return (
+    <AlertDialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Unlock past quarters?</AlertDialogTitle>
+          <AlertDialogDescription>
+            You can then add, remove and move courses in quarters that have ended, in any of your plans. When
+            you're done, confirm results again so they count as completed and lock in all your plans.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {unlock.isError && (
+          <p className="text-sm text-destructive" role="alert">
+            Couldn't unlock: {unlock.error.message}
+          </p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep them locked</AlertDialogCancel>
+          <AlertDialogAction
+            disabled={unlock.isPending}
+            onClick={(e) => {
+              // Stay open until it's done, so a failure can say why.
+              e.preventDefault();
+              unlock.mutate(undefined, { onSuccess: onClose });
+            }}
+          >
+            {unlock.isPending ? 'Unlocking…' : 'Unlock'}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

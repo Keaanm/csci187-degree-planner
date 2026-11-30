@@ -189,6 +189,11 @@ export function fakeBackend({
         // Like the server: copies the confirmed quarters into the other plans. The server
         // also checks dates and the retake rule; these tests don't need that.
         if (confirmError) return json(400, { error: confirmError });
+        // null unlocks every confirmed quarter and copies nothing.
+        if (body.confirmedThrough === null) {
+          confirmed = null;
+          return json(200, { ...ACCOUNT, confirmedThrough: null });
+        }
         const from = myPlans().find((p) => p.planId === body.planId);
         if (!from) return json(404, { error: 'Plan not found' });
         if (from.courses.some((c) => c.quarter <= body.confirmedThrough && c.status === 'planned')) {

@@ -266,6 +266,32 @@ describe('confirming results', () => {
     expect(screen.getByText(/Results confirmed through Year 1 Spring/)).toBeTruthy();
   });
 
+  it('unlocks past quarters after asking, so a missed course can be added, then confirmed again', async () => {
+    const backend = fakeBackend({
+      confirmedThrough: 2,
+      saved: { lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 0, status: 'completed' }] },
+    });
+    renderPlan(SUMMER_2026);
+    expect(await screen.findByText(/Results confirmed through Year 1 Spring/)).toBeTruthy();
+    // Year 1 Fall is locked: nothing can be added to it.
+    fireEvent.click(within(year(1)).getByRole('button', { name: /^Year 1/ }));
+    expect(within(year(1)).queryByRole('button', { name: 'Add a course to Year 1 Fall' })).toBeNull();
+
+    // Keeping them locked changes nothing.
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock past quarters' }));
+    const ask = within(await screen.findByRole('alertdialog', { name: 'Unlock past quarters?' }));
+    fireEvent.click(ask.getByRole('button', { name: 'Keep them locked' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(backend.requests.filter((r) => r === 'PATCH /api/me')).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock past quarters' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Unlock' }));
+    // The quarters ask to be confirmed again, and Year 1 Fall takes courses again.
+    expect(await screen.findByText(/Year 1 Fall to Year 1 Spring have ended/)).toBeTruthy();
+    expect(screen.queryByText(/Results confirmed through/)).toBeNull();
+    expect(await within(year(1)).findByRole('button', { name: 'Add a course to Year 1 Fall' })).toBeTruthy();
+  });
+
   it('folds a confirmed year into one line that opens on click', async () => {
     fakeBackend({
       confirmedThrough: 2,
