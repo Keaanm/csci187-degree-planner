@@ -653,11 +653,11 @@ int main() {
     ])");
     CHECK(status(putJson(*rosa, planId, {{"courses", courses}, {"credits", credits}})) == 200);
     json expected = json::parse(R"([
-      {"kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": 19},
-      {"kind": "transfer", "description": "English 1A at De Anza", "units": 4, "requirementId": null},
-      {"kind": "abroad", "description": "Semester in Rome", "units": 12, "requirementId": null},
-      {"kind": "core", "description": "Core: Cultures & Ideas", "units": 4, "requirementId": 16},
-      {"kind": "elective", "description": "Elective units", "units": 60, "requirementId": null}
+      {"kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": 19, "courseCode": null},
+      {"kind": "transfer", "description": "English 1A at De Anza", "units": 4, "requirementId": null, "courseCode": null},
+      {"kind": "abroad", "description": "Semester in Rome", "units": 12, "requirementId": null, "courseCode": null},
+      {"kind": "core", "description": "Core: Cultures & Ideas", "units": 4, "requirementId": 16, "courseCode": null},
+      {"kind": "elective", "description": "Elective units", "units": 60, "requirementId": null, "courseCode": null}
     ])");
     json saved = body(rosa->Get(url(planId)));
     CHECK(saved["credits"] == expected);
@@ -757,6 +757,78 @@ int main() {
     // Deleting a plan deletes its credits with it.
     CHECK(status(rosa->Delete(url(copyId))) == 204);
     CHECK(status(rosa->Get(url(copyId))) == 404);
+  }
+
+  // A credit can stand in for a course in our catalog (AP Calculus for MATH 11, say) with
+  // "courseCode". It's null when it doesn't, and a PUT can leave it out.
+  {
+    auto vic = newStudent("vic@scu.edu");
+    auto url = [](int id) { return "/api/me/plans/" + std::to_string(id); };
+    auto putJson = [&](int id, const json& b) { return vic->Put(url(id), b.dump(), "application/json"); };
+    int planId = body(vic->Get("/api/me/plans"))[0].value("planId", 0);
+    json courses = json::parse(R"([{"code": "CSCI 10", "quarter": 0, "status": "completed"}])");
+    json credits = json::parse(R"([
+      {"kind": "ap", "description": "AP Calculus AB", "units": 4, "courseCode": "MATH 11"},
+      {"kind": "transfer", "description": "Calculus II at De Anza", "units": 4, "requirementId": 19, "courseCode": "MATH 12"},
+      {"kind": "ap", "description": "AP English", "units": 8, "requirementId": 14, "courseCode": null},
+      {"kind": "elective", "description": "Elective units", "units": 4}
+    ])");
+    json expected = json::parse(R"([
+      {"kind": "ap", "description": "AP Calculus AB", "units": 4, "requirementId": null, "courseCode": "MATH 11"},
+      {"kind": "transfer", "description": "Calculus II at De Anza", "units": 4, "requirementId": 19, "courseCode": "MATH 12"},
+      {"kind": "ap", "description": "AP English", "units": 8, "requirementId": 14, "courseCode": null},
+      {"kind": "elective", "description": "Elective units", "units": 4, "requirementId": null, "courseCode": null}
+    ])");
+    CHECK(status(putJson(planId, {{"courses", courses}, {"credits", credits}})) == 200);
+    CHECK(body(vic->Get(url(planId)))["credits"] == expected);
+
+    // Bad course codes are 400s, and nothing is saved.
+    auto bad = [&](const json& courses, const std::vector<json>& credits, const std::string& error) {
+      auto res = putJson(planId, {{"courses", courses}, {"credits", credits}});
+      if (status(res) != 400) std::cerr << "Expected 400 for courseCode: " << json(credits).dump() << "\n";
+      CHECK(status(res) == 400);
+      CHECK(body(res)["error"] == error);
+    };
+    auto credit = [](const json& code) { return json{{"kind", "ap"}, {"description", "x"}, {"units", 4}, {"courseCode", code}}; };
+    bad(courses, {credit(5)}, "\"courseCode\" must be a course code or null");
+    bad(courses, {credit(json::array())}, "\"courseCode\" must be a course code or null");
+    bad(courses, {credit("FAKE 1")}, "FAKE 1 is not an offered course");
+    bad(courses, {credit("math 11")}, "math 11 is not an offered course");
+    bad(courses, {credit("MATH 11"), credit("MATH 11")}, "Two credits can't both stand in for MATH 11");
+    // The student already has the course, so there's nothing for a credit to stand in for,
+    // whatever its status.
+    bad(courses, {credit("CSCI 10")}, "CSCI 10 is already in the plan, so a credit can't also stand in for it");
+    bad(json::parse(R"([{"code": "MATH 11", "quarter": 3, "status": "failed"}])"), {credit("MATH 11")},
+        "MATH 11 is already in the plan, so a credit can't also stand in for it");
+    // Without "credits", the saved credits are kept, so a new course is checked against them.
+    auto keepCredits = putJson(planId, {{"courses", json::parse(R"([{"code": "MATH 12", "quarter": 1, "status": "planned"}])")}});
+    CHECK(status(keepCredits) == 400);
+    CHECK(body(keepCredits)["error"] == "MATH 12 is already in the plan, so a credit can't also stand in for it");
+    CHECK(body(vic->Get(url(planId)))["credits"] == expected);
+    CHECK(body(vic->Get(url(planId)))["courses"] == courses);
+
+    // A copy keeps each credit's course; reseeding keeps it too (course ids don't change).
+    int copyId = body(vic->Post("/api/me/plans", json{{"name", "Copy"}, {"copyFrom", planId}}.dump(), "application/json"))
+                     .value("planId", 0);
+    CHECK(body(vic->Get(url(copyId)))["credits"] == expected);
+    db.seed(DEFAULT_DATA_DIR);
+    CHECK(body(vic->Get(url(planId)))["credits"] == expected);
+
+    // The shared view shows it.
+    json token = body(vic->Post(url(planId) + "/share", "", ""))["shareToken"];
+    CHECK(token.is_string());
+    if (token.is_string()) CHECK(body(client.Get("/api/shared/" + token.get<std::string>()))["credits"] == expected);
+
+    // Confirming a quarter where the student took MATH 11 would leave the copy with both the
+    // course and a credit standing in for it, so nothing is confirmed until the copy changes.
+    json taken = json::parse(R"([{"code": "MATH 11", "quarter": 0, "status": "completed"}])");
+    CHECK(status(putJson(planId, {{"courses", taken}, {"credits", json::array()}})) == 200);
+    auto confirm = vic->Patch("/api/me", json{{"confirmedThrough", 0}, {"planId", planId}}.dump(), "application/json");
+    CHECK(status(confirm) == 400);
+    CHECK(body(confirm)["error"] == "In \"Copy\": MATH 11 is already in the plan, so a credit can't also stand in for it");
+    CHECK(body(vic->Get("/api/me"))["confirmedThrough"].is_null());
+    CHECK(status(putJson(copyId, {{"courses", json::array()}, {"credits", json::array()}})) == 200);
+    CHECK(status(vic->Patch("/api/me", json{{"confirmedThrough", 0}, {"planId", planId}}.dump(), "application/json")) == 200);
   }
 
   // Text is read back in full, even past a NUL byte. The routes reject control characters,
@@ -1168,11 +1240,41 @@ int main() {
     ])"));
     // Its other credit too.
     CHECK(plan && (*plan)["credits"] == json::parse(R"([
-      {"kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": 19}
+      {"kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": 19, "courseCode": null}
     ])"));
     // And its share link.
     CHECK(second.plans(login->studentId)[0]["shared"] == true);
     CHECK(second.sharedPlan(std::string(64, 'c')).has_value());
+    std::filesystem::remove(path);
+  }
+
+  // A database from before courseCode: plan_credit has no course_id. It's added, and the
+  // saved credits stand in for no course.
+  {
+    auto path = std::filesystem::temp_directory_path() / "degree_planner_credit_course_test.db";
+    std::filesystem::remove(path);
+    int studentId;
+    {
+      Database fresh(path.string());
+      fresh.seed(DEFAULT_DATA_DIR);
+      studentId = fresh.createStudent("kai@scu.edu", auth::hashPassword("correct horse"), 2025);
+      fresh.savePlan(studentId, firstPlanId(fresh, studentId), {}, std::vector<PlanCredit>{{"ap", "AP Calculus BC", 8, 19}});
+    }
+    sqlite3* old = nullptr;
+    sqlite3_open(path.string().c_str(), &old);
+    CHECK(sqlite3_exec(old, "ALTER TABLE plan_credit DROP COLUMN course_id", nullptr, nullptr, nullptr) == SQLITE_OK);
+    sqlite3_close(old);
+    {
+      Database migrated(path.string());
+      migrated.seed(DEFAULT_DATA_DIR);
+      auto plan = firstPlan(migrated, studentId);
+      CHECK(plan && (*plan)["credits"] == json::parse(R"([
+        {"kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": 19, "courseCode": null}
+      ])"));
+      PlanCredit calculus{"ap", "AP Calculus AB", 4, std::nullopt, "MATH 11"};
+      migrated.savePlan(studentId, firstPlanId(migrated, studentId), {}, std::vector<PlanCredit>{calculus});
+      CHECK((*firstPlan(migrated, studentId))["credits"][0]["courseCode"] == "MATH 11");
+    }
     std::filesystem::remove(path);
   }
 

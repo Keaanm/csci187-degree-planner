@@ -167,7 +167,8 @@ constexpr size_t kMaxCreditDescriptionLength = 100;
 // More than any student needs; stops someone saving thousands of rows.
 constexpr size_t kMaxCredits = 100;
 
-// One credit: { kind, description, units 1-60, requirementId (an id or null, optional) }.
+// One credit: { kind, description, units 1-60, requirementId (an id or null, optional),
+// courseCode (a course code or null, optional) }. savePlan checks the ids and codes exist.
 PlanCredit parseCredit(const json& c) {
   if (!c.is_object()) throw BadRequest("Each credit must be an object");
   if (!c.contains("kind") || !c["kind"].is_string()) throw BadRequest("Each credit needs a string \"kind\"");
@@ -204,7 +205,12 @@ PlanCredit parseCredit(const json& c) {
     if (id < 1 || id > INT32_MAX) throw BadRequest("Requirement " + c["requirementId"].dump() + " doesn't exist");
     requirementId = static_cast<int>(id);
   }
-  return {kind, description, static_cast<int>(units), requirementId};
+  std::optional<std::string> courseCode;
+  if (c.contains("courseCode") && !c["courseCode"].is_null()) {
+    if (!c["courseCode"].is_string()) throw BadRequest("\"courseCode\" must be a course code or null");
+    courseCode = c["courseCode"].get<std::string>();
+  }
+  return {kind, description, static_cast<int>(units), requirementId, courseCode};
 }
 
 struct PlanBody {

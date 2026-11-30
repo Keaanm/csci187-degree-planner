@@ -3,6 +3,7 @@
 #include <ctime>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -63,6 +64,7 @@ struct PlanCredit {
   std::string description;
   int units;  // 1 to 60
   std::optional<int> requirementId;  // the University Core requirement it counts toward, if any
+  std::optional<std::string> courseCode;  // the catalog course it stands in for, if any
 };
 
 struct PlanRow {
@@ -91,8 +93,9 @@ class Database {
   nlohmann::json programs();
   // Replaces every course in one of the student's plans. Throws NotFound if it isn't theirs.
   // With credits, also replaces all of the plan's other credit; without, leaves it as it is.
-  // Throws BadRequest for a credit whose requirementId isn't a Core requirement, or for a change
-  // to a confirmed quarter's courses (only their results can change).
+  // Throws BadRequest for a credit whose requirementId isn't a Core requirement, a credit whose
+  // courseCode isn't a course, is another credit's too, or is also one of the plan's courses,
+  // or for a change to a confirmed quarter's courses (only their results can change).
   SavedPlan savePlan(int studentId, int planId, const std::vector<PlanRow>& rows,
                      const std::optional<std::vector<PlanCredit>>& credits = std::nullopt);
 
@@ -125,7 +128,8 @@ class Database {
   // planId's courses and results, and copies those quarters into the student's other plans.
   // All or nothing. Throws NotFound if planId isn't the student's, and BadRequest if the
   // quarter hasn't ended by `today`, a course in a confirmed quarter is still "planned", or
-  // another plan would then have a course again after passing it.
+  // another plan would then have a course again after passing it, or both a course and a
+  // credit standing in for it.
   void confirmQuarters(int studentId, int planId, int quarter, const Date& today);
 
   // Share link. Turns on planId's read-only link and returns its token: newToken if the plan
@@ -153,6 +157,9 @@ class Database {
   void addStudentColumns();
   void createCreditTable();
   void addShareColumn();
+  void addCreditCourseColumn();
+  // The codes of the courses planId's credits stand in for.
+  std::set<std::string> creditCourses(int planId);
   void addPlanColumns();
   void neverReusePlanIds();
   // Callers must hold mutex_.

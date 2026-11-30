@@ -120,6 +120,7 @@ All or nothing: on any error below, nothing is confirmed or copied.
 - **400** `"Year 3 Fall hasn't ended yet"` for a quarter that hasn't ended. A quarter ends on Dec 15 (Fall), Mar 25 (Winter) or Jun 15 (Spring) of its school year (Year 1 is the school year starting in Fall of `startYear`), and can be confirmed from that day on. "Today" is the date in Santa Clara (time zone `America/Los_Angeles`, SCU's), whatever the server's own time zone; the frontend uses the same zone.
 - **400** `"CSCI 61 in Year 2 Winter needs a result: completed or failed"` if a course in a confirmed quarter is still `"planned"`.
 - **400** `"In \"Abroad\": CSCI 62 is in the plan more than once; only a failed attempt can be retaken"` if, after the copy, another plan would break the retake rule (for example, it plans a course again that the student has now passed). The student changes that plan first.
+- **400** `"In \"Abroad\": MATH 11 is already in the plan, so a credit can't also stand in for it"` if, after the copy, another plan would have both a course and a credit standing in for it (see "Other credit" below).
 - **404** if `planId` isn't one of the student's plans. **401** if not logged in.
 
 Confirming an earlier quarter than before is allowed, and lowers `confirmedThrough`.
@@ -169,7 +170,8 @@ One plan. Quarters are numbered 0 to 11 (0 = Year 1 Fall, 11 = Year 4 Spring). `
     { "code": "CSCI 60", "quarter": 1, "status": "planned" }
   ],
   "credits": [
-    { "kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": 19 }
+    { "kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": null, "courseCode": "MATH 11" },
+    { "kind": "transfer", "description": "English 1A at De Anza", "units": 4, "requirementId": 14, "courseCode": null }
   ]
 }
 ```
@@ -186,7 +188,7 @@ Saves the whole plan, replacing every course saved before. `credits` is optional
     { "code": "CSCI 10", "quarter": 0, "status": "completed" }
   ],
   "credits": [
-    { "kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": 19 }
+    { "kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": null, "courseCode": "MATH 11" }
   ]
 }
 ```
@@ -213,9 +215,17 @@ Each credit is:
 - `kind`: `"core"`, `"elective"`, `"ap"`, `"transfer"` or `"abroad"`.
 - `description`: what it is, like "AP Calculus BC". Trimmed, 1 to 100 characters, with no control characters (the same as a plan name).
 - `units`: an integer from 1 to 60.
-- `requirementId`: the University Core requirement it counts toward (an id from `GET /api/requirements` whose program has `kind` `"core"`), or `null`. It can be left out, which means `null`.
+- `requirementId`: the University Core requirement it counts toward (an id from `GET /api/requirements` whose program has `kind` `"core"`), or `null`. It can be left out, which means `null`. A credit toward a major or emphasis requirement names the course it stands in for instead.
+- `courseCode`: the course in `GET /api/courses` it stands in for (AP Calculus for `"MATH 11"`, say), or `null`. It can be left out, which means `null`, so clients from before it keep working. The frontend counts it as that course completed. `GET` always includes it.
 
-**400** for any credit not in this shape, a `requirementId` that isn't a requirement (`"Requirement 99 doesn't exist"`), one that isn't a University Core requirement (`"\"requirementId\" must be a University Core requirement"`), or more than 100 credits. Each credit counts as one course toward its requirement, so one credit meets a Core area. A Pathway also needs its credits to add up to its `units`. Counting credits toward requirements and the 175 units is up to the frontend.
+**400** for any credit not in this shape, a `requirementId` that isn't a requirement (`"Requirement 99 doesn't exist"`), one that isn't a University Core requirement (`"\"requirementId\" must be a University Core requirement"`), or more than 100 credits. Also **400**:
+
+- `"\"courseCode\" must be a course code or null"` if it isn't a string or `null`.
+- `"FAKE 1 is not an offered course"` if it isn't a course in our catalog (codes are case-sensitive).
+- `"Two credits can't both stand in for MATH 11"` if two credits in the plan name the same course.
+- `"MATH 11 is already in the plan, so a credit can't also stand in for it"` if the course is also one of the plan's courses, with any status. A `PUT` without `credits` checks its courses against the saved credits.
+
+Each credit counts as one course toward its requirement, so one credit meets a Core area. A Pathway also needs its credits to add up to its `units`. Counting credits toward requirements and the 175 units is up to the frontend.
 
 `GET` and `PUT /api/me/plan` (a student's first plan, with no id in the URL) were removed once the frontend moved to these routes.
 

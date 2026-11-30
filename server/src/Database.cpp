@@ -112,6 +112,17 @@ std::string nowIso() {
   return out;
 }
 
+// A credit stands in for a course the student doesn't otherwise have, so a plan can't have
+// both the course and a credit for it, whatever the course's status.
+void checkCreditCourses(const std::vector<PlanRow>& rows, const std::set<std::string>& creditCourses,
+                        const std::string& errorPrefix = "") {
+  for (const auto& row : rows) {
+    if (creditCourses.count(row.code)) {
+      throw BadRequest(errorPrefix + row.code + " is already in the plan, so a credit can't also stand in for it");
+    }
+  }
+}
+
 // A course can be in a plan more than once only if every attempt but the last is failed,
 // and each attempt is in a later quarter than the one before. Rows can be in any order.
 // The frontend's DegreePlan.addCourse and setStatus follow the same rule.
@@ -212,6 +223,17 @@ Database::Database(const std::string& path) {
   addStudentColumns();
   createCreditTable();
   addShareColumn();
+  addCreditCourseColumn();
+}
+
+// A credit can stand in for a catalog course (AP Calculus for MATH 11): course_id, NULL when
+// it doesn't. Added with ALTER TABLE so existing credits are kept, standing in for nothing.
+// course_ids survive a reseed (seed() upserts by code), so the link does too; if a course is
+// dropped from courses.json, its credits stay and stand in for nothing (SET NULL).
+void Database::addCreditCourseColumn() {
+  if (!hasColumn("plan_credit", "course_id")) {
+    exec("ALTER TABLE plan_credit ADD COLUMN course_id INTEGER REFERENCES course(course_id) ON DELETE SET NULL");
+  }
 }
 
 // Share link: a plan's read-only link token, NULL while the plan isn't shared. Added with
@@ -677,15 +699,27 @@ json Database::planWithCourses(int planId) {
   }
 
   Statement credits(db_, R"sql(
-    SELECT kind, description, units, requirement_id FROM plan_credit
-    WHERE plan_id = ? ORDER BY position)sql");
+    SELECT pc.kind, pc.description, pc.units, pc.requirement_id, c.code FROM plan_credit pc
+    LEFT JOIN course c ON c.course_id = pc.course_id
+    WHERE pc.plan_id = ? ORDER BY pc.position)sql");
   credits.bind(1, planId);
   while (credits.step()) {
     json requirementId = credits.isNull(3) ? json(nullptr) : json(credits.intAt(3));
+    json courseCode = credits.isNull(4) ? json(nullptr) : json(credits.textAt(4));
     result["credits"].push_back({{"kind", credits.textAt(0)}, {"description", credits.textAt(1)},
-                                 {"units", credits.intAt(2)}, {"requirementId", requirementId}});
+                                 {"units", credits.intAt(2)}, {"requirementId", requirementId},
+                                 {"courseCode", courseCode}});
   }
   return result;
+}
+
+std::set<std::string> Database::creditCourses(int planId) {
+  Statement find(db_, R"sql(
+    SELECT c.code FROM plan_credit pc JOIN course c ON c.course_id = pc.course_id WHERE pc.plan_id = ?)sql");
+  find.bind(1, planId);
+  std::set<std::string> codes;
+  while (find.step()) codes.insert(find.textAt(0));
+  return codes;
 }
 
 bool Database::ownsPlan(int studentId, int planId) {
@@ -752,8 +786,8 @@ json Database::createPlan(int studentId, const std::string& name, std::optional<
       copy.bind(1, planId).bind(2, *copyFrom);
       copy.run();
       Statement copyCredits(db_, R"sql(
-        INSERT INTO plan_credit (plan_id, kind, description, units, requirement_id, position)
-          SELECT ?, kind, description, units, requirement_id, position FROM plan_credit WHERE plan_id = ?)sql");
+        INSERT INTO plan_credit (plan_id, kind, description, units, requirement_id, course_id, position)
+          SELECT ?, kind, description, units, requirement_id, course_id, position FROM plan_credit WHERE plan_id = ?)sql");
       copyCredits.bind(1, planId).bind(2, *copyFrom);
       copyCredits.run();
     } else {
@@ -888,12 +922,31 @@ SavedPlan Database::savePlan(int studentId, int planId, const std::vector<PlanRo
       findRequirement.reset();
     }
   }
+  // The course each credit stands in for (course_id, in the same order as credits).
+  std::vector<std::optional<int>> creditCourseIds;
+  if (credits) {
+    std::set<std::string> named;
+    for (const auto& credit : *credits) {
+      creditCourseIds.emplace_back();
+      if (!credit.courseCode) continue;
+      findCourse.bind(1, *credit.courseCode);
+      if (!findCourse.step()) throw BadRequest(*credit.courseCode + " is not an offered course");
+      creditCourseIds.back() = findCourse.intAt(0);
+      findCourse.reset();
+      if (!named.insert(*credit.courseCode).second) {
+        throw BadRequest("Two credits can't both stand in for " + *credit.courseCode);
+      }
+    }
+    checkCreditCourses(rows, named);
+  }
 
   std::string lastSaved = nowIso();
   exec("BEGIN");
   try {
     if (!ownsPlan(studentId, planId)) throw NotFound("Plan not found");
     checkConfirmedQuarters(studentId, planId, rows, courseIds);
+    // Without new credits the saved ones stay, so check the courses against those.
+    if (!credits) checkCreditCourses(rows, creditCourses(planId));
     Statement touch(db_, "UPDATE degree_plan SET last_saved = ? WHERE plan_id = ?");
     touch.bind(1, lastSaved).bind(2, planId);
     touch.run();
@@ -915,13 +968,15 @@ SavedPlan Database::savePlan(int studentId, int planId, const std::vector<PlanRo
       clearCredits.bind(1, planId);
       clearCredits.run();
       Statement insertCredit(db_, R"sql(
-        INSERT INTO plan_credit (plan_id, kind, description, units, requirement_id, position)
-        VALUES (?, ?, ?, ?, ?, ?))sql");
+        INSERT INTO plan_credit (plan_id, kind, description, units, requirement_id, course_id, position)
+        VALUES (?, ?, ?, ?, ?, ?, ?))sql");
       for (size_t i = 0; i < credits->size(); ++i) {
         const PlanCredit& credit = (*credits)[i];
         insertCredit.bind(1, planId).bind(2, credit.kind).bind(3, credit.description)
-            .bind(4, credit.units).bind(6, static_cast<int>(i));
-        if (credit.requirementId) insertCredit.bind(5, *credit.requirementId);  // left unbound, it's NULL
+            .bind(4, credit.units).bind(7, static_cast<int>(i));
+        // Left unbound, each is NULL.
+        if (credit.requirementId) insertCredit.bind(5, *credit.requirementId);
+        if (creditCourseIds[i]) insertCredit.bind(6, *creditCourseIds[i]);
         insertCredit.run();
       }
     }
@@ -1017,7 +1072,9 @@ void Database::confirmQuarters(int studentId, int planId, int quarter, const Dat
     while (all.step()) {
       std::vector<PlanRow> merged = past;
       for (auto& row : rowsOf(all.intAt(0), ">")) merged.push_back(row);
-      checkAttempts(merged, "In \"" + all.textAt(1) + "\": ");
+      std::string prefix = "In \"" + all.textAt(1) + "\": ";
+      checkAttempts(merged, prefix);
+      checkCreditCourses(merged, creditCourses(all.intAt(0)), prefix);
       others.push_back(all.intAt(0));
     }
   }
