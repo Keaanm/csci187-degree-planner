@@ -243,6 +243,8 @@ Schema changes must keep existing students and plans: add columns with `ALTER TA
 
 `GET /api/shared/:shareToken` needs no login and returns the plan: its `courses`, `credits`, `lastSaved`, `name`, `programId` (so the right emphasis's requirements show), and the owner's `startYear`, but not their email or the plan id. **404** for a token that doesn't exist or was turned off.
 
+The shared page also loads `GET /api/courses`, `GET /api/requirements` and `GET /api/programs` without a login. The first two already need none; `GET /api/programs` needs one today, so this route should drop that check. `GET /api/me/plans` sets `shared: true` for a plan whose link is on.
+
 ## Tables (from the ER diagram)
 
 ```sql

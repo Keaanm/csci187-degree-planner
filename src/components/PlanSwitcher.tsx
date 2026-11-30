@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { MAX_PLAN_NAME_LENGTH } from '@/api';
 import type { PlanInfo } from '@/api';
 import Field from '@/components/Field';
+import ShareDialog from '@/components/ShareDialog';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -17,7 +18,7 @@ import { usePlan } from '@/PlanContext';
 import { usePlans } from '@/PlansContext';
 import { useCreatePlan, useDeletePlan, useUpdatePlan } from '@/queries';
 
-type OpenDialog = 'new' | 'rename' | 'delete' | null;
+type OpenDialog = 'new' | 'rename' | 'delete' | 'share' | null;
 
 // Picks which of the student's plans is open, and makes, copies, renames and deletes plans.
 // Opening another plan waits until the open plan's changes are saved, so none are lost.
@@ -74,6 +75,9 @@ export default function PlanSwitcher() {
       >
         Delete
       </Button>
+      <Button size="sm" variant="outline" onClick={() => setDialog('share')}>
+        {current.shared ? 'Shared' : 'Share'}
+      </Button>
       {opening && (
         <span className="text-sm text-muted-foreground" role="status">
           Opening…
@@ -82,6 +86,7 @@ export default function PlanSwitcher() {
 
       {dialog === 'new' && <NewPlanDialog copyable={current} onClose={() => setDialog(null)} onCreated={open} />}
       {dialog === 'rename' && <RenameDialog planId={planId} name={current.name} onClose={() => setDialog(null)} />}
+      {dialog === 'share' && <ShareDialog onClose={() => setDialog(null)} />}
       {dialog === 'delete' && <DeleteDialog planId={planId} name={current.name} onClose={() => setDialog(null)} />}
 
       <Dialog open={waitingFor !== null} onOpenChange={(isOpen) => !isOpen && setWaitingFor(null)}>

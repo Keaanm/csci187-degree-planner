@@ -1,0 +1,142 @@
+import type { ReactNode } from 'react';
+import { useParams } from 'react-router';
+import { CircleCheck, CircleX, Circle } from 'lucide-react';
+import GraduationStatus from '@/components/GraduationStatus';
+import Logo from '@/components/Logo';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { CREDIT_KIND_LABELS, TERMS, YEARS, calendarTerm } from '@/DegreePlan';
+import type { CourseStatus } from '@/DegreePlan';
+import { requirementsFor, usePrograms, useRequirements, useSharedPlan } from '@/queries';
+
+const STATUS: Record<CourseStatus, { label: string; icon: ReactNode }> = {
+  planned: { label: 'Planned', icon: <Circle className="size-3.5 shrink-0 text-muted-foreground" /> },
+  completed: { label: 'Completed', icon: <CircleCheck className="size-3.5 shrink-0 text-green-600" /> },
+  failed: { label: 'Failed', icon: <CircleX className="size-3.5 shrink-0 text-destructive" /> },
+};
+const REQUIREMENT_STATE = { completed: 'Completed', planned: 'Covered by the plan', missing: 'Not covered' };
+
+// A plan someone shared, read-only, for anyone with the link (no login needed).
+export default function SharedPlanPage() {
+  const { token = '' } = useParams();
+  const { plan, name, programId, startYear, lastSaved } = useSharedPlan(token);
+  const programs = usePrograms();
+  const requirements = requirementsFor(useRequirements(), programs, programId);
+  const progress = plan.requirementProgress(requirements);
+  const emphasis = programs.find((p) => p.programId === programId)?.name;
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+        <div className="flex items-center gap-2 font-semibold">
+          <Logo className="size-7" />
+          SCU Degree Planner
+        </div>
+        <span className="text-sm text-muted-foreground">A shared plan, read-only</span>
+      </header>
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold">{name}</h1>
+        <p className="text-sm text-muted-foreground">
+          {emphasis ? `${emphasis} emphasis` : 'No emphasis chosen'} · Started {calendarTerm(startYear, 0)}
+          {lastSaved && ` · Last saved ${new Date(lastSaved).toLocaleString()}`}
+        </p>
+      </div>
+      <Card className="gap-3">
+        <CardContent className="space-y-2">
+          <GraduationStatus plan={plan} requirements={requirements} startYear={startYear} own={false} />
+          <p className="text-sm">
+            {progress.filter((p) => p.state === 'completed').length} of {progress.length} requirements completed,{' '}
+            {progress.filter((p) => p.state === 'planned').length} more covered by the plan
+          </p>
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <div className="space-y-6">
+          {Array.from({ length: YEARS }, (_, year) => (
+            <section key={year} aria-labelledby={`shared-year-${year + 1}`} className="space-y-2">
+              <h2 id={`shared-year-${year + 1}`} className="text-lg font-semibold">
+                Year {year + 1}
+              </h2>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {TERMS.map((term, t) => {
+                  const q = year * TERMS.length + t;
+                  return (
+                    <Card key={q} className="gap-2 py-3">
+                      <CardHeader className="flex items-baseline justify-between px-3">
+                        <CardTitle className="text-sm">{term}</CardTitle>
+                        <CardDescription className="text-xs">{plan.unitsIn(q)} units</CardDescription>
+                      </CardHeader>
+                      <CardContent className="px-3">
+                        {plan.coursesIn(q).length === 0 ? (
+                          <p className="text-xs text-muted-foreground">No courses</p>
+                        ) : (
+                          <ul className="space-y-1.5">
+                            {plan.coursesIn(q).map((c) => {
+                              const status = STATUS[plan.statusIn(q, c.code)];
+                              return (
+                                <li key={c.code} className="flex items-start gap-2 rounded-md border p-2 text-sm">
+                                  <span className="mt-0.5" aria-label={status.label} role="img">
+                                    {status.icon}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <span className="font-medium">{c.code}</span>{' '}
+                                    <span className="text-xs text-muted-foreground">{c.units}u</span>
+                                    <div className="truncate text-xs text-muted-foreground" title={c.title}>
+                                      {c.title}
+                                    </div>
+                                  </div>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+          <Card className="gap-3">
+            <CardHeader>
+              <CardTitle>Other credit</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {plan.credits.length === 0 ? (
+                <p className="text-sm text-muted-foreground">None</p>
+              ) : (
+                <ul className="space-y-1 text-sm">
+                  {plan.credits.map((c, i) => (
+                    <li key={i}>
+                      <span className="font-medium">{c.description}</span>{' '}
+                      <span className="text-muted-foreground">
+                        {CREDIT_KIND_LABELS[c.kind]} · {c.units}u
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+        <Card className="gap-3">
+          <CardHeader>
+            <CardTitle>Requirements</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-2 text-sm">
+              {progress.map((p) => (
+                <li key={p.requirement.description}>
+                  <div className="font-medium">{p.requirement.description}</div>
+                  <div className={p.state === 'missing' ? 'text-muted-foreground' : 'text-green-700 dark:text-green-500'}>
+                    {REQUIREMENT_STATE[p.state]}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
