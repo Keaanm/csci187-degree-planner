@@ -19,6 +19,7 @@ function renderAt(path: string) {
         { code: 'CSCI 10', quarter: 0, status: 'completed' },
         { code: 'CSCI 60', quarter: 1, status: 'planned' },
       ],
+      credits: [{ kind: 'ap', description: 'AP Calculus AB', units: 4, requirementId: null, courseCode: 'MATH 11' }],
     },
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -99,6 +100,11 @@ describe('course page', () => {
   it('shows whether the course is completed or planned', async () => {
     renderAt('/courses/CSCI%2010');
     expect(await screen.findByText('Completed in Year 1 Fall')).toBeTruthy();
+  });
+
+  it('shows a course covered by AP or transfer credit as completed with that credit', async () => {
+    renderAt('/courses/MATH%2011');
+    expect(await screen.findByText('Completed with credit: AP Calculus AB')).toBeTruthy();
   });
 
   it('says so for a code that is not offered', async () => {
