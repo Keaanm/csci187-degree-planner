@@ -1,5 +1,7 @@
 // Darren Hu
 // Starts the server on a free port with an in-memory database and calls every route in API.md.
+#include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <iostream>
 #include <memory>
@@ -811,9 +813,10 @@ int main() {
     CHECK(body(rex->Get("/api/me"))["confirmedThrough"].is_null());
   }
 
-  // GET /api/programs needs a login and lists every program in programs.json, by id.
+  // GET /api/programs needs no login (a shared plan's page uses it) and lists every program
+  // in programs.json, by id.
   {
-    CHECK(status(client.Get("/api/programs")) == 401);
+    CHECK(status(client.Get("/api/programs")) == 200);
     auto res = alice->Get("/api/programs");
     CHECK(status(res) == 200);
     // R"json(...)json" because the name has )" in it, which would end a plain R"(...)".
@@ -845,6 +848,111 @@ int main() {
   }
 
   alice.reset();
+  // ---- Share link ----
+
+  // Turning a link on or off needs a login; reading a shared plan doesn't.
+  {
+    CHECK(status(client.Post("/api/me/plans/1/share", "", "")) == 401);
+    CHECK(status(client.Delete("/api/me/plans/1/share")) == 401);
+    CHECK(status(client.Get("/api/shared/not-a-real-token")) == 404);
+  }
+
+  {
+    auto shareUrl = [](int id) { return "/api/me/plans/" + std::to_string(id) + "/share"; };
+    // Like the frontend's fetch: a POST with no body and no Content-Type.
+    auto share = [&](httplib::Client& c, int id) { return c.Post(shareUrl(id), "", ""); };
+    auto isShared = [&](httplib::Client& c, int id) {
+      for (auto& p : body(c.Get("/api/me/plans"))) {
+        if (p["planId"] == id) return p["shared"].get<bool>();
+      }
+      return false;
+    };
+    auto isHex64 = [](const json& token) {
+      if (!token.is_string() || token.get<std::string>().size() != 64) return false;
+      std::string t = token;
+      return std::all_of(t.begin(), t.end(), [](char ch) { return std::isdigit(ch) || (ch >= 'a' && ch <= 'f'); });
+    };
+
+    auto rosa = newStudent("rosa.share@scu.edu");
+    int planId = body(rosa->Get("/api/me/plans"))[0]["planId"];
+    std::string planUrl = "/api/me/plans/" + std::to_string(planId);
+    rosa->Patch(planUrl, R"({"programId": 2})", "application/json");
+    rosa->Put(planUrl, R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "completed"}],
+                         "credits": [{"kind": "ap", "description": "AP Calculus BC", "units": 8}]})",
+              "application/json");
+    CHECK(!isShared(*rosa, planId));
+
+    // Sharing returns a 64-character hex token, and sharing again returns the same one.
+    auto shared = share(*rosa, planId);
+    CHECK(status(shared) == 200);
+    json token = body(shared)["shareToken"];
+    CHECK(isHex64(token));
+    CHECK(body(share(*rosa, planId))["shareToken"] == token);
+    CHECK(isShared(*rosa, planId));
+    std::string link = "/api/shared/" + token.get<std::string>();
+
+    // Anyone with the link sees the plan without logging in, but not the email or plan id.
+    auto view = client.Get(link);
+    CHECK(status(view) == 200);
+    CHECK(view && view->get_header_value("Cache-Control") == "no-store");
+    json plan = body(rosa->Get(planUrl));
+    CHECK(body(view) == json({{"name", "Main plan"},
+                              {"programId", 2},
+                              {"startYear", 2024},
+                              {"lastSaved", plan["lastSaved"]},
+                              {"courses", plan["courses"]},
+                              {"credits", plan["credits"]}}));
+    CHECK(view && view->body.find("rosa") == std::string::npos);
+
+    // The link shows the plan as it is now, not as it was when it was shared.
+    rosa->Put(planUrl, R"({"courses": [{"code": "CSCI 60", "quarter": 1, "status": "planned"}]})", "application/json");
+    CHECK(body(client.Get(link))["courses"] == json::parse(R"([{"code": "CSCI 60", "quarter": 1, "status": "planned"}])"));
+
+    // Another student can't share or unshare Rosa's plan, and nobody can share a plan that doesn't exist.
+    auto tom = newStudent("tom.share@scu.edu");
+    CHECK(status(share(*tom, planId)) == 404);
+    CHECK(status(tom->Delete(shareUrl(planId))) == 404);
+    CHECK(isShared(*rosa, planId));
+    CHECK(status(share(*rosa, 999999)) == 404);
+    CHECK(status(share(*rosa, 0)) == 404);
+    CHECK(status(rosa->Post("/api/me/plans/99999999999999/share", "", "")) == 404);
+    // Being logged in as someone else doesn't matter for reading a link.
+    CHECK(status(tom->Get(link)) == 200);
+
+    // A copy of a shared plan isn't shared, and another shared plan gets its own token.
+    int copyId = body(rosa->Post("/api/me/plans", json({{"name", "Copy"}, {"copyFrom", planId}}).dump(),
+                                 "application/json"))["planId"];
+    CHECK(!isShared(*rosa, copyId));
+    json copyToken = body(share(*rosa, copyId))["shareToken"];
+    CHECK(isHex64(copyToken));
+    CHECK(copyToken != token);
+    CHECK(body(client.Get("/api/shared/" + copyToken.get<std::string>()))["name"] == "Copy");
+
+    // Turning the link off: 204, and the old link stops working. Turning it off again is fine.
+    CHECK(status(rosa->Delete(shareUrl(planId))) == 204);
+    CHECK(!isShared(*rosa, planId));
+    CHECK(status(client.Get(link)) == 404);
+    CHECK(body(client.Get(link))["error"] == "This link was turned off or doesn't exist");
+    CHECK(status(rosa->Delete(shareUrl(planId))) == 204);
+    // The copy's link still works.
+    CHECK(status(client.Get("/api/shared/" + copyToken.get<std::string>())) == 200);
+
+    // Sharing again makes a new link, so the old one never comes back.
+    json newToken = body(share(*rosa, planId))["shareToken"];
+    CHECK(isHex64(newToken));
+    CHECK(newToken != token);
+    CHECK(status(client.Get(link)) == 404);
+    CHECK(status(client.Get("/api/shared/" + newToken.get<std::string>())) == 200);
+
+    // Deleting a plan takes its link with it.
+    CHECK(status(rosa->Delete("/api/me/plans/" + std::to_string(copyId))) == 204);
+    CHECK(status(client.Get("/api/shared/" + copyToken.get<std::string>())) == 404);
+
+    // Tokens nobody was given are 404s.
+    CHECK(status(client.Get("/api/shared/" + std::string(64, '0'))) == 404);
+    CHECK(status(client.Get("/api/shared/" + newToken.get<std::string>().substr(0, 63))) == 404);
+  }
+
   server.stop();
   thread.join();
 
@@ -859,6 +967,7 @@ int main() {
       first.createSession("carols-token", studentId, 60);
       first.savePlan(studentId, firstPlanId(first, studentId), {{"CSCI 10", 0, "completed"}, {"CSCI 60", 1, "planned"}},
                      std::vector<PlanCredit>{{"ap", "AP Calculus BC", 8, 2}});
+      first.sharePlan(studentId, firstPlanId(first, studentId), std::string(64, 'c'));
     }
     Database second(path.string());
     second.seed(DEFAULT_DATA_DIR);
@@ -875,6 +984,9 @@ int main() {
     CHECK(plan && (*plan)["credits"] == json::parse(R"([
       {"kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": 2}
     ])"));
+    // And its share link.
+    CHECK(second.plans(login->studentId)[0]["shared"] == true);
+    CHECK(second.sharedPlan(std::string(64, 'c')).has_value());
     std::filesystem::remove(path);
   }
 
@@ -904,6 +1016,7 @@ int main() {
       CHECK(plans[0]["planId"] == 7);
       CHECK(plans[0]["name"] == "Main plan");
       CHECK(plans[0]["programId"] == nullptr);
+      CHECK(plans[0]["shared"] == false);  // share_token is added too, empty
       auto plan = migrated.planById(1, 7);
       CHECK(plan && (*plan)["courses"].size() == 1);
       // confirmed_through is added too, empty for students from before it.
@@ -914,6 +1027,7 @@ int main() {
       Database reopened(path.string());  // opening again doesn't add the columns twice
       CHECK(reopened.plans(1).size() == 1);
       CHECK(!reopened.confirmedThrough(1));
+      CHECK(reopened.sharePlan(1, 7, std::string(64, 'a')) == std::string(64, 'a'));
     }
     std::filesystem::remove(path);
   }
