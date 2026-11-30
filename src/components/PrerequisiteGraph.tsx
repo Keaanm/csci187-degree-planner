@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { Link } from 'react-router';
 import { usePlan } from '@/PlanContext';
-import { NODE_HEIGHT, NODE_WIDTH, prerequisiteGraph } from '@/prerequisiteGraph';
+import { NODE_HEIGHT, NODE_WIDTH, OR_RADIUS, prerequisiteGraph } from '@/prerequisiteGraph';
 import type { GraphNode } from '@/prerequisiteGraph';
 import { useCatalog } from '@/queries';
 
@@ -32,11 +32,6 @@ export default function PrerequisiteGraph({ code }: { code: string }) {
     if (plan.hasCourse(c)) return 'planned';
     return plan.attempts(c).length > 0 ? 'failed' : 'none';
   };
-  const bottom = (n: GraphNode) => [n.x + NODE_WIDTH / 2, n.y + NODE_HEIGHT] as const;
-  const curve = ([x1, y1]: readonly [number, number], [x2, y2]: readonly [number, number]) => {
-    const mid = (y1 + y2) / 2;
-    return `M ${x1} ${y1} C ${x1} ${mid}, ${x2} ${mid}, ${x2} ${y2}`;
-  };
 
   return (
     <div className="space-y-2">
@@ -55,43 +50,30 @@ export default function PrerequisiteGraph({ code }: { code: string }) {
               <path d="M 0 0 L 8 4 L 0 8 z" className="fill-muted-foreground" />
             </marker>
           </defs>
-          {graph.groups.map((g) => {
-            const target = at.get(g.target) as GraphNode;
-            const top = [target.x + NODE_WIDTH / 2, target.y] as const;
-            if (g.options.length === 1) {
-              const from = at.get(g.options[0]) as GraphNode;
-              return (
-                <path
-                  key={`${g.target}-${g.options[0]}`}
-                  d={curve(bottom(from), top)}
-                  className="fill-none stroke-muted-foreground"
-                  markerEnd={`url(#${arrow})`}
-                />
-              );
-            }
-            const or = [g.orX, g.orY] as const;
-            return (
+          {graph.edges.map((e) => (
+            <path
+              key={`${e.from}-${e.target}`}
+              d={path(e.points)}
+              className="fill-none stroke-muted-foreground"
+              strokeDasharray={e.dashed ? '4 3' : undefined}
+              markerEnd={e.dashed ? undefined : `url(#${arrow})`}
+            />
+          ))}
+          {graph.groups
+            .filter((g) => g.options.length > 1)
+            .map((g) => (
               <g key={`${g.target}-${g.options.join()}`}>
-                {g.options.map((o) => (
-                  <path
-                    key={o}
-                    d={curve(bottom(at.get(o) as GraphNode), [or[0], or[1] - 9])}
-                    className="fill-none stroke-muted-foreground"
-                    strokeDasharray="4 3"
-                  />
-                ))}
                 <path
-                  d={`M ${or[0]} ${or[1] + 9} L ${or[0]} ${target.y}`}
+                  d={`M ${g.x} ${g.orY + OR_RADIUS} L ${g.x} ${(at.get(g.target) as GraphNode).y}`}
                   className="stroke-muted-foreground"
                   markerEnd={`url(#${arrow})`}
                 />
-                <circle cx={or[0]} cy={or[1]} r={9} className="fill-background stroke-muted-foreground" />
-                <text x={or[0]} y={or[1]} textAnchor="middle" dominantBaseline="central" className="fill-muted-foreground">
+                <circle cx={g.x} cy={g.orY} r={OR_RADIUS} className="fill-background stroke-muted-foreground" />
+                <text x={g.x} y={g.orY} textAnchor="middle" dominantBaseline="central" className="fill-muted-foreground">
                   or
                 </text>
               </g>
-            );
-          })}
+            ))}
           {graph.nodes.map((n) => {
             const status = statusOf(n.code);
             const box = (
@@ -142,4 +124,14 @@ export default function PrerequisiteGraph({ code }: { code: string }) {
       </p>
     </div>
   );
+}
+
+// A smooth line through the points, leaving and entering each one straight down.
+function path(points: [number, number][]): string {
+  return points.reduce((d, [x, y], i) => {
+    if (i === 0) return `M ${x} ${y}`;
+    const [px, py] = points[i - 1];
+    const mid = (py + y) / 2;
+    return `${d} C ${px} ${mid}, ${x} ${mid}, ${x} ${y}`;
+  }, '');
 }
