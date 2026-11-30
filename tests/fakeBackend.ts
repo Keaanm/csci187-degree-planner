@@ -40,7 +40,8 @@ const CREATED_AT = '2026-11-12T18:00:00.000Z';
 // It returns the PUT bodies, with extras: `mostAtOnce` is the most PUTs in flight at the
 // same time, `posts` records each POST as { url, body }, `requests` records every request
 // as "METHOD url", `plans()` is the logged-in student's plans now, and `endSession()` ends
-// the session on the server, as if it expired. `confirmedThrough` is the student's last
+// the session on the server, as if it expired. `logInAs(email)` and `setConfirmedThrough(n)`
+// change the session as another tab would. `confirmedThrough` is the student's last
 // confirmed quarter, and `confirmError` makes PATCH /api/me fail. Setting `meStillLoggedIn` makes /api/me keep
 // answering as ACCOUNT after that, as when a session ends between two requests.
 export function fakeBackend({
@@ -101,6 +102,13 @@ export function fakeBackend({
     plans: () => myPlans(),
     endSession: () => {
       me = null;
+    },
+    // As if another tab logged in as someone else, or confirmed quarters.
+    logInAs: (email: string) => {
+      me = { email, startYear: ACCOUNT.startYear };
+    },
+    setConfirmedThrough: (quarter: number | null) => {
+      confirmed = quarter;
     },
     meStillLoggedIn: false,
   });

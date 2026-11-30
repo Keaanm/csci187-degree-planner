@@ -91,9 +91,33 @@ function endSession(client: QueryClient, reason: SessionEnd) {
   client.removeQueries({ queryKey: ['plan'] });
 }
 
-// The logged-in student, or null.
+// The logged-in student, or null. Another tab can log out, log in as someone else or
+// confirm quarters, and this tab can't tell, so the student is checked again whenever the
+// window comes back into focus.
 export function useMe() {
-  return useSuspenseQuery({ queryKey: meKey, queryFn: () => fetchMe() }).data;
+  const queryClient = useQueryClient();
+  return useSuspenseQuery({ queryKey: meKey, queryFn: () => checkMe(queryClient), refetchOnWindowFocus: 'always' })
+    .data;
+}
+
+async function checkMe(client: QueryClient): Promise<Student | null> {
+  const before = client.getQueryData<Student | null>(meKey);
+  const now = await fetchMe();
+  if (!before) return now;
+  if (!now || now.email !== before.email) {
+    // Logged out or logged in as someone else in another tab. Showing the new student's
+    // plans under this one's name would be wrong, so this session ends like an expired one.
+    endSession(client, 'expired');
+    return null;
+  }
+  // The plans load only after the student is checked, never alongside, so they can't be
+  // another student's. Confirming copies quarters into every plan, so then all of them reload.
+  if ((now.confirmedThrough ?? null) !== (before.confirmedThrough ?? null)) {
+    void client.invalidateQueries({ queryKey: ['plan', now.email] });
+  } else {
+    void client.invalidateQueries({ queryKey: planListKey(now), exact: true });
+  }
+  return now;
 }
 
 export function useSessionEnd(): SessionEnd {
@@ -177,10 +201,9 @@ export function useCatalog() {
 // The student's plans, oldest first. Never empty.
 export function usePlanList() {
   const student = useMe();
-  // Refetched when the window comes back into focus, so plans made, renamed or deleted in
-  // another tab show up here.
-  return useSuspenseQuery({ queryKey: planListKey(student), queryFn: () => fetchPlans(), refetchOnWindowFocus: 'always' })
-    .data;
+  // Reloaded by checkMe when the window comes back into focus, so plans made, renamed or
+  // deleted in another tab show up here.
+  return useSuspenseQuery({ queryKey: planListKey(student), queryFn: () => fetchPlans() }).data;
 }
 
 // Changes one plan in the list, or removes it when `change` returns null.

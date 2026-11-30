@@ -1,8 +1,8 @@
 // Keaan Mirchandani
 // Tests signing up, logging in and out, and what happens when the session ends.
 // @vitest-environment jsdom
-import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { focusManager, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { createQueryClient } from '../src/queries';
@@ -301,5 +301,61 @@ describe('accounts', () => {
     expect(await screen.findByText(/Start by adding the courses you've already taken/)).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Year 1' })).queryByText('CSCI 10')).toBeNull();
     expect(screen.queryByText(/You were logged out/)).toBeNull();
+  });
+});
+
+describe('another tab changing the session', () => {
+  // As when the student comes back to this tab from another one.
+  const comeBack = () =>
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+  const saved = { lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 0, status: 'completed' }] };
+
+  afterEach(() => focusManager.setFocused(undefined));
+
+  it("goes to the login page instead of showing another student's plans under this name", async () => {
+    const backend = fakeBackend({ saved });
+    renderAppAt('/');
+    await within(await screen.findByRole('region', { name: 'Year 1' })).findByText('CSCI 10');
+    backend.logInAs('ben@scu.edu');
+    const before = backend.requests.length;
+    comeBack();
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeTruthy();
+    expect(screen.getByText(/You were logged out because your session ended/)).toBeTruthy();
+    // The student is checked first, so the plans aren't loaded for the wrong one.
+    expect(backend.requests.slice(before)).toEqual(['GET /api/me']);
+  });
+
+  it('goes to the login page when the student logged out in another tab', async () => {
+    const backend = fakeBackend({ saved });
+    renderAppAt('/');
+    await screen.findByRole('heading', { name: 'My Plan' });
+    backend.endSession();
+    comeBack();
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeTruthy();
+    expect(screen.getByText(/You were logged out because your session ended/)).toBeTruthy();
+  });
+
+  it('locks quarters confirmed in another tab', async () => {
+    const backend = fakeBackend({ saved });
+    renderAppAt('/');
+    const fall = within(await screen.findByRole('region', { name: 'Year 1' }));
+    expect(await fall.findByRole('button', { name: 'Remove CSCI 10 from Year 1 Fall' })).toBeTruthy();
+    backend.setConfirmedThrough(0);
+    comeBack();
+    await waitFor(() => expect(fall.queryByRole('button', { name: 'Remove CSCI 10 from Year 1 Fall' })).toBeNull());
+    expect(screen.getByRole('heading', { name: 'My Plan' })).toBeTruthy();
+  });
+
+  it('stays on the plan and reloads the plan list when the same student is still logged in', async () => {
+    const backend = fakeBackend({ saved });
+    renderAppAt('/');
+    await screen.findByRole('heading', { name: 'My Plan' });
+    const before = backend.requests.length;
+    comeBack();
+    await waitFor(() => expect(backend.requests.slice(before)).toEqual(['GET /api/me', 'GET /api/me/plans']));
+    expect(screen.getByRole('heading', { name: 'My Plan' })).toBeTruthy();
   });
 });
