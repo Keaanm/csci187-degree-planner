@@ -169,7 +169,7 @@ One plan. Quarters are numbered 0 to 11 (0 = Year 1 Fall, 11 = Year 4 Spring). `
     { "code": "CSCI 60", "quarter": 1, "status": "planned" }
   ],
   "credits": [
-    { "kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": 2 }
+    { "kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": 19 }
   ]
 }
 ```
@@ -186,7 +186,7 @@ Saves the whole plan, replacing every course saved before. `credits` is optional
     { "code": "CSCI 10", "quarter": 0, "status": "completed" }
   ],
   "credits": [
-    { "kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": 2 }
+    { "kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": 19 }
   ]
 }
 ```
@@ -213,9 +213,9 @@ Each credit is:
 - `kind`: `"core"`, `"elective"`, `"ap"`, `"transfer"` or `"abroad"`.
 - `description`: what it is, like "AP Calculus BC". Trimmed, 1 to 100 characters, with no control characters (the same as a plan name).
 - `units`: an integer from 1 to 60.
-- `requirementId`: the requirement it counts toward (an id from `GET /api/requirements`), or `null`. It can be left out, which means `null`.
+- `requirementId`: the University Core requirement it counts toward (an id from `GET /api/requirements` whose program has `kind` `"core"`), or `null`. It can be left out, which means `null`.
 
-**400** for any credit not in this shape, a `requirementId` that isn't a requirement, or more than 100 credits. Each credit counts as one course toward its requirement, so one credit meets a Core area. A Pathway also needs its credits to add up to its `units`. Counting credits toward requirements and the 175 units is up to the frontend.
+**400** for any credit not in this shape, a `requirementId` that isn't a requirement (`"Requirement 99 doesn't exist"`), one that isn't a University Core requirement (`"\"requirementId\" must be a University Core requirement"`), or more than 100 credits. Each credit counts as one course toward its requirement, so one credit meets a Core area. A Pathway also needs its credits to add up to its `units`. Counting credits toward requirements and the 175 units is up to the frontend.
 
 `GET` and `PUT /api/me/plan` (a student's first plan, with no id in the URL) were removed once the frontend moved to these routes.
 

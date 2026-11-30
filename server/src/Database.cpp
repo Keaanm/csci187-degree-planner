@@ -871,12 +871,19 @@ SavedPlan Database::savePlan(int studentId, int planId, const std::vector<PlanRo
   }
   checkAttempts(rows);
   if (credits) {
-    Statement findRequirement(db_, "SELECT 1 FROM degree_requirement WHERE requirement_id = ?");
+    // Only a Core requirement: Core courses aren't in our catalog, so credit is the only way
+    // to meet them. A credit toward a course-list requirement names the course instead.
+    Statement findRequirement(db_, R"sql(
+      SELECT p.kind FROM degree_requirement r JOIN program p ON p.program_id = r.program_id
+      WHERE r.requirement_id = ?)sql");
     for (const auto& credit : *credits) {
       if (!credit.requirementId) continue;
       findRequirement.bind(1, *credit.requirementId);
       if (!findRequirement.step()) {
         throw BadRequest("Requirement " + std::to_string(*credit.requirementId) + " doesn't exist");
+      }
+      if (findRequirement.textAt(0) != "core") {
+        throw BadRequest("\"requirementId\" must be a University Core requirement");
       }
       findRequirement.reset();
     }

@@ -62,7 +62,7 @@ struct PlanCredit {
   std::string kind;  // "core", "elective", "ap", "transfer" or "abroad"
   std::string description;
   int units;  // 1 to 60
-  std::optional<int> requirementId;  // the requirement it counts toward, if any
+  std::optional<int> requirementId;  // the University Core requirement it counts toward, if any
 };
 
 struct PlanRow {
@@ -91,7 +91,7 @@ class Database {
   nlohmann::json programs();
   // Replaces every course in one of the student's plans. Throws NotFound if it isn't theirs.
   // With credits, also replaces all of the plan's other credit; without, leaves it as it is.
-  // Throws BadRequest for a credit whose requirementId isn't a requirement, or for a change
+  // Throws BadRequest for a credit whose requirementId isn't a Core requirement, or for a change
   // to a confirmed quarter's courses (only their results can change).
   SavedPlan savePlan(int studentId, int planId, const std::vector<PlanRow>& rows,
                      const std::optional<std::vector<PlanCredit>>& credits = std::nullopt);

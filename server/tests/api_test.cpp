@@ -645,18 +645,18 @@ int main() {
     // Saved credits come back in the order they were sent. requirementId is optional and
     // defaults to null; descriptions are trimmed.
     json credits = json::parse(R"([
-      {"kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": 2},
+      {"kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": 19},
       {"kind": "transfer", "description": "  English 1A at De Anza  ", "units": 4},
       {"kind": "abroad", "description": "Semester in Rome", "units": 12, "requirementId": null},
-      {"kind": "core", "description": "Core: Cultures & Ideas", "units": 4, "requirementId": 3},
+      {"kind": "core", "description": "Core: Cultures & Ideas", "units": 4, "requirementId": 16},
       {"kind": "elective", "description": "Elective units", "units": 60, "requirementId": null}
     ])");
     CHECK(status(putJson(*rosa, planId, {{"courses", courses}, {"credits", credits}})) == 200);
     json expected = json::parse(R"([
-      {"kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": 2},
+      {"kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": 19},
       {"kind": "transfer", "description": "English 1A at De Anza", "units": 4, "requirementId": null},
       {"kind": "abroad", "description": "Semester in Rome", "units": 12, "requirementId": null},
-      {"kind": "core", "description": "Core: Cultures & Ideas", "units": 4, "requirementId": 3},
+      {"kind": "core", "description": "Core: Cultures & Ideas", "units": 4, "requirementId": 16},
       {"kind": "elective", "description": "Elective units", "units": 60, "requirementId": null}
     ])");
     json saved = body(rosa->Get(url(planId)));
@@ -728,6 +728,14 @@ int main() {
                                                           "requirementId": 18446744073709551615}]})", "application/json");
     CHECK(status(huge) == 400);
     CHECK(body(huge)["error"] == "Requirement 18446744073709551615 doesn't exist");
+    // Only a University Core requirement: a credit toward a course list names the course
+    // instead (courseCode). 2 is the major's Mathematics, 7 a Software emphasis elective.
+    for (int notCore : {1, 2, 7, 13}) {
+      json credit = {{"kind", "ap"}, {"description", "AP Calculus BC"}, {"units", 8}, {"requirementId", notCore}};
+      auto res = putJson(*rosa, planId, {{"courses", json::array()}, {"credits", {credit}}});
+      CHECK(status(res) == 400);
+      CHECK(body(res)["error"] == "\"requirementId\" must be a University Core requirement");
+    }
     longDescription["description"] = std::string(100, 'x');  // exactly 100 is fine (checked on the copy)
     CHECK(status(putJson(*rosa, copyId, {{"courses", json::array()}, {"credits", {longDescription}}})) == 200);
     json tooMany = json::array();
@@ -1144,7 +1152,7 @@ int main() {
       int studentId = first.createStudent("carol@scu.edu", auth::hashPassword("correct horse"), 2024);
       first.createSession("carols-token", studentId, 60);
       first.savePlan(studentId, firstPlanId(first, studentId), {{"CSCI 10", 0, "completed"}, {"CSCI 60", 1, "planned"}},
-                     std::vector<PlanCredit>{{"ap", "AP Calculus BC", 8, 2}});
+                     std::vector<PlanCredit>{{"ap", "AP Calculus BC", 8, 19}});
       first.sharePlan(studentId, firstPlanId(first, studentId), std::string(64, 'c'));
     }
     Database second(path.string());
@@ -1160,7 +1168,7 @@ int main() {
     ])"));
     // Its other credit too.
     CHECK(plan && (*plan)["credits"] == json::parse(R"([
-      {"kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": 2}
+      {"kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": 19}
     ])"));
     // And its share link.
     CHECK(second.plans(login->studentId)[0]["shared"] == true);
