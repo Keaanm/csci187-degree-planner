@@ -247,13 +247,16 @@ describe('confirming results', () => {
       saved: { lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 0, status: 'completed' }] },
     });
     renderPlan(SUMMER_2026);
-    const toggle = await screen.findByRole('button', { name: 'Year 1, confirmed' });
+    // The fold is a button inside the year's heading, so the heading is still a heading.
+    const toggle = within(await screen.findByRole('heading', { level: 2, name: /^Year 1/ })).getByRole('button', {
+      name: 'Year 1 Confirmed · 5 units',
+    });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(within(year(1)).getByText('Confirmed · 5 units')).toBeTruthy();
     expect(within(year(1)).queryByText('CSCI 10')).toBeNull();
     fireEvent.click(toggle);
     expect(within(year(1)).getByRole('button', { name: 'CSCI 10 status: Completed' })).toBeTruthy();
     // A year that isn't confirmed has no fold.
-    expect(screen.queryByRole('button', { name: 'Year 2, confirmed' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Year 2/ })).toBeNull();
   });
 });

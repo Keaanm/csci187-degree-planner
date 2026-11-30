@@ -98,7 +98,7 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
           </div>
         )}
         {warning && (
-          <p className="mt-1 flex gap-1 text-xs text-amber-700 dark:text-amber-500" role="alert">
+          <p className="mt-1 flex gap-1 text-xs text-amber-700 dark:text-amber-500">
             <TriangleAlert className="size-3.5 shrink-0" />
             Take {warning.missing.map((group) => group.join(' or ')).join(', and ')} in an earlier quarter first
           </p>

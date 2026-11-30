@@ -151,6 +151,26 @@ describe('accounts', () => {
     expect(backend.posts).toEqual([]);
   });
 
+  it('moves focus to the first field with a problem', async () => {
+    fakeBackend({ loggedIn: false });
+    renderAppAt('/signup');
+    await screen.findByRole('heading', { name: 'Create an account' });
+    type('Email', 'ben@scu.edu');
+    submit('Create account');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Password')));
+    type('Password', 'a long password');
+    submit('Create account');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('First quarter at SCU')));
+  });
+
+  it('moves focus to the first empty log-in field', async () => {
+    fakeBackend({ loggedIn: false });
+    renderAppAt('/login');
+    await screen.findByRole('heading', { name: 'Log in' });
+    submit('Log in');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Email')));
+  });
+
   it('asks for the start quarter before sending a sign-up', async () => {
     const backend = fakeBackend({ loggedIn: false });
     renderAppAt('/signup');

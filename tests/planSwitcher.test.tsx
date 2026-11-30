@@ -191,9 +191,12 @@ describe('making plans', () => {
     renderSwitcher();
     await planButton();
     await planAction('New plan…');
+    // Clicking a button focuses it, as in a browser.
+    within(await dialog()).getByRole('button', { name: 'Make plan' }).focus();
     click('Make plan', await dialog());
     expect(await screen.findByText('Give the plan a name')).toBeTruthy();
     expect(backend.posts).toEqual([]);
+    await waitFor(async () => expect(document.activeElement).toBe(within(await dialog()).getByLabelText('Name')));
   });
 });
 

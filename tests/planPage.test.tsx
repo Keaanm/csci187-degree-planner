@@ -146,7 +146,9 @@ describe('plan page', () => {
       ],
     });
     const course = (await screen.findByRole('button', { name: 'CSCI 60 status: Planned' })).closest('li') as HTMLElement;
-    expect(within(course).getByRole('alert').textContent).toBe('Take CSCI 10 in an earlier quarter first');
+    expect(within(course).getByText('Take CSCI 10 in an earlier quarter first')).toBeTruthy();
+    // Not an alert: every warning would be read out as soon as the page loads.
+    expect(within(course).queryByRole('alert')).toBeNull();
   });
 
   it('sums units completed, planned and still to go, out of the 175 to graduate', async () => {

@@ -16,36 +16,41 @@ export default function YearRow({ year }: { year: number }) {
   const [open, setOpen] = useState(!confirmed);
   const warnings = plan.prerequisiteWarnings();
   const units = quarters.reduce((sum, q) => sum + plan.unitsIn(q), 0);
-  const heading = (
-    <>
-      <h2 id={`year-${year + 1}`} className="text-lg font-semibold">
-        Year {year + 1}
-      </h2>
-      <span className="ml-auto text-sm text-muted-foreground">
-        {confirmed && 'Confirmed · '}
-        {units} units
-      </span>
-    </>
+  // The year's name labels its section; the units are extra detail in the heading.
+  const name = (
+    <span id={`year-${year + 1}`} className="text-lg font-semibold">
+      Year {year + 1}
+    </span>
+  );
+  const detail = (
+    <span className="ml-auto text-sm font-normal text-muted-foreground">
+      {confirmed && 'Confirmed · '}
+      {units} units
+    </span>
   );
 
   return (
     <section aria-labelledby={`year-${year + 1}`} className="space-y-2">
       {confirmed ? (
         <Collapsible open={open} onOpenChange={setOpen} className="space-y-2">
-          <CollapsibleTrigger
-            className="flex w-full items-center gap-1.5 rounded-sm text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-            aria-label={`Year ${year + 1}, confirmed`}
-          >
-            <ChevronRight className={`size-4 text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`} />
-            {heading}
-          </CollapsibleTrigger>
+          {/* The button goes inside the heading, so it's still a heading to screen readers. */}
+          <h2>
+            <CollapsibleTrigger className="flex w-full items-baseline gap-1.5 rounded-sm text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+              <ChevronRight
+                className={`size-4 shrink-0 self-center text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`}
+              />
+              {name} {detail}
+            </CollapsibleTrigger>
+          </h2>
           <CollapsibleContent>
             <Quarters quarters={quarters} warnings={warnings} />
           </CollapsibleContent>
         </Collapsible>
       ) : (
         <>
-          <div className="flex items-baseline">{heading}</div>
+          <h2 className="flex items-baseline">
+            {name} {detail}
+          </h2>
           <Quarters quarters={quarters} warnings={warnings} />
         </>
       )}
