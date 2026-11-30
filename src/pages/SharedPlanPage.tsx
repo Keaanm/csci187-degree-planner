@@ -63,7 +63,7 @@ function SharedPlan({ plan, name, programId, startYear, lastSaved }: SharedPlanD
         <h1 className="text-2xl font-semibold">{name}</h1>
         <p className="text-sm text-muted-foreground">
           {emphasis ? `${emphasis} emphasis` : 'No emphasis chosen'} · Started {calendarTerm(startYear, 0)}
-          {lastSaved && ` · Last saved ${new Date(lastSaved).toLocaleString()}`}
+          {lastSaved && ` · Last saved ${new Date(lastSaved).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`}
         </p>
       </div>
       <Card className="gap-3">
