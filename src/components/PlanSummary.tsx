@@ -3,6 +3,7 @@ import GraduationStatus from '@/components/GraduationStatus';
 import { Card, CardContent } from '@/components/ui/card';
 import { UNITS_TO_GRADUATE } from '@/DegreePlan';
 import { usePlan } from '@/PlanContext';
+import { usePlans } from '@/PlansContext';
 import { useMe, usePlanRequirements } from '@/queries';
 
 // Am I on track? The headline says what's left, and one bar shows units out of the 175
@@ -11,6 +12,7 @@ import { useMe, usePlanRequirements } from '@/queries';
 export default function PlanSummary() {
   const requirements = usePlanRequirements();
   const { plan } = usePlan();
+  const { openPlan } = usePlans();
   const student = useMe();
   const completed = plan.graduationUnits(true);
   const planned = plan.graduationUnits() - completed;
@@ -21,7 +23,12 @@ export default function PlanSummary() {
   return (
     <Card className="gap-3 py-4">
       <CardContent className="space-y-3">
-        <GraduationStatus plan={plan} requirements={requirements} startYear={student?.startYear ?? null} />
+        <GraduationStatus
+          plan={plan}
+          requirements={requirements}
+          startYear={student?.startYear ?? null}
+          hasEmphasis={openPlan.programId !== null}
+        />
         <div
           className="flex h-2.5 overflow-hidden rounded-full bg-muted"
           role="img"

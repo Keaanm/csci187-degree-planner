@@ -68,7 +68,13 @@ function SharedPlan({ plan, name, programId, startYear, lastSaved }: SharedPlanD
       </div>
       <Card className="gap-3">
         <CardContent className="space-y-2">
-          <GraduationStatus plan={plan} requirements={requirements} startYear={startYear} own={false} />
+          <GraduationStatus
+            plan={plan}
+            requirements={requirements}
+            startYear={startYear}
+            hasEmphasis={programId !== null}
+            own={false}
+          />
           <p className="text-sm">
             {progress.filter((p) => p.state === 'completed').length} of {progress.length} requirements completed,{' '}
             {progress.filter((p) => p.state === 'planned').length} more covered by the plan

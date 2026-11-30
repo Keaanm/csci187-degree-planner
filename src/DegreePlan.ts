@@ -183,7 +183,9 @@ export class DegreePlan {
 
   // Whether the plan meets every requirement and UNITS_TO_GRADUATE: 'completed' when the
   // completed courses and other credit do, 'planned' when the whole plan does, or null.
-  graduation(requirements: readonly DegreeRequirement[]): 'completed' | 'planned' | null {
+  // The B.S. needs an emphasis, so without one (`hasEmphasis` false) it's never met.
+  graduation(requirements: readonly DegreeRequirement[], hasEmphasis = true): 'completed' | 'planned' | null {
+    if (!hasEmphasis) return null;
     const progress = this.requirementProgress(requirements);
     if (progress.every((p) => p.state === 'completed') && this.graduationUnits(true) >= UNITS_TO_GRADUATE) {
       return 'completed';
