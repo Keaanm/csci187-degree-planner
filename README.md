@@ -83,6 +83,20 @@ Everything for the final project is in [`docs/`](docs):
 | [Demo video](docs/demo-video.md) | A 5-minute walkthrough |
 | [API.md](API.md) | Every backend route, its errors, and the database tables |
 
+## Feedback we acted on
+
+| Feedback | What we changed |
+| --- | --- |
+| README: long, dense paragraphs; key details hard to find | Short sections, tables and lists, with every deliverable linked from [Documentation](#documentation) |
+| Units "out of 175" assumed University Core credit that wasn't built yet | The Core and other credit are built now, so 175 is the real total (specs 15, 16) |
+| The 18-unit error stayed after removing a course | Removing a course clears it (tested in `tests/planPage.test.tsx`) |
+| "Save plan" sat in the top bar and looked like it applied to every page | The plan saves itself; its status sits next to the plan's name (spec 4) |
+| Requirements weren't visible while filling in the plan | The requirements panel sits beside the plan and stays in view while the plan scrolls |
+| Students don't always pass, so don't mark a year completed by date alone | Once a quarter ends, the student confirms what they passed; a failed course can be retaken (specs 13, 14) |
+| CRC: add looking up courses, which requirements a course satisfies, saving the plan, and a class for course data | `Catalog` holds the course data and does the lookups; `DegreePlan` saves and loads the plan |
+| Peer review: keep "what if" plans clearly separate | Several named plans, made, copied, renamed and switched from one plan menu (spec 11) |
+| MVP: use a SQL database, not the browser's storage | Everything is saved in SQLite by the C++ backend |
+
 ## Design
 
 ![CRC diagram](docs/crc-diagram-v6.png)
