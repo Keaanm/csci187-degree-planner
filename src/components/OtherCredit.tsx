@@ -31,6 +31,10 @@ import { useCourses, usePlanRequirements } from '@/queries';
 import { TOUCH_TARGET } from '@/touchTarget';
 import { useFocusFirstInvalid } from '@/useFocusFirstInvalid';
 
+// Credits shown before "Show all": enough to see what's there without pushing the 4-year
+// plan far down the page (a student with their whole University Core has 20 or more).
+const SHOWN_AT_FIRST = 4;
+
 // The open plan's requirements that credit can count toward by id: the University Core's.
 function useCoreRequirements() {
   return usePlanRequirements().filter((r) => r.takesCredit && r.requirementId !== null);
@@ -44,6 +48,9 @@ export default function OtherCredit() {
   const [adding, setAdding] = useState(false);
   // The credit being removed, asked about first: what the student typed would be lost.
   const [removing, setRemoving] = useState<number | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const shown = showAll ? plan.credits : plan.credits.slice(0, SHOWN_AT_FIRST);
+  const hidden = plan.credits.length - shown.length;
   const full = plan.credits.length >= MAX_CREDITS;
 
   return (
@@ -71,7 +78,7 @@ export default function OtherCredit() {
           <p className="text-sm text-muted-foreground">No other credit yet.</p>
         ) : (
           <ul className="grid gap-1.5 sm:grid-cols-2">
-            {plan.credits.map((credit, i) => {
+            {shown.map((credit, i) => {
               // Looked up in the open plan's requirements, so it never names one the plan doesn't check.
               const toward = core.find((r) => r.requirementId === credit.requirementId);
               return (
@@ -96,6 +103,11 @@ export default function OtherCredit() {
               );
             })}
           </ul>
+        )}
+        {plan.credits.length > SHOWN_AT_FIRST && (
+          <Button variant="link" size="sm" className="mt-2 h-auto p-0" onClick={() => setShowAll(!showAll)}>
+            {showAll ? 'Show fewer' : `Show all ${plan.credits.length} credits (${hidden} more)`}
+          </Button>
         )}
         {adding && <CreditDialog onClose={() => setAdding(false)} />}
         <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>

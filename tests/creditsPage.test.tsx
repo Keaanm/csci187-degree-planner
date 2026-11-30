@@ -127,6 +127,24 @@ describe('other credit', () => {
     await waitFor(() => expect(document.activeElement).toBe(units));
   });
 
+  it('shows the first 4 credits, and the rest on "Show all", so the plan stays near the top', async () => {
+    const credits = ['A', 'B', 'C', 'D', 'E', 'F'].map((name) => ({
+      kind: 'elective' as const,
+      description: `Elective ${name}`,
+      units: 4,
+      requirementId: null,
+      courseCode: null,
+    }));
+    renderPage({ lastSaved: '2026-11-01T18:00:00.000Z', courses: [], credits });
+    expect(await screen.findByText('Elective D')).toBeTruthy();
+    expect(screen.queryByText('Elective E')).toBeNull();
+    expect(screen.getByText(/24 units in all/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 6 credits (2 more)' }));
+    expect(screen.getByText('Elective F')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer' }));
+    expect(screen.queryByText('Elective E')).toBeNull();
+  });
+
   it('only offers University Core requirements to count toward', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Add credit' }));
