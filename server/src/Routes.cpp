@@ -306,15 +306,8 @@ std::optional<json> meBody(Database& db, int studentId) {
   return student;
 }
 
-}  // namespace
-
-// The largest request body the server reads. A whole plan is a few kilobytes; without a
-// limit httplib reads any size into memory, so one request could use it all up.
-constexpr size_t kMaxBodyBytes = 1 << 20;
-
-void registerRoutes(httplib::Server& server, Database& db) {
-  server.set_payload_max_length(kMaxBodyBytes);
-
+// Courses, requirements and programs: the catalog, readable without a login.
+void registerCatalogRoutes(httplib::Server& server, Database& db) {
   server.Get("/api/courses", [&db](const httplib::Request&, httplib::Response& res) {
     sendJson(res, db.courses());
   });
@@ -328,7 +321,10 @@ void registerRoutes(httplib::Server& server, Database& db) {
   server.Get("/api/programs", [&db](const httplib::Request&, httplib::Response& res) {
     sendJson(res, db.programs());
   });
+}
 
+// Sign-up, login and logout.
+void registerAuthRoutes(httplib::Server& server, Database& db) {
   // Creates an account and logs it in.
   server.Post("/api/signup", [&db](const httplib::Request& req, httplib::Response& res) {
     try {
@@ -383,7 +379,10 @@ void registerRoutes(httplib::Server& server, Database& db) {
     setSessionCookie(res, "", 0);
     res.status = 204;
   });
+}
 
+// The logged-in student, and confirming finished quarters.
+void registerMeRoutes(httplib::Server& server, Database& db) {
   server.Get("/api/me", [&db](const httplib::Request& req, httplib::Response& res) {
     int studentId;
     if (!currentStudent(db, req, res, studentId)) return;
@@ -420,11 +419,12 @@ void registerRoutes(httplib::Server& server, Database& db) {
       sendError(res, 404, e.what());
     }
   });
+}
 
-  // ---- Several plans ----
-  // Every route needs a login. A plan id that isn't one of the student's plans is a 404,
-  // so a student can't find out which plan ids exist.
-
+// Several plans: list, create, rename, delete, load and save (courses and credits).
+// Every route needs a login. A plan id that isn't one of the student's plans is a 404,
+// so a student can't find out which plan ids exist.
+void registerPlanRoutes(httplib::Server& server, Database& db) {
   server.Get("/api/me/plans", [&db](const httplib::Request& req, httplib::Response& res) {
     int studentId;
     if (!currentStudent(db, req, res, studentId)) return;
@@ -517,9 +517,10 @@ void registerRoutes(httplib::Server& server, Database& db) {
       sendError(res, 404, e.what());
     }
   });
+}
 
-  // ---- Share link ----
-
+// A plan's read-only share link.
+void registerShareRoutes(httplib::Server& server, Database& db) {
   // Turns on the plan's read-only link. Sharing again returns the same token. It has no body,
   // so unlike the other POSTs it doesn't need a JSON Content-Type (logout doesn't either).
   // A form on another site can't use it: SameSite=Lax keeps the session cookie off
@@ -555,7 +556,10 @@ void registerRoutes(httplib::Server& server, Database& db) {
     res.set_header("Cache-Control", "no-store");
     sendJson(res, *plan);
   });
+}
 
+// JSON bodies for errors, so the frontend always gets { error }.
+void registerErrorHandlers(httplib::Server& server) {
   // Anything that throws (e.g. a database error) becomes a 500 instead of crashing the server.
   server.set_exception_handler([](const httplib::Request& req, httplib::Response& res, std::exception_ptr ep) {
     std::string message = "Internal server error";
@@ -574,4 +578,20 @@ void registerRoutes(httplib::Server& server, Database& db) {
     if (res.status == 413) return sendError(res, 413, "Request body is too large");
     sendError(res, res.status, "Error");
   });
+}
+
+}  // namespace
+
+// The largest request body the server reads. A whole plan is a few kilobytes; without a
+// limit httplib reads any size into memory, so one request could use it all up.
+constexpr size_t kMaxBodyBytes = 1 << 20;
+
+void registerRoutes(httplib::Server& server, Database& db) {
+  server.set_payload_max_length(kMaxBodyBytes);
+  registerCatalogRoutes(server, db);
+  registerAuthRoutes(server, db);
+  registerMeRoutes(server, db);
+  registerPlanRoutes(server, db);
+  registerShareRoutes(server, db);
+  registerErrorHandlers(server);
 }
