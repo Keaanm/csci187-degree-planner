@@ -85,7 +85,8 @@ class Database {
   nlohmann::json programs();
   // Replaces every course in one of the student's plans. Throws NotFound if it isn't theirs.
   // With credits, also replaces all of the plan's other credit; without, leaves it as it is.
-  // Throws BadRequest for a credit whose requirementId isn't a requirement.
+  // Throws BadRequest for a credit whose requirementId isn't a requirement, or for a change
+  // to a confirmed quarter's courses (only their results can change).
   SavedPlan savePlan(int studentId, int planId, const std::vector<PlanRow>& rows,
                      const std::optional<std::vector<PlanCredit>>& credits = std::nullopt);
 
@@ -152,6 +153,10 @@ class Database {
   bool ownsPlan(int studentId, int planId);
   nlohmann::json planSummary(int planId);
   nlohmann::json planWithCourses(int planId);
+  // Throws BadRequest if rows add, remove or move a course in a quarter the student has
+  // confirmed, or leave one there "planned".
+  void checkConfirmedQuarters(int studentId, int planId, const std::vector<PlanRow>& rows,
+                              const std::vector<int>& courseIds);
   void checkEmphasis(std::optional<int> programId);
 
   sqlite3* db_ = nullptr;

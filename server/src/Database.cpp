@@ -764,6 +764,46 @@ void Database::deletePlan(int studentId, int planId) {
   remove.run();
 }
 
+// The past is the same in every plan (confirmQuarters copies it into all of them), so a
+// save can't change which courses a confirmed quarter has, only their results. "Change
+// results" PUTs new results right before PATCH /api/me, so those must stay allowed.
+// courseIds[i] is rows[i]'s course.
+void Database::checkConfirmedQuarters(int studentId, int planId, const std::vector<PlanRow>& rows,
+                                      const std::vector<int>& courseIds) {
+  Statement confirmed(db_, "SELECT confirmed_through FROM student WHERE student_id = ?");
+  confirmed.bind(1, studentId);
+  if (!confirmed.step() || confirmed.isNull(0)) return;
+  int through = confirmed.intAt(0);
+
+  // (quarter, course_id) of every course in a confirmed quarter, sent and stored.
+  std::set<std::pair<int, int>> sent;
+  for (size_t i = 0; i < rows.size(); ++i) {
+    if (rows[i].quarter <= through) sent.insert({rows[i].quarter, courseIds[i]});
+  }
+  std::set<std::pair<int, int>> stored;
+  Statement find(db_, "SELECT quarter, course_id FROM plan_course WHERE plan_id = ? AND quarter <= ?");
+  find.bind(1, planId).bind(2, through);
+  while (find.step()) stored.insert({find.intAt(0), find.intAt(1)});
+
+  for (int quarter = 0; quarter <= through; ++quarter) {
+    auto inQuarter = [quarter](const std::set<std::pair<int, int>>& all) {
+      std::set<int> courses;
+      for (const auto& [q, course] : all) {
+        if (q == quarter) courses.insert(course);
+      }
+      return courses;
+    };
+    if (inQuarter(sent) != inQuarter(stored)) {
+      throw BadRequest(quarterLabel(quarter) + " is confirmed: only its results can change");
+    }
+  }
+  for (const auto& row : rows) {
+    if (row.quarter <= through && row.status == "planned") {
+      throw BadRequest(row.code + " in " + quarterLabel(row.quarter) + " needs a result: completed or failed");
+    }
+  }
+}
+
 SavedPlan Database::savePlan(int studentId, int planId, const std::vector<PlanRow>& rows,
                              const std::optional<std::vector<PlanCredit>>& credits) {
   std::lock_guard<std::mutex> lock(mutex_);
@@ -799,6 +839,7 @@ SavedPlan Database::savePlan(int studentId, int planId, const std::vector<PlanRo
   exec("BEGIN");
   try {
     if (!ownsPlan(studentId, planId)) throw NotFound("Plan not found");
+    checkConfirmedQuarters(studentId, planId, rows, courseIds);
     Statement touch(db_, "UPDATE degree_plan SET last_saved = ? WHERE plan_id = ?");
     touch.bind(1, lastSaved).bind(2, planId);
     touch.run();

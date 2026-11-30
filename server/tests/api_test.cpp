@@ -856,8 +856,11 @@ int main() {
     CHECK(body(quinn->Get("/api/me"))["confirmedThrough"] == 1);
     CHECK(body(quinn->Get(abroadUrl)) == abroad);
 
-    // Once "Abroad" drops it, the confirmation goes through.
-    CHECK(status(quinn->Put(abroadUrl, R"({"courses": []})", "application/json")) == 200);
+    // Once "Abroad" drops it (keeping its confirmed quarters, which can't change), the
+    // confirmation goes through.
+    json abroadPast = abroad["courses"];
+    abroadPast.erase(abroadPast.end() - 1);  // CSCI 62 in Year 3 Fall
+    CHECK(status(quinn->Put(abroadUrl, json{{"courses", abroadPast}}.dump(), "application/json")) == 200);
     CHECK(status(patchMe(*quinn, {{"confirmedThrough", 2}, {"planId", mainId}})) == 200);
     CHECK(body(quinn->Get(abroadUrl))["courses"].size() == 5);
 
@@ -885,6 +888,70 @@ int main() {
     CHECK(status(early) == 400);
     CHECK(body(early)["error"] == "Year 1 Fall hasn't ended yet");
     CHECK(body(rex->Get("/api/me"))["confirmedThrough"].is_null());
+  }
+
+  // A confirmed quarter keeps its courses: a PUT can change their results (completed or
+  // failed, which "Change results" does before PATCH /api/me), but can't add, remove or move
+  // a course there, or make one "planned" again. Later quarters are unaffected.
+  {
+    auto uma = newStudent("uma@scu.edu");
+    int planId = body(uma->Get("/api/me/plans"))[0].value("planId", 0);
+    const std::string url = "/api/me/plans/" + std::to_string(planId);
+    auto save = [&](const char* courses) {
+      return uma->Put(url, std::string(R"({"courses": )") + courses + "}", "application/json");
+    };
+    CHECK(status(save(R"([
+      {"code": "CSCI 10", "quarter": 0, "status": "completed"},
+      {"code": "MATH 11", "quarter": 0, "status": "failed"},
+      {"code": "CSCI 60", "quarter": 1, "status": "completed"},
+      {"code": "CSCI 61", "quarter": 3, "status": "planned"}
+    ])")) == 200);
+    CHECK(status(uma->Patch("/api/me", json{{"confirmedThrough", 1}, {"planId", planId}}.dump(), "application/json")) == 200);
+    json confirmed = body(uma->Get(url));
+
+    const char* changesPast[] = {
+        // Adds CHEM 11 to Year 1 Fall.
+        R"([{"code": "CSCI 10", "quarter": 0, "status": "completed"}, {"code": "MATH 11", "quarter": 0, "status": "failed"},
+            {"code": "CHEM 11", "quarter": 0, "status": "completed"}, {"code": "CSCI 60", "quarter": 1, "status": "completed"}])",
+        // Removes MATH 11 from Year 1 Fall.
+        R"([{"code": "CSCI 10", "quarter": 0, "status": "completed"}, {"code": "CSCI 60", "quarter": 1, "status": "completed"}])",
+        // Moves CSCI 60 from Year 1 Winter to Year 1 Fall.
+        R"([{"code": "CSCI 10", "quarter": 0, "status": "completed"}, {"code": "MATH 11", "quarter": 0, "status": "failed"},
+            {"code": "CSCI 60", "quarter": 0, "status": "completed"}])",
+        // Moves CSCI 60 into a later quarter.
+        R"([{"code": "CSCI 10", "quarter": 0, "status": "completed"}, {"code": "MATH 11", "quarter": 0, "status": "failed"},
+            {"code": "CSCI 60", "quarter": 3, "status": "completed"}])",
+    };
+    for (const char* courses : changesPast) {
+      auto res = save(courses);
+      if (status(res) != 400) std::cerr << "Expected 400 for a confirmed quarter: " << courses << "\n";
+      CHECK(status(res) == 400);
+    }
+    CHECK(body(save(changesPast[0]))["error"] == "Year 1 Fall is confirmed: only its results can change");
+    CHECK(body(save(changesPast[1]))["error"] == "Year 1 Fall is confirmed: only its results can change");
+
+    // A confirmed quarter only holds results.
+    auto planned = save(R"([{"code": "CSCI 10", "quarter": 0, "status": "planned"}, {"code": "MATH 11", "quarter": 0, "status": "failed"},
+                           {"code": "CSCI 60", "quarter": 1, "status": "completed"}])");
+    CHECK(status(planned) == 400);
+    CHECK(body(planned)["error"] == "CSCI 10 in Year 1 Fall needs a result: completed or failed");
+    CHECK(body(uma->Get(url)) == confirmed);  // nothing above was saved
+
+    // Results can change both ways, in any order, and later quarters change freely.
+    CHECK(status(save(R"([
+      {"code": "CSCI 60", "quarter": 1, "status": "failed"},
+      {"code": "MATH 11", "quarter": 0, "status": "completed"},
+      {"code": "CSCI 10", "quarter": 0, "status": "failed"},
+      {"code": "CSCI 10", "quarter": 4, "status": "planned"},
+      {"code": "CHEM 11", "quarter": 2, "status": "planned"}
+    ])")) == 200);
+    // The retake rule still applies: CSCI 10 can't be passed in Year 1 Fall and planned again.
+    CHECK(status(save(R"([
+      {"code": "CSCI 60", "quarter": 1, "status": "failed"},
+      {"code": "MATH 11", "quarter": 0, "status": "completed"},
+      {"code": "CSCI 10", "quarter": 0, "status": "completed"},
+      {"code": "CSCI 10", "quarter": 4, "status": "planned"}
+    ])")) == 400);
   }
 
   // GET /api/programs needs no login (a shared plan's page uses it) and lists every program

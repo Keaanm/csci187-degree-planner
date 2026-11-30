@@ -199,6 +199,11 @@ Response: the plan id and the new last-saved time (ISO 8601).
 
 **400** if the body isn't in this shape. The frontend shows an error for any non-2xx response.
 
+Confirmed quarters (0 through the student's `confirmedThrough`, see `PATCH /api/me`) are the same in every plan, so a `PUT` can change only their results. For each confirmed quarter it must send exactly the courses already saved there, each `"completed"` or `"failed"`, in any order. The "Change results" dialog sends new results this way, then calls `PATCH /api/me`. Quarters after `confirmedThrough` change freely.
+
+- **400** `"Year 1 Fall is confirmed: only its results can change"` if a confirmed quarter gains, loses or moves a course.
+- **400** `"CSCI 10 in Year 1 Fall needs a result: completed or failed"` if a course in a confirmed quarter is `"planned"`.
+
 A rejected `PUT` saves nothing, neither courses nor credits.
 
 #### Other credit
