@@ -272,7 +272,13 @@ std::optional<json> meBody(Database& db, int studentId) {
 
 }  // namespace
 
+// The largest request body the server reads. A whole plan is a few kilobytes; without a
+// limit httplib reads any size into memory, so one request could use it all up.
+constexpr size_t kMaxBodyBytes = 1 << 20;
+
 void registerRoutes(httplib::Server& server, Database& db) {
+  server.set_payload_max_length(kMaxBodyBytes);
+
   server.Get("/api/courses", [&db](const httplib::Request&, httplib::Response& res) {
     sendJson(res, db.courses());
   });
@@ -530,6 +536,9 @@ void registerRoutes(httplib::Server& server, Database& db) {
   });
 
   server.set_error_handler([](const httplib::Request&, httplib::Response& res) {
-    if (res.body.empty()) sendError(res, res.status, res.status == 404 ? "Not found" : "Error");
+    if (!res.body.empty()) return;
+    if (res.status == 404) return sendError(res, 404, "Not found");
+    if (res.status == 413) return sendError(res, 413, "Request body is too large");
+    sendError(res, res.status, "Error");
   });
 }

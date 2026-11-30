@@ -4,7 +4,7 @@ CSCI 187 Group 6: Darren Hu, Henry Packer, Keaan Mirchandani, William Tran-Nguye
 
 The frontend (`src/api.ts`) calls these routes. The backend runs on **port 3001**. In development, Vite forwards every `/api/...` request to `http://localhost:3001`, so the frontend uses plain `/api/...` URLs.
 
-All bodies are JSON. Errors have the body `{ "error": "<message>" }`: **400** for bad input, **401** when the route needs a login and there isn't a valid session, **404** for an unknown route, **409** for an email that already has an account, and **500** for a server error. Courses are identified by their `code` (for example `"CSCI 61"`) in the API, even though the database uses `course_id` as the key.
+All bodies are JSON. Errors have the body `{ "error": "<message>" }`: **400** for bad input, **401** when the route needs a login and there isn't a valid session, **404** for an unknown route, **409** for an email that already has an account, **413** `"Request body is too large"` for a body over 1 MB (1,048,576 bytes; the server doesn't read it), and **500** `"Internal server error"` for a server error. Courses are identified by their `code` (for example `"CSCI 61"`) in the API, even though the database uses `course_id` as the key.
 
 ## `GET /api/courses`
 

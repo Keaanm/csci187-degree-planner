@@ -840,6 +840,15 @@ int main() {
     CHECK(body(res)["error"] == "Not found");
   }
 
+  // A body over 1 MB is a 413, before the server reads or parses it.
+  {
+    auto res = client.Post("/api/login", std::string((1 << 20) + 1, 'x'), "application/json");
+    CHECK(status(res) == 413);
+    CHECK(body(res)["error"] == "Request body is too large");
+    // Exactly 1 MB is read (and here rejected as bad JSON).
+    CHECK(status(client.Post("/api/login", std::string(1 << 20, 'x'), "application/json")) == 400);
+  }
+
   // Reseeding keeps saved plans.
   {
     db.seed(DEFAULT_DATA_DIR);
