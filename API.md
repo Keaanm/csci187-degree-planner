@@ -178,7 +178,7 @@ One plan. Quarters are numbered 0 to 11 (0 = Year 1 Fall, 11 = Year 4 Spring). `
 
 ### `PUT /api/me/plans/:planId`
 
-Saves the whole plan, replacing every course saved before. `credits` is optional: with it, the plan's other credit is replaced too (`[]` removes it all); without it, the saved credits stay as they are. The app doesn't send credits yet, so saving courses never loses them.
+Saves the whole plan, replacing every course saved before. `credits` is optional: with it, the plan's other credit is replaced too (`[]` removes it all); without it, the saved credits stay as they are. The app always sends them.
 
 ```json
 {
