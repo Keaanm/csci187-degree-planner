@@ -141,6 +141,16 @@ json parseObject(const httplib::Request& req) {
   return parsed;
 }
 
+// A JSON integer as 64 bits, for range checks before narrowing to int. nlohmann keeps an
+// integer from 2^63 up as unsigned, and get<int64_t> would wrap it to a negative number, so
+// it becomes INT64_MAX instead, which every range check rejects.
+std::int64_t integerOf(const json& value) {
+  if (value.is_number_unsigned() && value.get<std::uint64_t>() > static_cast<std::uint64_t>(INT64_MAX)) {
+    return INT64_MAX;
+  }
+  return value.get<std::int64_t>();
+}
+
 Credentials parseCredentials(const json& body) {
   if (!body.contains("email") || !body["email"].is_string()) throw BadRequest("Body needs a string \"email\"");
   if (!body.contains("password") || !body["password"].is_string()) {
@@ -183,14 +193,15 @@ PlanCredit parseCredit(const json& c) {
 
   if (!c.contains("units") || !c["units"].is_number_integer()) throw BadRequest("Each credit needs an integer \"units\"");
   // Check the range before narrowing to int, so 4294967297 isn't read as 1.
-  auto units = c["units"].get<std::int64_t>();
+  auto units = integerOf(c["units"]);
   if (units < 1 || units > 60) throw BadRequest("A credit's \"units\" must be 1 to 60");
 
   std::optional<int> requirementId;
   if (c.contains("requirementId") && !c["requirementId"].is_null()) {
     if (!c["requirementId"].is_number_integer()) throw BadRequest("\"requirementId\" must be an integer or null");
-    auto id = c["requirementId"].get<std::int64_t>();
-    if (id < 1 || id > INT32_MAX) throw BadRequest("Requirement " + std::to_string(id) + " doesn't exist");
+    auto id = integerOf(c["requirementId"]);
+    // dump() shows the number as it was sent, even one too big for 64 bits.
+    if (id < 1 || id > INT32_MAX) throw BadRequest("Requirement " + c["requirementId"].dump() + " doesn't exist");
     requirementId = static_cast<int>(id);
   }
   return {kind, description, static_cast<int>(units), requirementId};
@@ -218,7 +229,7 @@ PlanBody parsePlanBody(const std::string& body) {
     }
     if (!c.contains("status") || !c["status"].is_string()) throw BadRequest("Each course needs a string \"status\"");
     // Check the range before narrowing to int, so 4294967296 isn't read as 0.
-    auto quarter = c["quarter"].get<std::int64_t>();
+    auto quarter = integerOf(c["quarter"]);
     if (quarter < 0 || quarter > 11) throw BadRequest("\"quarter\" must be 0 to 11");
     PlanRow row{c["code"], static_cast<int>(quarter), c["status"]};
     if (row.status != "planned" && row.status != "completed" && row.status != "failed") {
@@ -259,16 +270,22 @@ std::string parsePlanName(const json& value) {
 std::optional<int> parseProgramId(const json& value) {
   if (value.is_null()) return std::nullopt;
   if (!value.is_number_integer()) throw BadRequest("\"programId\" must be an integer or null");
-  auto id = value.get<std::int64_t>();
+  auto id = integerOf(value);
   // Out of range can't be a program; 0 is never one either, so checkEmphasis rejects it.
   return (id < 1 || id > INT32_MAX) ? 0 : static_cast<int>(id);
 }
 
-// The :planId in /api/me/plans/:planId. An id too big for an int can't exist, so it's a 404.
+// The :planId in /api/me/plans/:planId (only digits, from the route's pattern). Leading
+// zeros are ignored, so 007 is plan 7. An id too big for an int can't exist, so it's a 404.
 int planIdFrom(const httplib::Request& req) {
   const std::string digits = req.matches[1];
-  if (digits.size() > 9) throw NotFound("Plan not found");
-  return std::stoi(digits);
+  size_t first = digits.find_first_not_of('0');
+  if (first == std::string::npos) throw NotFound("Plan not found");  // all zeros: plan 0
+  // More than 10 digits is over INT32_MAX; up to 10 fits in a long long.
+  if (digits.size() - first > 10) throw NotFound("Plan not found");
+  long long id = std::stoll(digits.substr(first));
+  if (id > INT32_MAX) throw NotFound("Plan not found");
+  return static_cast<int>(id);
 }
 
 // Today in the server's time zone, for deciding which quarters have ended.
@@ -330,7 +347,7 @@ void registerRoutes(httplib::Server& server, Database& db) {
       if (!body.contains("startYear") || !body["startYear"].is_number_integer()) {
         throw BadRequest("Body needs an integer \"startYear\"");
       }
-      auto startYear = body["startYear"].get<std::int64_t>();
+      auto startYear = integerOf(body["startYear"]);
       if (startYear < 2000 || startYear > 2100) throw BadRequest("\"startYear\" must be 2000 to 2100");
 
       int studentId = db.createStudent(creds.email, auth::hashPassword(creds.password), static_cast<int>(startYear));
@@ -388,12 +405,12 @@ void registerRoutes(httplib::Server& server, Database& db) {
       if (!body.contains("confirmedThrough") || !body["confirmedThrough"].is_number_integer()) {
         throw BadRequest("Body needs an integer \"confirmedThrough\"");
       }
-      auto quarter = body["confirmedThrough"].get<std::int64_t>();
+      auto quarter = integerOf(body["confirmedThrough"]);
       if (quarter < 0 || quarter > 11) throw BadRequest("\"confirmedThrough\" must be 0 to 11");
       if (!body.contains("planId") || !body["planId"].is_number_integer()) {
         throw BadRequest("Body needs an integer \"planId\"");
       }
-      auto planId = body["planId"].get<std::int64_t>();
+      auto planId = integerOf(body["planId"]);
       // An id too big for an int can't be a plan, the same as one that doesn't exist.
       if (planId < 1 || planId > INT32_MAX) throw NotFound("Plan not found");
       db.confirmQuarters(studentId, static_cast<int>(planId), static_cast<int>(quarter), serverToday());
@@ -429,7 +446,7 @@ void registerRoutes(httplib::Server& server, Database& db) {
       std::optional<int> copyFrom;
       if (body.contains("copyFrom") && !body["copyFrom"].is_null()) {
         if (!body["copyFrom"].is_number_integer()) throw BadRequest("\"copyFrom\" must be a plan id");
-        auto id = body["copyFrom"].get<std::int64_t>();
+        auto id = integerOf(body["copyFrom"]);
         if (id < 1 || id > INT32_MAX) throw NotFound("Plan not found");
         copyFrom = static_cast<int>(id);
       }

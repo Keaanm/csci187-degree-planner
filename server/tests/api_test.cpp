@@ -596,6 +596,11 @@ int main() {
     CHECK(status(alice->Get("/api/me/plans/99999")) == 404);
     CHECK(status(alice->Get("/api/me/plans/99999999999999999999")) == 404);
     CHECK(status(alice->Get("/api/me/plans/abc")) == 404);
+    CHECK(status(alice->Get("/api/me/plans/0")) == 404);
+    // Leading zeros are the same number.
+    CHECK(body(alice->Get("/api/me/plans/0000000" + std::to_string(mainId))) == mainPlan);
+    CHECK(status(alice->Get("/api/me/plans/" + std::string(30, '0') + std::to_string(mainId))) == 200);
+    CHECK(status(alice->Get("/api/me/plans/2147483648")) == 404);
 
     // DELETE removes a plan and its courses, but never the student's last plan.
     CHECK(status(alice->Delete(planUrl(copyId))) == 204);
@@ -702,6 +707,11 @@ int main() {
       CHECK(status(res) == 400);
       CHECK(body(res)["error"] == "A credit's \"description\" can't contain control characters");
     }
+    // An id too big for 64 bits isn't read as -1.
+    auto huge = rosa->Put(url(planId), R"({"courses": [], "credits": [{"kind": "ap", "description": "x", "units": 4,
+                                                          "requirementId": 18446744073709551615}]})", "application/json");
+    CHECK(status(huge) == 400);
+    CHECK(body(huge)["error"] == "Requirement 18446744073709551615 doesn't exist");
     longDescription["description"] = std::string(100, 'x');  // exactly 100 is fine (checked on the copy)
     CHECK(status(putJson(*rosa, copyId, {{"courses", json::array()}, {"credits", {longDescription}}})) == 200);
     json tooMany = json::array();

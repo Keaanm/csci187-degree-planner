@@ -126,7 +126,7 @@ Confirming an earlier quarter than before is allowed, and lowers `confirmedThrou
 
 ## Several plans
 
-A student can have several plans, for example a copy to try a "what if". Every route here needs a login (**401** without one). A plan id that isn't one of the logged-in student's plans is a **404**, the same as one that doesn't exist, so a student can't find out which plan ids exist. `POST`, `PATCH` and `PUT` need `Content-Type: application/json`, except `POST .../share`, which has no body.
+A student can have several plans, for example a copy to try a "what if". Every route here needs a login (**401** without one). A plan id that isn't one of the logged-in student's plans is a **404**, the same as one that doesn't exist, so a student can't find out which plan ids exist. `:planId` in a URL is the id in digits; leading zeros are ignored, so `/api/me/plans/007` is plan 7. `POST`, `PATCH` and `PUT` need `Content-Type: application/json`, except `POST .../share`, which has no body.
 
 ### `GET /api/me/plans`
 
