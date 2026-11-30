@@ -673,10 +673,15 @@ void Database::confirmQuarters(int studentId, int planId, int quarter, const Dat
   std::lock_guard<std::mutex> lock(mutex_);
   if (!ownsPlan(studentId, planId)) throw NotFound("Plan not found");
 
-  Statement findYear(db_, "SELECT start_year FROM student WHERE student_id = ?");
-  findYear.bind(1, studentId);
-  if (!findYear.step()) throw NotFound("Plan not found");
-  if (!hasEnded(findYear.intAt(0), quarter, today)) throw BadRequest(quarterLabel(quarter) + " hasn't ended yet");
+  Statement findStudent(db_, "SELECT start_year, confirmed_through FROM student WHERE student_id = ?");
+  findStudent.bind(1, studentId);
+  if (!findStudent.step()) throw NotFound("Plan not found");
+  if (!hasEnded(findStudent.intAt(0), quarter, today)) throw BadRequest(quarterLabel(quarter) + " hasn't ended yet");
+  // Confirming never confirms fewer quarters than before: a confirmed quarter's courses are
+  // locked in every plan. The same quarter again is fine ("Change results" re-confirms it).
+  if (!findStudent.isNull(1) && quarter < findStudent.intAt(1)) {
+    throw BadRequest(quarterLabel(findStudent.intAt(1)) + " is already confirmed; confirm through it or later");
+  }
 
   // The plan's courses in the quarters being confirmed. Each needs a result.
   auto rowsOf = [&](int id, const char* quarters) {

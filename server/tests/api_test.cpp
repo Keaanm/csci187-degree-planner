@@ -1015,6 +1015,16 @@ static void testConfirmQuarters() {
   CHECK(status(patchMe(*quinn, {{"confirmedThrough", 2}, {"planId", mainId}})) == 200);
   CHECK(body(quinn->Get(abroadUrl))["courses"].size() == 5);
 
+  // Confirming never takes a quarter back: an earlier confirmedThrough is a 400, and the
+  // same one again (what "Change results" sends) is fine.
+  auto backwards = patchMe(*quinn, {{"confirmedThrough", 1}, {"planId", mainId}});
+  CHECK(status(backwards) == 400);
+  CHECK(body(backwards)["error"] == "Year 1 Spring is already confirmed; confirm through it or later");
+  CHECK(body(quinn->Get("/api/me"))["confirmedThrough"] == 2);
+  CHECK(status(patchMe(*quinn, {{"confirmedThrough", 0}, {"planId", mainId}})) == 400);
+  CHECK(status(patchMe(*quinn, {{"confirmedThrough", 2}, {"planId", mainId}})) == 200);
+  CHECK(body(quinn->Get("/api/me"))["confirmedThrough"] == 2);
+
   // A new plan with no courses still starts with the confirmed quarters, results included,
   // and nothing after them.
   json fresh = body(quinn->Post("/api/me/plans", R"({"name": "Fresh"})", "application/json"));
@@ -1735,8 +1745,10 @@ static void testQuarterEnds() {
   CHECK(dates.confirmedThrough(studentId) == 11);
   CHECK(!canConfirm(5, {2026, 1, 1}));  // a 400 leaves the last confirmation as it was
   CHECK(dates.confirmedThrough(studentId) == 11);
-  CHECK(canConfirm(2, {2030, 1, 1}));  // confirming an earlier quarter lowers it
-  CHECK(dates.confirmedThrough(studentId) == 2);
+  CHECK(!canConfirm(2, {2030, 1, 1}));  // an earlier quarter would confirm fewer than before
+  CHECK(dates.confirmedThrough(studentId) == 11);
+  CHECK(canConfirm(11, {2030, 1, 1}));  // the same quarter again is fine
+  CHECK(dates.confirmedThrough(studentId) == 11);
 }
 
 struct Test {
