@@ -102,7 +102,7 @@ std::string nowIso() {
 
 // A course can be in a plan more than once only if every attempt but the last is failed,
 // and each attempt is in a later quarter than the one before. Rows can be in any order.
-// (The frontend doesn't plan retakes yet; when it does, it should follow the same rule.)
+// The frontend's DegreePlan.addCourse and setStatus follow the same rule.
 void checkAttempts(const std::vector<PlanRow>& rows, const std::string& errorPrefix = "") {
   std::map<std::string, std::vector<const PlanRow*>> attempts;  // code -> its rows
   for (const auto& row : rows) attempts[row.code].push_back(&row);
