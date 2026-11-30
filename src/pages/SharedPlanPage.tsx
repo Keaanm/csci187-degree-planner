@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useParams } from 'react-router';
 import type { SharedPlan as SharedPlanData } from '@/api';
-import { CircleCheck, CircleX, Circle } from 'lucide-react';
+import { Circle, CircleCheck, CircleDashed, CircleX } from 'lucide-react';
 import GraduationStatus from '@/components/GraduationStatus';
 import Logo from '@/components/Logo';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,7 +14,17 @@ const STATUS: Record<CourseStatus, { label: string; icon: ReactNode }> = {
   completed: { label: 'Completed', icon: <CircleCheck className="size-3.5 shrink-0 text-green-600" /> },
   failed: { label: 'Failed', icon: <CircleX className="size-3.5 shrink-0 text-destructive" /> },
 };
-const REQUIREMENT_STATE = { completed: 'Completed', planned: 'Covered by the plan', missing: 'Not covered' };
+// The same icons and colors as the plan page's requirements panel: green completed, blue
+// covered, plain not covered.
+const REQUIREMENT_STATE = {
+  completed: { label: 'Completed', color: 'text-green-700 dark:text-green-500', icon: <CircleCheck className="size-4 text-green-600" /> },
+  planned: {
+    label: 'Covered by the plan',
+    color: 'text-blue-700 dark:text-blue-400',
+    icon: <CircleDashed className="size-4 text-blue-600 dark:text-blue-400" />,
+  },
+  missing: { label: 'Not covered', color: 'text-muted-foreground', icon: <Circle className="size-4 text-muted-foreground" /> },
+};
 
 // A plan someone shared, read-only, for anyone with the link (no login needed).
 export default function SharedPlanPage() {
@@ -160,14 +170,22 @@ function SharedPlan({ plan, name, programId, startYear, lastSaved }: SharedPlanD
           </CardHeader>
           <CardContent>
             <ul className="space-y-2 text-sm">
-              {progress.map((p) => (
-                <li key={p.requirement.description}>
-                  <div className="font-medium">{p.requirement.description}</div>
-                  <div className={p.state === 'missing' ? 'text-muted-foreground' : 'text-green-700 dark:text-green-500'}>
-                    {REQUIREMENT_STATE[p.state]}
-                  </div>
-                </li>
-              ))}
+              {progress.map((p) => {
+                const state = REQUIREMENT_STATE[p.state];
+                return (
+                  <li key={p.requirement.description} className="flex gap-2">
+                    <span className="mt-0.5 shrink-0" role="img" aria-label={state.label}>
+                      {state.icon}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="font-medium">{p.requirement.description}</div>
+                      <div className={`text-xs ${state.color}`} aria-hidden>
+                        {state.label}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </CardContent>
         </Card>

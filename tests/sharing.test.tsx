@@ -185,6 +185,10 @@ describe('the shared page', () => {
     expect(year1.getByRole('img', { name: 'Completed' })).toBeTruthy();
     expect(screen.getByText('AP Calculus BC')).toBeTruthy();
     expect(screen.getByText(/Finishes Fall 2026 \(Year 2 Fall\)/)).toBeTruthy();
+    // Requirements look the same as on the plan page: blue for covered, green for completed.
+    const science = screen.getByText('Natural science (one course)').closest('li') as HTMLElement;
+    expect(within(science).getByRole('img', { name: 'Covered by the plan' })).toBeTruthy();
+    expect(within(science).getByText('Covered by the plan').className).toMatch(/text-blue/);
     // Nothing on it can change the plan.
     expect(screen.queryByRole('button', { name: /Add|Remove|Rename|Delete|Share|status/ })).toBeNull();
     expect(screen.queryByText('Log in')).toBeNull();
