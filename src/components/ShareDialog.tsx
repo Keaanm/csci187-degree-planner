@@ -1,5 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import {
   Dialog,
   DialogContent,
@@ -15,26 +25,58 @@ import { useSharePlan, useStopSharing } from '@/queries';
 // Turns the open plan's read-only link on or off, and shows the link to copy.
 export default function ShareDialog({ onClose }: { onClose: () => void }) {
   const { openPlan, planId } = usePlans();
+  // Getting the link of a plan that's already shared, and turning it on, are the same
+  // request, but they fail with different messages, so each has its own mutation.
+  const existing = useSharePlan();
   const share = useSharePlan();
   const stop = useStopSharing();
-  const [copied, setCopied] = useState(false);
-  const { mutate } = share;
-  // Sharing again returns the same link, so a plan that's already shared shows it.
-  useEffect(() => {
-    if (openPlan.shared) mutate(planId);
-  }, [openPlan.shared, mutate, planId]);
+  const [copy, setCopy] = useState<'copied' | 'byHand' | null>(null);
+  const [confirmingOff, setConfirmingOff] = useState(false);
+  const linkBox = useRef<HTMLInputElement>(null);
 
-  const token = openPlan.shared && share.isSuccess && share.variables === planId ? share.data : null;
+  // Sharing again returns the same link, so a plan that's already shared shows it. Only
+  // once, when the dialog opens: turning the link on already returns it. (The ref also
+  // stops React's development double run of effects from asking twice.)
+  const needsExisting = useRef(openPlan.shared);
+  const { mutate: getExisting } = existing;
+  useEffect(() => {
+    if (!needsExisting.current) return;
+    needsExisting.current = false;
+    getExisting(planId);
+  }, [getExisting, planId]);
+
+  const token = openPlan.shared ? (share.data ?? existing.data ?? null) : null;
   const link = token ? `${window.location.origin}/shared/${token}` : '';
-  const copy = async () => {
+
+  const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(link);
-      setCopied(true);
+      setCopy('copied');
     } catch {
-      // No clipboard (or no permission): the link is selected in the box to copy by hand.
-      setCopied(false);
+      // No clipboard (a page served over plain http) or no permission: select the link so
+      // the student can copy it themselves.
+      setCopy('byHand');
+      linkBox.current?.focus();
+      linkBox.current?.select();
     }
   };
+
+  const turnOff = () =>
+    stop.mutate(planId, {
+      onSuccess: () => {
+        setCopy(null);
+        share.reset();
+        existing.reset();
+      },
+    });
+
+  const error = stop.isError
+    ? `Couldn't turn the link off: ${stop.error.message}`
+    : share.isError
+      ? `Couldn't turn the link on: ${share.error.message}`
+      : existing.isError && openPlan.shared
+        ? `Couldn't get the link: ${existing.error.message}`
+        : '';
 
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -47,32 +89,47 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
           </DialogDescription>
         </DialogHeader>
         {!openPlan.shared && <p className="text-sm">The link is off.</p>}
-        {openPlan.shared && !token && !share.isError && (
+        {openPlan.shared && !token && existing.isPending && (
           <p className="text-sm text-muted-foreground" role="status">
             Getting the link…
           </p>
         )}
         {token && (
-          <div className="flex gap-2">
-            <Input readOnly value={link} aria-label="Share link" onFocus={(e) => e.target.select()} />
-            <Button variant="outline" onClick={copy}>
-              {copied ? 'Copied' : 'Copy link'}
-            </Button>
+          <div className="space-y-1.5">
+            <div className="flex gap-2">
+              <Input
+                ref={linkBox}
+                readOnly
+                value={link}
+                aria-label="Share link"
+                onFocus={(e) => e.target.select()}
+              />
+              <Button variant="outline" onClick={copyLink}>
+                {copy === 'copied' ? 'Copied' : 'Copy link'}
+              </Button>
+            </div>
+            {copy === 'byHand' && (
+              <p className="text-xs text-muted-foreground" role="status">
+                Press Ctrl+C (⌘C on a Mac) to copy the link.
+              </p>
+            )}
           </div>
         )}
-        {(share.isError || stop.isError) && (
-          <p className="text-sm text-destructive" role="alert">
-            {share.isError ? "Couldn't turn the link on" : "Couldn't turn the link off"}:{' '}
-            {(share.error ?? stop.error)?.message}
-          </p>
+        {error && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <p className="text-destructive" role="alert">
+              {error}
+            </p>
+            {existing.isError && openPlan.shared && !stop.isError && (
+              <Button size="sm" variant="outline" className="h-7" onClick={() => getExisting(planId)}>
+                Try again
+              </Button>
+            )}
+          </div>
         )}
         <DialogFooter>
           {openPlan.shared ? (
-            <Button
-              variant="destructive"
-              disabled={stop.isPending}
-              onClick={() => stop.mutate(planId, { onSuccess: () => setCopied(false) })}
-            >
+            <Button variant="destructive" disabled={stop.isPending} onClick={() => setConfirmingOff(true)}>
               Turn off link
             </Button>
           ) : (
@@ -85,6 +142,24 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
           </Button>
         </DialogFooter>
       </DialogContent>
+      {/* Turning the link off breaks it for everyone it was sent to, so it asks first. */}
+      <AlertDialog open={confirmingOff} onOpenChange={setConfirmingOff}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Turn off the link?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Anyone you sent it to, like your advisor, can't open it anymore. Turning the link on again makes a new
+              one.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it on</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={turnOff}>
+              Turn off link
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }

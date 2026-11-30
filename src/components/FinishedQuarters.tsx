@@ -21,13 +21,13 @@ const key = (quarter: number, code: string) => `${quarter}|${code}`;
 
 // Finished quarters, shown in the plan's summary: once quarters have ended, asks the student which courses in them they
 // passed. Confirming saves the results, copies those quarters into every plan, and locks
-// them. `today` is for the tests; otherwise it's the day the page opened.
+// them. `today` is for the tests; otherwise it's today, kept up to date (see useToday).
 export default function FinishedQuarters({ today: todayProp }: { today?: Date }) {
   const student = useMe();
   const confirmed = useConfirmedThrough();
   const [editing, setEditing] = useState<'new' | 'all' | null>(null);
-  const [opened] = useState(() => new Date());
-  const today = todayProp ?? opened;
+  const now = useToday();
+  const today = todayProp ?? now;
   const last = student ? lastEndedQuarter(student.startYear, today) : null;
   if (last === null) return null;
 
@@ -68,8 +68,24 @@ export default function FinishedQuarters({ today: todayProp }: { today?: Date })
   );
 }
 
+// Today's date, checked again when the window comes back into focus and every hour, so a
+// tab left open past the end of a quarter still offers "Confirm results".
+function useToday(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const refresh = () => setNow(new Date());
+    window.addEventListener('focus', refresh);
+    const timer = setInterval(refresh, 60 * 60 * 1000);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      clearInterval(timer);
+    };
+  }, []);
+  return now;
+}
+
 function ConfirmDialog({ first, last, onClose }: { first: number; last: number; onClose: () => void }) {
-  const { plan, changePlan, saved, saveError } = usePlan();
+  const { plan, changePlan, saved, saving, saveError, retrySave } = usePlan();
   const { planId, openPlan } = usePlans();
   const confirm = useConfirmQuarters();
   const { mutate } = confirm;
@@ -88,14 +104,23 @@ function ConfirmDialog({ first, last, onClose }: { first: number; last: number; 
   // The results are saved to the plan first, then confirmed. If confirming fails, the plan
   // they came from is put back (and saved again), so nothing is confirmed and this plan's
   // past stays the same as the other plans'.
-  const [waiting, setWaiting] = useState(false);
+  // 'retry' waits for a save tried again to start, since until then the last save's error
+  // is still showing; 'save' waits for it to finish.
+  const [waiting, setWaiting] = useState<'save' | 'retry' | null>(null);
+  // A save error only belongs to this dialog once the student has pressed Confirm; before
+  // that it's from an earlier edit, and the page already shows it.
+  const [tried, setTried] = useState(false);
   const before = useRef<DegreePlan | null>(null);
   const missing = quarters.flatMap((q) => plan.coursesIn(q).filter((c) => !results.has(key(q, c.code))));
 
   useEffect(() => {
     if (!waiting) return;
+    if (waiting === 'retry') {
+      if (saving) setWaiting('save');
+      return;
+    }
     if (saved) {
-      setWaiting(false);
+      setWaiting(null);
       mutate(
         { confirmedThrough: last, planId },
         {
@@ -106,15 +131,28 @@ function ConfirmDialog({ first, last, onClose }: { first: number; last: number; 
         },
       );
     } else if (saveError) {
-      setWaiting(false);
+      setWaiting(null);
     }
-  }, [waiting, saved, saveError, mutate, last, planId, onClose, changePlan]);
+  }, [waiting, saved, saving, saveError, mutate, last, planId, onClose, changePlan]);
 
   const submit = () => {
     if (missing.length > 0 || waiting || confirm.isPending) return;
-    before.current = plan;
-    changePlan(withResults(plan, results));
-    setWaiting(true);
+    setTried(true);
+    const next = withResults(plan, results);
+    if (next !== plan) {
+      before.current = plan;
+      changePlan(next);
+      setWaiting('save');
+    } else if (saveError) {
+      // The plan already has these results but they didn't save, so changing it again does
+      // nothing: save it again instead.
+      before.current ??= plan;
+      retrySave();
+      setWaiting('retry');
+    } else {
+      before.current ??= plan;
+      setWaiting('save');
+    }
   };
 
   return (
@@ -172,10 +210,15 @@ function ConfirmDialog({ first, last, onClose }: { first: number; last: number; 
             Saving your results…
           </p>
         )}
-        {saveError && !waiting && (
-          <p className="text-sm text-destructive" role="alert">
-            Your results couldn't be saved: {saveError}
-          </p>
+        {tried && saveError && !waiting && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <p className="text-destructive" role="alert">
+              Your results couldn't be saved: {saveError}
+            </p>
+            <Button size="sm" variant="outline" className="h-7" onClick={submit}>
+              Try again
+            </Button>
+          </div>
         )}
         {confirm.isError && (
           <p className="text-sm text-destructive" role="alert">
@@ -186,7 +229,7 @@ function ConfirmDialog({ first, last, onClose }: { first: number; last: number; 
           <Button variant="outline" onClick={onClose}>
             Not now
           </Button>
-          <Button disabled={missing.length > 0 || waiting || confirm.isPending} onClick={submit}>
+          <Button disabled={missing.length > 0 || waiting !== null || confirm.isPending} onClick={submit}>
             Confirm
           </Button>
         </DialogFooter>

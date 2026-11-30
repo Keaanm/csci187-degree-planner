@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { ChevronDown, Link2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { MAX_PLAN_NAME_LENGTH } from '@/api';
 import type { PlanInfo } from '@/api';
-import Field from '@/components/Field';
+import Field, { useFocusFirstInvalid } from '@/components/Field';
 import ShareDialog from '@/components/ShareDialog';
 import { Button } from '@/components/ui/button';
 import {
@@ -176,6 +176,7 @@ function NewPlanDialog({ copyable, onClose, onCreated }: {
   const [waitingToCopy, setWaitingToCopy] = useState(false);
   const problem = nameProblem(name);
   const { mutate } = create;
+  const { ref, focusInvalid } = useFocusFirstInvalid();
 
   const make = useCallback(
     (details: { name: string; programId?: number | null; copyFrom?: number }) =>
@@ -201,6 +202,7 @@ function NewPlanDialog({ copyable, onClose, onCreated }: {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTouched(true);
+    focusInvalid();
     if (problem || create.isPending) return;
     if (copy && !saved && !saveError) return setWaitingToCopy(true);
     // The new plan starts with the open plan's emphasis; the student can change it.
@@ -210,7 +212,7 @@ function NewPlanDialog({ copyable, onClose, onCreated }: {
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogContent>
-        <form onSubmit={submit} className="space-y-4" noValidate>
+        <form ref={ref} onSubmit={submit} className="space-y-4" noValidate>
           <DialogHeader>
             <DialogTitle>New plan</DialogTitle>
             <DialogDescription>Try a “what if” without changing your other plans.</DialogDescription>
@@ -268,10 +270,12 @@ function RenameDialog({ planId, name: oldName, onClose }: { planId: number; name
   const [name, setName] = useState(oldName);
   const [touched, setTouched] = useState(false);
   const problem = nameProblem(name);
+  const { ref, focusInvalid } = useFocusFirstInvalid();
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTouched(true);
+    focusInvalid();
     if (problem) return;
     if (name.trim() === oldName) return onClose();
     rename.mutate({ planId, name: name.trim() }, { onSuccess: onClose });
@@ -280,7 +284,7 @@ function RenameDialog({ planId, name: oldName, onClose }: { planId: number; name
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogContent>
-        <form onSubmit={submit} className="space-y-4" noValidate>
+        <form ref={ref} onSubmit={submit} className="space-y-4" noValidate>
           <DialogHeader>
             <DialogTitle>Rename plan</DialogTitle>
             <DialogDescription>Only the name changes. The courses stay the same.</DialogDescription>

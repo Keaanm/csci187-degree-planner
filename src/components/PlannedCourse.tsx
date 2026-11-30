@@ -1,7 +1,18 @@
+import { useState } from 'react';
 import { Circle, CircleCheck, CircleX, TriangleAlert, X } from 'lucide-react';
 import AddToPlan from '@/components/AddToPlan';
 import CourseLink from '@/components/CourseLink';
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +27,9 @@ import type { CourseStatus, PrerequisiteWarning } from '@/DegreePlan';
 import { usePlan } from '@/PlanContext';
 
 const LABEL: Record<CourseStatus, string> = { planned: 'Planned', completed: 'Completed', failed: 'Failed' };
+// On a touch screen, the small status and remove buttons get an invisible 40px target
+// around them, so they're easy to tap without making the course bigger.
+const TOUCH_TARGET = "relative pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5 pointer-coarse:after:content-['']";
 
 // `locked` is for a confirmed quarter: its results change with "Change results" instead.
 export default function PlannedCourse({ course, quarter, warning, locked = false }: {
@@ -29,13 +43,15 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
   // A failed attempt that was retaken later stays failed, so the plan follows the retake rule.
   const retake = plan.attempts(course.code).find((a) => a.quarter > quarter);
   const failed = status === 'failed';
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const remove = () => changePlan(plan.removeCourse(quarter, course.code));
 
   return (
     <li className="flex items-start gap-2 rounded-md border p-2 text-sm">
       {/* Not modal, so the plan behind it doesn't jump while it's open. */}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
-          className="mt-0.5 shrink-0 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed"
+          className={`${TOUCH_TARGET} mt-0.5 shrink-0 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed`}
           aria-label={`${course.code} status: ${LABEL[status]}`}
           title={
             retake
@@ -82,7 +98,7 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
           </div>
         )}
         {warning && (
-          <p className="mt-1 flex gap-1 text-xs text-amber-700 dark:text-amber-500" role="alert">
+          <p className="mt-1 flex gap-1 text-xs text-amber-700 dark:text-amber-500">
             <TriangleAlert className="size-3.5 shrink-0" />
             Take {warning.missing.map((group) => group.join(' or ')).join(', and ')} in an earlier quarter first
           </p>
@@ -92,13 +108,30 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
         <Button
           variant="ghost"
           size="icon"
-          className="size-5"
-          onClick={() => changePlan(plan.removeCourse(quarter, course.code))}
+          className={`${TOUCH_TARGET} size-5`}
+          // A planned course is quick to add back, but a result isn't, so that asks first.
+          onClick={() => (status === 'planned' ? remove() : setConfirmingRemove(true))}
           aria-label={`Remove ${course.code} from ${quarterLabel(quarter)}`}
         >
           <X />
         </Button>
       )}
+      <AlertDialog open={confirmingRemove} onOpenChange={setConfirmingRemove}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Remove {course.code} from {quarterLabel(quarter)}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>It's marked {status}. Removing it clears that too.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={remove}>
+              Remove course
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </li>
   );
 }

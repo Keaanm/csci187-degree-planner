@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { cn } from 'cn';
 import CoursePicker from '@/components/CoursePicker';
 import PlannedCourse from '@/components/PlannedCourse';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -7,7 +8,13 @@ import type { DegreePlan, PrerequisiteWarning } from '@/DegreePlan';
 import { usePlan } from '@/PlanContext';
 import { useConfirmedThrough } from '@/queries';
 
-export default function QuarterCard({ quarter, warnings }: { quarter: number; warnings: PrerequisiteWarning[] }) {
+// `afterGraduation` is for a quarter after the plan meets everything to graduate: it's
+// muted and says so instead of "0/18 units", but courses can still be added.
+export default function QuarterCard({ quarter, warnings, afterGraduation = false }: {
+  quarter: number;
+  warnings: PrerequisiteWarning[];
+  afterGraduation?: boolean;
+}) {
   const { plan, changePlan } = usePlan();
   // A confirmed quarter is the same in every plan, so it can't be changed here.
   const locked = quarter <= useConfirmedThrough();
@@ -23,12 +30,14 @@ export default function QuarterCard({ quarter, warnings }: { quarter: number; wa
   }
 
   return (
-    <Card className="gap-3 py-3">
+    <Card className={cn('gap-3 py-3', afterGraduation && 'border-dashed bg-muted/40 shadow-none')}>
       <CardHeader className="flex items-baseline justify-between px-3">
         <CardTitle className="text-sm">{TERMS[quarter % TERMS.length]}</CardTitle>
         <CardDescription className="text-xs">
           {locked && 'Confirmed · '}
-          {plan.unitsIn(quarter)}/{MAX_UNITS_PER_QUARTER} units
+          {afterGraduation
+            ? `After graduation${plan.unitsIn(quarter) > 0 ? ` · ${plan.unitsIn(quarter)}/${MAX_UNITS_PER_QUARTER} units` : ''}`
+            : `${plan.unitsIn(quarter)}/${MAX_UNITS_PER_QUARTER} units`}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-2 px-3">
