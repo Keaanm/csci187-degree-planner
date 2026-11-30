@@ -199,7 +199,7 @@ Response: the plan id and the new last-saved time (ISO 8601).
 { "planId": 3, "lastSaved": "2026-10-30T21:00:00.000Z" }
 ```
 
-**400** if the body isn't in this shape. The frontend shows an error for any non-2xx response.
+**400** if the body isn't in this shape. Also **400** for a course that isn't offered (`"FAKE 1 is not an offered course"`), a quarter over 18 units (`"Year 1 Fall can't have more than 18 units"`; a failed course still counts toward them), a course listed twice in the same quarter, or a course listed more than once where an earlier attempt isn't `"failed"`. Rows can be in any order. The frontend shows an error for any non-2xx response.
 
 Confirmed quarters (0 through the student's `confirmedThrough`, see `PATCH /api/me`) are the same in every plan, so a `PUT` can change only their results. For each confirmed quarter it must send exactly the courses already saved there, each `"completed"` or `"failed"`, in any order. The "Change results" dialog sends new results this way, then calls `PATCH /api/me`. Quarters after `confirmedThrough` change freely.
 
@@ -281,35 +281,35 @@ Every program: the major, its emphases and the University Core. `kind` is `"majo
 
 Program ids are the program's position in `src/data/programs.json`, starting at 1, and stay the same when the server reseeds.
 
-## Tables (from the ER diagram)
+## Tables
+
+Every column of every table, as `server/src/Database.cpp` creates them (FK is a foreign key, and the comment is the ER diagram's relationship):
 
 ```sql
 student             (student_id PK, email UNIQUE, password_hash, start_year, confirmed_through)
-session             (token PK, student_id, expires_at)            -- has
+session             (token PK, student_id FK, expires_at)                              -- has
 course              (course_id PK, code UNIQUE, title, units, description)
-course_prerequisite (course_id, prerequisite_id, prereq_group)   -- requires
-degree_requirement  (requirement_id PK, description, count, program_id, units)
+course_prerequisite (course_id FK, prerequisite_id FK, prereq_group)                   -- requires; PK (all three)
 program             (program_id PK, name, kind)
-course_requirement  (course_id, requirement_id, position)        -- satisfies
-degree_plan         (plan_id PK, student_id, last_saved)     -- owns
-plan_course         (plan_id, course_id, quarter, status, position) -- contains; PK (plan_id, course_id, quarter)
-plan_credit         (credit_id PK, plan_id, kind, description, units, requirement_id, position) -- includes
+degree_requirement  (requirement_id PK, description, count, program_id FK, units)
+course_requirement  (course_id FK, requirement_id FK, position)                       -- satisfies; PK (course_id, requirement_id)
+degree_plan         (plan_id PK, student_id FK, last_saved, name, program_id FK, share_token UNIQUE) -- owns
+plan_course         (plan_id FK, course_id FK, quarter, status, position)             -- contains; PK (plan_id, course_id, quarter)
+plan_credit         (credit_id PK, plan_id FK, kind, description, units, requirement_id, position, course_id FK) -- includes
 ```
 
 Schema changes must keep existing students and plans: add columns with `ALTER TABLE ... ADD COLUMN`, or copy into a new table and rename it. Don't drop a table that holds student data.
 
-Differences from the ER diagram, in `server/src/Database.cpp`:
+Implementation notes:
 
-- `position` keeps the order of courses within a requirement and within a plan's quarter.
-- Requirement ids are the requirement's position in `requirements.json`, starting at 1.
-- `expires_at` on `session` is Unix time in seconds. Expired sessions are deleted the next time anyone logs in or signs up.
-- `student.confirmed_through` is the last confirmed quarter, or NULL. It was added with `ALTER TABLE`, so students from before it are kept, with nothing confirmed.
-- `degree_plan` also has `name` and `program_id` (the emphasis, or NULL). They were added with `ALTER TABLE`, so plans saved before them are kept and named "Main plan".
-- `degree_plan.share_token` is the plan's share link token, or NULL while it isn't shared. It was added with `ALTER TABLE`, so existing plans are kept, not shared. A unique index makes sure no two plans have the same token.
-- `degree_plan.plan_id` is `AUTOINCREMENT`, so a deleted plan's id is never reused. A browser that still has a deleted plan open can't save over a newer plan. Older databases are rebuilt on start, keeping every plan, its id and its courses.
-- `plan_credit` is the ER diagram's OtherCredit, kept per plan so "what if" plans can differ. `requirement_id` has no foreign key, because the server reloads `degree_requirement` on every start; `PUT` checks that it exists instead. Requirement ids only stay the same if new requirements are added at the end of `requirements.json`. `position` keeps the order credits were saved in. Deleting a plan deletes its credits.
-- Plans saved before accounts existed had no owner, so the server drops them the first time it starts with the new tables.
-- `PUT` also returns **400** for a course that isn't offered, a quarter over 18 units, a course listed twice in the same quarter, or a course listed more than once where an earlier attempt isn't `"failed"`. Rows can be in any order. A failed course still counts toward its quarter's 18 units.
-- Before retakes, `plan_course` was keyed by (`plan_id, course_id`) and had no `"failed"` status. The server rebuilds an old table on start with a copy, keeping every saved row.
+- `position` keeps the order of courses within a requirement, of courses within a plan's quarter, and of a plan's credits.
+- Program and requirement ids are their position in `programs.json` and `requirements.json`, starting at 1, so they only stay the same if new entries are added at the end. Course ids survive a reseed, because courses are upserted by `code`.
+- `degree_plan.plan_id` and `plan_credit.credit_id` are `AUTOINCREMENT`, so a deleted plan's id is never reused and a browser that still has a deleted plan open can't save over a newer one.
+- `session.expires_at` is Unix time in seconds. Expired sessions are deleted the next time anyone logs in or signs up.
+- `degree_plan.last_saved` is `""` until the plan is first saved (the API sends `null`). `share_token` is NULL while the plan isn't shared; a unique index keeps two plans from having the same token.
+- `plan_credit.requirement_id` has no foreign key, because the server reloads `degree_requirement` on every start; `PUT` checks it instead. `plan_credit.course_id` is the course the credit stands in for, or NULL; if a course is dropped from `courses.json`, its credits stay and stand in for nothing (`ON DELETE SET NULL`).
+- Deleting a student deletes their sessions and plans, and deleting a plan deletes its courses and credits (`ON DELETE CASCADE`).
+- Migrations run on every start and keep every saved row: columns added since the first version (`student.confirmed_through`, `degree_plan.name`, `program_id` and `share_token`, `degree_requirement.program_id` and `units`, `plan_credit.course_id`) are added with `ALTER TABLE`; `plan_course` from before retakes (keyed by `plan_id, course_id`, no `"failed"`) and `degree_plan` from before `AUTOINCREMENT` are copied into new tables. Plans from before accounts had no owner and are dropped.
+- Checks that need other tables (an offered course, the 18-unit limit, the retake rule, confirmed quarters, a Core `requirement_id`, a credit's course) are done by the server before it writes, not by constraints.
 
 The backend seeds the database from `src/data/courses.json`, `src/data/requirements.json` and `src/data/programs.json` on every start. Every prerequisite and requirement course must be a course in `courses.json`, or the server won't start.
