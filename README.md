@@ -7,9 +7,9 @@ Plan your 4-year schedule and track your progress toward the SCU Computer Scienc
 ## What the app does
 
 - The B.S. in Computer Science with one of its four emphases, chosen per plan. Our team preloads the courses and requirements, including the University Core's areas.
-- Student accounts. A student signs up with their email, a password and the fall they started at SCU, and their plans are saved to their account in the backend's SQLite database.
+- Student accounts. A student signs up with their email, a password and the fall they started at SCU, and the backend saves their plans to their account in its SQLite database.
 - Several plans per student: make, copy, rename, delete and switch between them, for example to try a "what if".
-- Confirming which courses were passed once quarters end, which locks those quarters in every plan, and marking a course failed and retaking it later.
+- Confirming which courses they passed once quarters end, which locks those quarters in every plan, and marking a course failed and retaking it later.
 - Other credit (AP, transfer, study abroad and other units) that can stand in for a course, like AP Calculus for MATH 11, and counts toward the University Core and the 175 units.
 - When the plan finishes, and whether it meets everything to graduate.
 - A course's chain of prerequisites as a graph.
@@ -104,12 +104,12 @@ A second plan, "Study abroad, Fall 2026", leaves that quarter free for a quarter
 | The 18-unit error stayed after removing a course | Removing a course clears it (tested in `tests/planPage.test.tsx`) |
 | "Save plan" sat in the top bar and looked like it applied to every page | The plan saves itself; its status sits next to the plan's name (specs F53, F60) |
 | Requirements weren't visible while filling in the plan | The requirements panel sits beside the plan and stays in view while the plan scrolls |
-| Students don't always pass, so don't mark a year completed by date alone | Once a quarter ends, the student confirms what they passed; a failed course can be retaken (specs F102, F114) |
+| Students don't always pass, so don't mark a year completed by date alone | Once a quarter ends, the student confirms what they passed; they can retake a failed course (specs F102, F114) |
 | CRC: add looking up courses, which requirements a course satisfies, saving the plan, and a class for course data | `Catalog` holds the course data and does the lookups; `DegreePlan` saves and loads the plan |
 | Peer review: keep "what if" plans clearly separate | Several named plans, made, copied, renamed and switched from one plan menu (specs F183, F188) |
 | Peer review: progress was on one page and adding courses on another, so it was hard to see what still needed to change | One My Plan page: the summary on top, the 4-year plan, and the requirements panel beside it, where each missing course has a button that adds it to a quarter |
 | Peer review: how does the plan handle graduating early? | The summary says which quarter the plan finishes, and the quarters after it say "After graduation" (specs F172, F181) |
-| MVP: use a SQL database, not the browser's storage | Everything is saved in SQLite by the C++ backend |
+| MVP: use a SQL database, not the browser's storage | The C++ backend saves everything in SQLite |
 
 ## Design
 
@@ -121,13 +121,13 @@ The CRC diagram ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff
 
 The ER diagram ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fer-diagram-v4.drawio)) matches the SQLite tables in `server/src/DatabaseSchema.cpp`. [API.md](API.md) lists every table and column.
 
-The `.drawio` files in `docs/` are the sources; the PNGs are exported from them. Earlier versions are in the git history.
+The `.drawio` files in `docs/` are the sources; we export the PNGs from them. Earlier versions are in the git history.
 
 ## Project layout
 
 | Path | Contents |
 | --- | --- |
-| `src/DegreePlan.ts`, `src/Catalog.ts`, `src/DegreeRequirement.ts`, `src/Course.ts` | Domain logic in plain TypeScript, kept apart from React so it can be unit tested. `Catalog` holds the courses and requirements and does the course lookups |
+| `src/DegreePlan.ts`, `src/Catalog.ts`, `src/DegreeRequirement.ts`, `src/Course.ts` | Domain logic in plain TypeScript, kept apart from React so we can unit test it. `Catalog` holds the courses and requirements and does the course lookups |
 | `src/api.ts` | The only file that calls the backend |
 | `src/queries.ts` | TanStack Query hooks around `api.ts` |
 | `src/pages/`, `src/components/` | Pages and components, one per file. `src/components/ui/` holds the shadcn/ui components |
@@ -143,7 +143,7 @@ The `.drawio` files in `docs/` are the sources; the PNGs are exported from them.
 ## Course data
 
 - Source: the [2026-27 SCU Undergraduate Bulletin](https://www.scu.edu/appdata/pub/bulletin/undergraduate/2026-27/chapter-3-college-of-arts-and-sciences/mathematics-and-computer-science.html).
-- Required 1-unit labs (for example, CSEN 20L) are folded into their course's units.
+- We fold required 1-unit labs (for example, CSEN 20L) into their course's units.
 - Every prerequisite is a course in the list. The list includes the engineering courses that appear as either/or prerequisites (CSEN 10, 11, 12, 79 and ECEN 120, from the [engineering bulletin](https://www.scu.edu/bulletin/undergraduate/chapter-5-school-of-engineering/computer-science-and-engineering.html)).
 - CSEN 19 is cross-listed as MATH 51, so prerequisites use MATH 51.
 - CSCI 187 also names CSEN 70 (formerly COEN 70). It is no longer in the bulletin, so the list leaves it out.
