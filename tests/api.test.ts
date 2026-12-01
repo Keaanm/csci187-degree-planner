@@ -18,6 +18,7 @@ import {
   savePlan,
   sharePlan,
   signUp,
+  unlockQuarters,
   stopSharing,
 } from '../src/api';
 import { Course } from '../src/Course';
@@ -320,6 +321,13 @@ describe('API client confirming quarters and sharing', () => {
     const gone = await confirmQuarters(2, 3, fakeFetch(404, { error: 'Plan not found' }).fetchFn).catch((e) => e);
     expect(gone).toBeInstanceOf(ApiError);
     expect(gone.status).toBe(404);
+  });
+
+  it('unlocks every confirmed quarter with confirmedThrough null', async () => {
+    const { fetchFn, calls } = fakeFetch(200, { email: 'ana@scu.edu', startYear: 2025, confirmedThrough: null });
+    expect((await unlockQuarters(fetchFn)).confirmedThrough).toBeNull();
+    expect(calls[0]).toMatchObject({ url: '/api/me', init: { method: 'PATCH' } });
+    expect(JSON.parse(String(calls[0].init?.body))).toEqual({ confirmedThrough: null });
   });
 
   it("turns a plan's link on and returns its token, or shows why it can't", async () => {

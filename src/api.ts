@@ -125,6 +125,12 @@ export async function confirmQuarters(
   return readJson<Student>(await sendJson(fetchFn, 'PATCH', '/api/me', { confirmedThrough, planId }));
 }
 
+// Unlocks every confirmed quarter, so the student can add, remove or move courses in them,
+// then confirm again.
+export async function unlockQuarters(fetchFn: Fetch = fetch): Promise<Student> {
+  return readJson<Student>(await sendJson(fetchFn, 'PATCH', '/api/me', { confirmedThrough: null }));
+}
+
 export async function signUp(details: SignUp, fetchFn: Fetch = fetch): Promise<Student> {
   return readJson<Student>(await sendJson(fetchFn, 'POST', '/api/signup', details));
 }

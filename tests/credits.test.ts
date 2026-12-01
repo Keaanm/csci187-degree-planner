@@ -32,6 +32,10 @@ describe('adding other credit', () => {
   it('rejects what the server would', () => {
     expect(() => empty().addCredit(credit({ description: '   ' }))).toThrow('Describe the credit, like "AP Calculus BC"');
     expect(() => empty().addCredit(credit({ description: 'x'.repeat(101) }))).toThrow('Use at most 100 characters');
+    // A tab pasted from a spreadsheet: the server refuses it, so every save would fail.
+    expect(() => empty().addCredit(credit({ description: 'AP\tCalc BC' }))).toThrow(
+      'Remove the tab or line break from the description',
+    );
     // An emoji counts as one character, as the server counts it.
     expect(empty().addCredit(credit({ description: '🎓'.repeat(100) })).credits).toHaveLength(1);
     for (const units of [0, 61, 4.5, NaN, -4]) {

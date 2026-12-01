@@ -50,7 +50,7 @@ export default function RequirementItem({ progress }: { progress: RequirementPro
         )}
         {state === 'missing' && creditOnly && (stillNeeded > 1 || unitsShort > 0) && (
           <div className="text-xs text-muted-foreground">
-            {[stillNeeded > 0 && `${stillNeeded} more credits`, unitsShort > 0 && `${unitsShort} more units`]
+            {[stillNeeded > 0 && more(stillNeeded, 'credit'), unitsShort > 0 && more(unitsShort, 'unit')]
               .filter(Boolean)
               .join(', ')}
           </div>
@@ -82,4 +82,9 @@ export default function RequirementItem({ progress }: { progress: RequirementPro
 function shortName(description: string): string {
   const short = description.replace(/^(Core|[\w ]+ emphasis): /, '');
   return short.charAt(0).toUpperCase() + short.slice(1);
+}
+
+// "1 more credit", "4 more units".
+function more(count: number, thing: string): string {
+  return `${count} more ${thing}${count === 1 ? '' : 's'}`;
 }

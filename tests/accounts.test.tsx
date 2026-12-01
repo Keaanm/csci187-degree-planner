@@ -234,7 +234,7 @@ describe('accounts', () => {
     renderAppAt('/');
     await logOut();
     const alert = (await screen.findByText("Couldn't log out")).closest('[role=alert]') as HTMLElement;
-    expect(alert.textContent).toContain('The server returned 500');
+    expect(alert.textContent).toContain("The server returned 500. You're still logged in.");
     // It floats below the header instead of squeezing the navigation on a phone.
     expect(alert.closest('nav')).toBeNull();
     expect(screen.getByRole('heading', { name: 'My Plan' })).toBeTruthy();
@@ -400,6 +400,24 @@ describe('another tab changing the session', () => {
     comeBack();
     await waitFor(() => expect(fall.queryByRole('button', { name: 'Remove CSCI 10 from Year 1 Fall' })).toBeNull());
     expect(screen.getByRole('heading', { name: 'My Plan' })).toBeTruthy();
+  });
+
+  it('takes the confirmed past from the server when another tab confirms during an unsaved edit', async () => {
+    const backend = fakeBackend({ saved, saveFailures: 1 });
+    renderAppAt('/');
+    const fall = within(await screen.findByRole('region', { name: 'Year 1' }));
+    // An edit to Year 1 Fall that fails to save, say while offline...
+    fireEvent.click(await fall.findByRole('button', { name: 'Remove CSCI 10 from Year 1 Fall' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove course' }));
+    expect(await screen.findByText(/Couldn't save/, {}, { timeout: 3000 })).toBeTruthy();
+    // ...then another tab confirms Year 1 Fall. The server now refuses any change to its
+    // courses, so the edit gives way to the server's past instead of failing forever.
+    backend.setConfirmedThrough(0);
+    comeBack();
+    expect(await fall.findByText('CSCI 10')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(/Couldn't save/)).toBeNull());
+    // Nothing is left to save: the plan matches the server again.
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
   });
 
   it('stays on the plan and reloads the plan list when the same student is still logged in', async () => {

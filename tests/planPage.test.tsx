@@ -100,6 +100,10 @@ describe('plan page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Remove CSCI 10 from Year 1 Fall' }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(screen.queryByRole('button', { name: /^CSCI 10 status/ })).toBeNull();
+    // Focus moves to the quarter's "Add course" instead of the top of the page.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add a course to Year 1 Fall' })),
+    );
   });
 
   it.each(['completed', 'failed'])('asks before removing a %s course, since its result goes too', async (status) => {
@@ -116,6 +120,9 @@ describe('plan page', () => {
     fireEvent.click(remove);
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove course' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: /^CSCI 10 status/ })).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add a course to Year 1 Fall' })),
+    );
   });
 
   it('says when no course matches the search', async () => {

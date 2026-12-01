@@ -30,7 +30,7 @@ export default function CoursesPage() {
           ? `No courses match “${search.trim()}”. Try a course code like CSCI 61, or fewer words.`
           : `${matches.length} of ${catalog.courses.length} courses`}
       </p>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {matches.map((c) => (
           <Link
             key={c.code}

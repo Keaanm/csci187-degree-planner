@@ -2,6 +2,16 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Plus, X } from 'lucide-react';
 import Field from '@/components/Field';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -18,6 +28,12 @@ import { CREDIT_KINDS, CREDIT_KIND_LABELS, MAX_CREDITS } from '@/DegreePlan';
 import type { Credit, CreditKind } from '@/DegreePlan';
 import { usePlan } from '@/PlanContext';
 import { useCourses, usePlanRequirements } from '@/queries';
+import { TOUCH_TARGET } from '@/touchTarget';
+import { useFocusFirstInvalid } from '@/useFocusFirstInvalid';
+
+// Credits shown before "Show all": enough to see what's there without pushing the 4-year
+// plan far down the page (a student with their whole University Core has 20 or more).
+const SHOWN_AT_FIRST = 4;
 
 // The open plan's requirements that credit can count toward by id: the University Core's.
 function useCoreRequirements() {
@@ -30,6 +46,11 @@ export default function OtherCredit() {
   const { plan, changePlan } = usePlan();
   const core = useCoreRequirements();
   const [adding, setAdding] = useState(false);
+  // The credit being removed, asked about first: what the student typed would be lost.
+  const [removing, setRemoving] = useState<number | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const shown = showAll ? plan.credits : plan.credits.slice(0, SHOWN_AT_FIRST);
+  const hidden = plan.credits.length - shown.length;
   const full = plan.credits.length >= MAX_CREDITS;
 
   return (
@@ -56,8 +77,8 @@ export default function OtherCredit() {
         {plan.credits.length === 0 ? (
           <p className="text-sm text-muted-foreground">No other credit yet.</p>
         ) : (
-          <ul className="grid gap-1.5 sm:grid-cols-2">
-            {plan.credits.map((credit, i) => {
+          <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            {shown.map((credit, i) => {
               // Looked up in the open plan's requirements, so it never names one the plan doesn't check.
               const toward = core.find((r) => r.requirementId === credit.requirementId);
               return (
@@ -72,9 +93,9 @@ export default function OtherCredit() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-5"
+                    className={`${TOUCH_TARGET} size-5`}
                     aria-label={`Remove ${credit.description}`}
-                    onClick={() => changePlan(plan.removeCredit(i))}
+                    onClick={() => setRemoving(i)}
                   >
                     <X />
                   </Button>
@@ -83,7 +104,32 @@ export default function OtherCredit() {
             })}
           </ul>
         )}
+        {plan.credits.length > SHOWN_AT_FIRST && (
+          <Button variant="link" size="sm" className="mt-2 h-auto p-0" onClick={() => setShowAll(!showAll)}>
+            {showAll ? 'Show fewer' : `Show all ${plan.credits.length} credits (${hidden} more)`}
+          </Button>
+        )}
         {adding && <CreditDialog onClose={() => setAdding(false)} />}
+        <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Remove “{removing !== null ? plan.credits[removing]?.description : ''}”?</AlertDialogTitle>
+              <AlertDialogDescription>Its units and what it counts toward come off the plan.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep it</AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                onClick={() => {
+                  if (removing !== null) changePlan(plan.removeCredit(removing));
+                  setRemoving(null);
+                }}
+              >
+                Remove credit
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </CardContent>
     </Card>
   );
@@ -118,11 +164,15 @@ export function CreditDialog({ requirementId = null, onClose }: { requirementId?
   };
   const problems = plan.creditProblems(credit);
   const shown = submitted ? problems : {};
+  const { ref, focusInvalid } = useFocusFirstInvalid();
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
-    if (Object.keys(problems).length > 0) return;
+    if (Object.keys(problems).length > 0) {
+      focusInvalid();
+      return;
+    }
     changePlan(plan.addCredit(credit));
     onClose();
   };
@@ -130,7 +180,7 @@ export function CreditDialog({ requirementId = null, onClose }: { requirementId?
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogContent>
-        <form onSubmit={submit} className="space-y-4" noValidate>
+        <form ref={ref} onSubmit={submit} className="space-y-4" noValidate>
           <DialogHeader>
             <DialogTitle>Add credit</DialogTitle>
             <DialogDescription>

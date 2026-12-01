@@ -12,10 +12,9 @@ export default function LoadError({ error, resetErrorBoundary }: FallbackProps) 
         <CircleAlert />
         <AlertTitle>Couldn't load this page</AlertTitle>
         <AlertDescription className="space-y-3">
-          <p>
-            {(getErrorMessage(error) ?? 'Something went wrong').replace(/\.$/, '')}. Check your internet connection, then
-            try again.
-          </p>
+          {/* The reason already says what to do when the server can't be reached; a server
+              error doesn't call for checking the connection, so nothing is added to it. */}
+          <p>{(getErrorMessage(error) ?? 'Something went wrong').replace(/\.?$/, '.')}</p>
           <Button variant="outline" onClick={resetErrorBoundary}>
             Try again
           </Button>

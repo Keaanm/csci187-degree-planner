@@ -77,7 +77,7 @@ Final project design:
 - [ER diagram V3](docs/er-diagram-v3.drawio): the database for the final project. Adds students, sessions, programs (major, emphases, University Core), other credit, and retakes.
 - [CRC diagram V5](docs/crc-diagram-v5.drawio): the domain classes for the final project. Adds Student, Program, PlannedCourse and OtherCredit.
 
-Every table in ER V3 is built. `API.md` lists the tables exactly as they are in `server/src/Database.cpp`.
+Every table in ER V3 is built. `API.md` lists the tables exactly as they are in `server/src/DatabaseSchema.cpp`.
 
 The MVP diagrams:
 
@@ -98,8 +98,8 @@ To view a diagram, open [app.diagrams.net](https://app.diagrams.net) and choose 
 | `src/pages/`, `src/components/` | Pages and components, one per file. `src/components/ui/` holds the shadcn/ui components |
 | `src/App.tsx` | Routes: `/login` and `/signup` (the only pages when logged out), `/` (the plan and progress), `/courses` (course lookup), `/courses/:code` (one course) |
 | `src/data/` | Preloaded course and requirement data (see [Course data](#course-data)) |
-| `server/src/` | C++ backend. `Database.cpp` creates and seeds the SQLite tables, `Routes.cpp` has the HTTP routes, `Auth.cpp` hashes passwords and makes session tokens, `main.cpp` starts the server |
-| `server/tests/api_test.cpp` | Starts the server with an in-memory database and calls every route |
+| `server/src/` | C++ backend. `Database.cpp` seeds and queries the SQLite tables, `DatabaseSchema.cpp` creates them and migrates older databases, `Dates.cpp` has the quarter and Santa Clara date maths, `Routes.cpp` has the HTTP routes, `Auth.cpp` hashes passwords and makes session tokens, `main.cpp` starts the server |
+| `server/tests/api_test.cpp` | One named test per route or feature, each with its own server and in-memory database; also the migrations. `ctest` runs each test on its own, or `api_test <testName>` runs one |
 | `tests/` | Frontend unit tests. Files ending in `.test.ts` or `.test.tsx` run automatically |
 | `.github/workflows/ci.yml` | CI: builds and tests the frontend and the backend on every push and pull request |
 

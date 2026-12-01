@@ -69,7 +69,7 @@ function Quarters({ quarters, warnings, afterGraduation }: {
   afterGraduation: (quarter: number) => boolean;
 }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       {quarters.map((q) => (
         <QuarterCard key={q} quarter={q} warnings={warnings} afterGraduation={afterGraduation(q)} />
       ))}

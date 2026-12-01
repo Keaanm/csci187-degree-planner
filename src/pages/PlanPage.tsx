@@ -16,7 +16,7 @@ export default function PlanPage() {
         <SaveStatus />
       </div>
       <PlanSummary />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="space-y-6">
           {/* AP and transfer credit come before Year 1, so other credit starts the timeline. */}
           <OtherCredit />

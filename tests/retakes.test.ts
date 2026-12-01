@@ -129,3 +129,26 @@ describe('saving retakes', () => {
     expect(loaded.toRows()).toEqual([{ code: 'CSCI 10', quarter: 0, status: 'completed' }]);
   });
 });
+
+describe('taking the confirmed past from the server', () => {
+  const server = DegreePlan.empty(catalog).addCourse(0, 'CSCI 10').setStatus(0, 'CSCI 10', 'completed');
+
+  it("uses the server's courses in confirmed quarters and keeps edits to later ones", () => {
+    const edited = DegreePlan.empty(catalog).addCourse(0, 'MATH 11').addCourse(3, 'CSCI 60');
+    expect(edited.withPastFrom(server, 0).toRows()).toEqual([
+      { code: 'CSCI 10', quarter: 0, status: 'completed' },
+      { code: 'CSCI 60', quarter: 3, status: 'planned' },
+    ]);
+  });
+
+  it('keeps a changed result, since results in confirmed quarters can still change', () => {
+    const failed = server.setStatus(0, 'CSCI 10', 'failed');
+    expect(failed.withPastFrom(server, 0).statusIn(0, 'CSCI 10')).toBe('failed');
+  });
+
+  it('changes nothing before any quarter is confirmed, or when the past already matches', () => {
+    const edited = DegreePlan.empty(catalog).addCourse(0, 'MATH 11');
+    expect(edited.withPastFrom(server, -1)).toBe(edited);
+    expect(server.withPastFrom(server, 0)).toBe(server);
+  });
+});

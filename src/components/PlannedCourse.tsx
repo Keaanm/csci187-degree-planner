@@ -25,11 +25,9 @@ import type { Course } from '@/Course';
 import { quarterLabel } from '@/DegreePlan';
 import type { CourseStatus, PrerequisiteWarning } from '@/DegreePlan';
 import { usePlan } from '@/PlanContext';
+import { TOUCH_TARGET } from '@/touchTarget';
 
 const LABEL: Record<CourseStatus, string> = { planned: 'Planned', completed: 'Completed', failed: 'Failed' };
-// On a touch screen, the small status and remove buttons get an invisible 40px target
-// around them, so they're easy to tap without making the course bigger.
-const TOUCH_TARGET = "relative pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5 pointer-coarse:after:content-['']";
 
 // `locked` is for a confirmed quarter: its results change with "Change results" instead.
 export default function PlannedCourse({ course, quarter, warning, locked = false }: {
@@ -44,7 +42,13 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
   const retake = plan.attempts(course.code).find((a) => a.quarter > quarter);
   const failed = status === 'failed';
   const [confirmingRemove, setConfirmingRemove] = useState(false);
-  const remove = () => changePlan(plan.removeCourse(quarter, course.code));
+  const remove = () => {
+    changePlan(plan.removeCourse(quarter, course.code));
+    // The course (and its remove button) is gone, so focus moves to the quarter's "Add course"
+    // instead of falling back to the top of the page, once React has removed it.
+    const addLabel = `Add a course to ${quarterLabel(quarter)}`;
+    setTimeout(() => document.querySelector<HTMLElement>(`[aria-label="${addLabel}"]`)?.focus());
+  };
 
   return (
     <li className="flex items-start gap-2 rounded-md border p-2 text-sm">

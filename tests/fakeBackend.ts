@@ -27,6 +27,7 @@ export interface FakePlan {
 
 const SAVED_AT = '2026-11-02T20:00:00.000Z';
 const CREATED_AT = '2026-11-12T18:00:00.000Z';
+const MAX_PLANS = 20;
 
 // A fake backend. `saved` is the plan it starts with, `saveError` makes PUT fail, and
 // `saveDelayMs` makes each PUT take that long. It starts logged in as ACCOUNT unless
@@ -52,7 +53,8 @@ const CREATED_AT = '2026-11-12T18:00:00.000Z';
 // the server can't be reached. `saveFailures` makes that many PUTs fail (with
 // `saveError`, or "The server returned 500"), then lets them through. `loadDelayMs` makes loading a plan's courses take that long.
 // `requirements` replaces the degree's requirements, so a test can meet them all.
-// `shared` starts "Main plan" with its link on.
+// `shared` starts "Main plan" with its link on. Like the server, a student can have at
+// most 20 plans (copies included).
 export function fakeBackend({
   saved,
   saveError,
@@ -187,6 +189,11 @@ export function fakeBackend({
         // Like the server: copies the confirmed quarters into the other plans. The server
         // also checks dates and the retake rule; these tests don't need that.
         if (confirmError) return json(400, { error: confirmError });
+        // null unlocks every confirmed quarter and copies nothing.
+        if (body.confirmedThrough === null) {
+          confirmed = null;
+          return json(200, { ...ACCOUNT, confirmedThrough: null });
+        }
         const from = myPlans().find((p) => p.planId === body.planId);
         if (!from) return json(404, { error: 'Plan not found' });
         if (from.courses.some((c) => c.quarter <= body.confirmedThrough && c.status === 'planned')) {
@@ -242,6 +249,7 @@ export function fakeBackend({
       if (body.programId !== undefined && !isEmphasis(body.programId)) return json(400, { error: 'Not an emphasis' });
       const from = body.copyFrom === undefined ? undefined : plans.find((p) => p.planId === body.copyFrom);
       if (body.copyFrom !== undefined && !from) return json(404, { error: 'Plan not found' });
+      if (plans.length >= MAX_PLANS) return json(400, { error: `You can have at most ${MAX_PLANS} plans` });
       const created = newPlan(body.name.trim(), from ? [...from.courses] : [], CREATED_AT, body.programId ?? null);
       if (from) created.credits = [...from.credits];
       plans.push(created);

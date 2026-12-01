@@ -80,12 +80,43 @@ struct Credentials {
   std::string password;
 };
 
-// Without spaces at either end.
-std::string trimmed(std::string text) {
-  auto notSpace = [](unsigned char c) { return !std::isspace(c); };
-  text.erase(text.begin(), std::find_if(text.begin(), text.end(), notSpace));
-  text.erase(std::find_if(text.rbegin(), text.rend(), notSpace).base(), text.end());
-  return text;
+// The UTF-8 of the non-ASCII characters JavaScript's trim() removes: U+00A0, U+1680,
+// U+2000 to U+200A, U+2028, U+2029, U+202F, U+205F, U+3000 and U+FEFF.
+const std::string kUnicodeSpaces[] = {
+    "\xC2\xA0",     "\xE1\x9A\x80", "\xE2\x80\x80", "\xE2\x80\x81", "\xE2\x80\x82", "\xE2\x80\x83",
+    "\xE2\x80\x84", "\xE2\x80\x85", "\xE2\x80\x86", "\xE2\x80\x87", "\xE2\x80\x88", "\xE2\x80\x89",
+    "\xE2\x80\x8A", "\xE2\x80\xA8", "\xE2\x80\xA9", "\xE2\x80\xAF", "\xE2\x81\x9F", "\xE3\x80\x80",
+    "\xEF\xBB\xBF"};
+
+// The length in bytes of the space at text[start, end) that starts (atStart) or ends there,
+// or 0 if there isn't one.
+size_t spaceLength(const std::string& text, size_t start, size_t end, bool atStart) {
+  unsigned char edge = atStart ? text[start] : text[end - 1];
+  if (std::isspace(edge)) return 1;
+  for (const std::string& space : kUnicodeSpaces) {
+    if (end - start < space.size()) continue;
+    size_t at = atStart ? start : end - space.size();
+    if (text.compare(at, space.size(), space) == 0) return space.size();
+  }
+  return 0;
+}
+
+// Without spaces at either end, the same as JavaScript's trim(), so a name or description
+// the frontend would see as empty is empty here too.
+std::string trimmed(const std::string& text) {
+  size_t start = 0;
+  size_t end = text.size();
+  while (start < end) {
+    size_t n = spaceLength(text, start, end, true);
+    if (n == 0) break;
+    start += n;
+  }
+  while (start < end) {
+    size_t n = spaceLength(text, start, end, false);
+    if (n == 0) break;
+    end -= n;
+  }
+  return text.substr(start, end - start);
 }
 
 // ASCII letters in lowercase.
@@ -306,15 +337,8 @@ std::optional<json> meBody(Database& db, int studentId) {
   return student;
 }
 
-}  // namespace
-
-// The largest request body the server reads. A whole plan is a few kilobytes; without a
-// limit httplib reads any size into memory, so one request could use it all up.
-constexpr size_t kMaxBodyBytes = 1 << 20;
-
-void registerRoutes(httplib::Server& server, Database& db) {
-  server.set_payload_max_length(kMaxBodyBytes);
-
+// Courses, requirements and programs: the catalog, readable without a login.
+void registerCatalogRoutes(httplib::Server& server, Database& db) {
   server.Get("/api/courses", [&db](const httplib::Request&, httplib::Response& res) {
     sendJson(res, db.courses());
   });
@@ -328,7 +352,10 @@ void registerRoutes(httplib::Server& server, Database& db) {
   server.Get("/api/programs", [&db](const httplib::Request&, httplib::Response& res) {
     sendJson(res, db.programs());
   });
+}
 
+// Sign-up, login and logout.
+void registerAuthRoutes(httplib::Server& server, Database& db) {
   // Creates an account and logs it in.
   server.Post("/api/signup", [&db](const httplib::Request& req, httplib::Response& res) {
     try {
@@ -383,7 +410,10 @@ void registerRoutes(httplib::Server& server, Database& db) {
     setSessionCookie(res, "", 0);
     res.status = 204;
   });
+}
 
+// The logged-in student, and confirming finished quarters.
+void registerMeRoutes(httplib::Server& server, Database& db) {
   server.Get("/api/me", [&db](const httplib::Request& req, httplib::Response& res) {
     int studentId;
     if (!currentStudent(db, req, res, studentId)) return;
@@ -399,6 +429,13 @@ void registerRoutes(httplib::Server& server, Database& db) {
     if (!currentStudent(db, req, res, studentId)) return;
     try {
       json body = parseObject(req);
+      // null unlocks every quarter, so the student can fix a past one and confirm again.
+      if (body.contains("confirmedThrough") && body["confirmedThrough"].is_null()) {
+        db.clearConfirmedQuarters(studentId);
+        auto me = meBody(db, studentId);
+        if (!me) return sendError(res, 401, "You need to log in");
+        return sendJson(res, *me);
+      }
       if (!body.contains("confirmedThrough") || !body["confirmedThrough"].is_number_integer()) {
         throw BadRequest("Body needs an integer \"confirmedThrough\"");
       }
@@ -420,11 +457,12 @@ void registerRoutes(httplib::Server& server, Database& db) {
       sendError(res, 404, e.what());
     }
   });
+}
 
-  // ---- Several plans ----
-  // Every route needs a login. A plan id that isn't one of the student's plans is a 404,
-  // so a student can't find out which plan ids exist.
-
+// Several plans: list, create, rename, delete, load and save (courses and credits).
+// Every route needs a login. A plan id that isn't one of the student's plans is a 404,
+// so a student can't find out which plan ids exist.
+void registerPlanRoutes(httplib::Server& server, Database& db) {
   server.Get("/api/me/plans", [&db](const httplib::Request& req, httplib::Response& res) {
     int studentId;
     if (!currentStudent(db, req, res, studentId)) return;
@@ -517,9 +555,10 @@ void registerRoutes(httplib::Server& server, Database& db) {
       sendError(res, 404, e.what());
     }
   });
+}
 
-  // ---- Share link ----
-
+// A plan's read-only share link.
+void registerShareRoutes(httplib::Server& server, Database& db) {
   // Turns on the plan's read-only link. Sharing again returns the same token. It has no body,
   // so unlike the other POSTs it doesn't need a JSON Content-Type (logout doesn't either).
   // A form on another site can't use it: SameSite=Lax keeps the session cookie off
@@ -555,7 +594,10 @@ void registerRoutes(httplib::Server& server, Database& db) {
     res.set_header("Cache-Control", "no-store");
     sendJson(res, *plan);
   });
+}
 
+// JSON bodies for errors, so the frontend always gets { error }.
+void registerErrorHandlers(httplib::Server& server) {
   // Anything that throws (e.g. a database error) becomes a 500 instead of crashing the server.
   server.set_exception_handler([](const httplib::Request& req, httplib::Response& res, std::exception_ptr ep) {
     std::string message = "Internal server error";
@@ -574,4 +616,20 @@ void registerRoutes(httplib::Server& server, Database& db) {
     if (res.status == 413) return sendError(res, 413, "Request body is too large");
     sendError(res, res.status, "Error");
   });
+}
+
+}  // namespace
+
+// The largest request body the server reads. A whole plan is a few kilobytes; without a
+// limit httplib reads any size into memory, so one request could use it all up.
+constexpr size_t kMaxBodyBytes = 1 << 20;
+
+void registerRoutes(httplib::Server& server, Database& db) {
+  server.set_payload_max_length(kMaxBodyBytes);
+  registerCatalogRoutes(server, db);
+  registerAuthRoutes(server, db);
+  registerMeRoutes(server, db);
+  registerPlanRoutes(server, db);
+  registerShareRoutes(server, db);
+  registerErrorHandlers(server);
 }
