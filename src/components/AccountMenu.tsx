@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { LogOut } from 'lucide-react';
+import { CircleAlert, LogOut, X } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -43,11 +44,23 @@ export default function AccountMenu({ student }: { student: Student }) {
   }, [confirming, saved, logOutNow]);
 
   return (
-    <div className="flex items-center gap-2 text-sm">
+    <div className="relative flex items-center gap-2 text-sm">
+      {/* Floats just below the header, so on a phone it doesn't squeeze the navigation. */}
       {logOut.isError && (
-        <span className="text-destructive" role="alert">
-          Couldn't log out: {logOut.error.message}
-        </span>
+        <Alert variant="destructive" className="absolute top-full right-0 z-30 mt-3 w-72 max-w-[calc(100vw-2rem)] pr-10 shadow-md">
+          <CircleAlert />
+          <AlertTitle>Couldn't log out</AlertTitle>
+          <AlertDescription>{logOut.error.message}. You're still logged in.</AlertDescription>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute top-2 right-2 size-7"
+            aria-label="Dismiss"
+            onClick={() => logOut.reset()}
+          >
+            <X />
+          </Button>
+        </Alert>
       )}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger

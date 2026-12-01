@@ -50,7 +50,7 @@ function renderSwitcher() {
   );
 }
 
-const courses = (text: string) => screen.findByText(text, { selector: 'output' });
+const courses = (text: string, options?: { timeout: number }) => screen.findByText(text, { selector: 'output' }, options);
 const dialog = () => screen.findByRole('dialog');
 const click = (name: string, within_?: HTMLElement) =>
   fireEvent.click((within_ ? within(within_) : screen).getByRole('button', { name }));
@@ -68,6 +68,22 @@ describe('switching plans', () => {
     expect(await planNames()).toEqual(['Main plan', 'Abroad']);
     expect((await currentPlan())).toBe('Main plan');
     expect(await courses('CSCI 10')).toBeTruthy();
+  });
+
+  it('says "Opening…" while the other plan loads, keeping this one on screen', async () => {
+    fakeBackend({
+      saved: { lastSaved: '2026-11-01T18:00:00.000Z', courses: [CSCI_10] },
+      extraPlans: [{ name: 'Abroad', courses: [MATH_11] }],
+      loadDelayMs: 300,
+    });
+    renderSwitcher();
+    await courses('CSCI 10', { timeout: 3000 });
+    await openPlan('Abroad');
+    expect(await screen.findByText('Opening…')).toBeTruthy();
+    expect(screen.getByText('CSCI 10', { selector: 'output' })).toBeTruthy();
+    expect(((await planButton()) as HTMLButtonElement).disabled).toBe(true);
+    expect(await courses('MATH 11', { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByText('Opening…')).toBeNull();
   });
 
   it("opens another plan's courses", async () => {
@@ -186,14 +202,28 @@ describe('making plans', () => {
     expect(backend.plans()[1].courses).toEqual([CSCI_10]);
   });
 
+  it("says why a plan couldn't be made, and keeps the dialog open", async () => {
+    const backend = fakeBackend({ createError: 'The server returned 500' });
+    renderSwitcher();
+    await planButton();
+    await planAction('New plan…');
+    fireEvent.change(within(await dialog()).getByLabelText('Name'), { target: { value: 'Abroad' } });
+    click('Make plan', await dialog());
+    expect(await within(await dialog()).findByText("Couldn't make the plan: The server returned 500")).toBeTruthy();
+    expect(backend.plans()).toHaveLength(1);
+  });
+
   it('needs a name', async () => {
     const backend = fakeBackend();
     renderSwitcher();
     await planButton();
     await planAction('New plan…');
+    // Clicking a button focuses it, as in a browser.
+    within(await dialog()).getByRole('button', { name: 'Make plan' }).focus();
     click('Make plan', await dialog());
     expect(await screen.findByText('Give the plan a name')).toBeTruthy();
     expect(backend.posts).toEqual([]);
+    await waitFor(async () => expect(document.activeElement).toBe(within(await dialog()).getByLabelText('Name')));
   });
 });
 
@@ -295,6 +325,42 @@ describe('renaming and deleting plans', () => {
     click('Rename', await dialog());
     await waitFor(async () => expect(await planNames()).toEqual(['Plan A']));
     expect(backend.plans()[0].name).toBe('Plan A');
+  });
+
+  it('checks the new name before renaming', async () => {
+    const backend = fakeBackend();
+    renderSwitcher();
+    await planButton();
+    await planAction('Rename…');
+    const name = within(await dialog()).getByLabelText('Name');
+    fireEvent.change(name, { target: { value: '   ' } });
+    click('Rename', await dialog());
+    expect(await within(await dialog()).findByText('Give the plan a name')).toBeTruthy();
+    fireEvent.change(name, { target: { value: 'x'.repeat(61) } });
+    expect(within(await dialog()).getByText('Use at most 60 characters')).toBeTruthy();
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(backend.requests.filter((r) => r.startsWith('PATCH'))).toEqual([]);
+  });
+
+  it("says why a plan couldn't be renamed, and keeps the dialog open", async () => {
+    const backend = fakeBackend({ updateError: 'The server returned 500' });
+    renderSwitcher();
+    await planButton();
+    await planAction('Rename…');
+    fireEvent.change(within(await dialog()).getByLabelText('Name'), { target: { value: 'Plan A' } });
+    click('Rename', await dialog());
+    expect(await within(await dialog()).findByText("Couldn't rename the plan: The server returned 500")).toBeTruthy();
+    expect(backend.plans()[0].name).toBe('Main plan');
+  });
+
+  it("says why a plan couldn't be deleted, and keeps it", async () => {
+    const backend = fakeBackend({ extraPlans: [{ name: 'Abroad' }], deleteError: 'The server returned 500' });
+    renderSwitcher();
+    await planButton();
+    await planAction('Delete…');
+    click('Delete plan', await dialog());
+    expect(await within(await dialog()).findByText("Couldn't delete the plan: The server returned 500")).toBeTruthy();
+    expect(backend.plans()).toHaveLength(2);
   });
 
   it("can't delete the only plan", async () => {

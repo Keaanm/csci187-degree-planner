@@ -151,6 +151,46 @@ describe('accounts', () => {
     expect(backend.posts).toEqual([]);
   });
 
+  it('moves focus to the first field with a problem', async () => {
+    fakeBackend({ loggedIn: false });
+    renderAppAt('/signup');
+    await screen.findByRole('heading', { name: 'Create an account' });
+    type('Email', 'ben@scu.edu');
+    submit('Create account');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Password')));
+    type('Password', 'a long password');
+    submit('Create account');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('First quarter at SCU')));
+  });
+
+  it.each([
+    ['before fall starts', new Date(2026, 2, 1), 2026],
+    ['once fall has started', new Date(2026, 9, 1), 2027],
+  ])('offers the coming fall and the 8 before it, %s', async (_, today, comingFall) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(today);
+      fakeBackend({ loggedIn: false });
+      renderAppAt('/signup');
+      await screen.findByRole('heading', { name: 'Create an account' });
+      const choices = within(screen.getByLabelText('First quarter at SCU'))
+        .getAllByRole('option')
+        .map((o) => o.textContent)
+        .filter((t) => t !== 'Choose…');
+      expect(choices).toEqual(Array.from({ length: 9 }, (_, i) => `Fall ${comingFall - i}`));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves focus to the first empty log-in field', async () => {
+    fakeBackend({ loggedIn: false });
+    renderAppAt('/login');
+    await screen.findByRole('heading', { name: 'Log in' });
+    submit('Log in');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Email')));
+  });
+
   it('asks for the start quarter before sending a sign-up', async () => {
     const backend = fakeBackend({ loggedIn: false });
     renderAppAt('/signup');
@@ -187,6 +227,19 @@ describe('accounts', () => {
     renderAppAt('/login');
     expect(await screen.findByRole('heading', { name: 'My Plan' })).toBeTruthy();
     expect(window.location.pathname).toBe('/');
+  });
+
+  it("says why it couldn't log out, below the header, until dismissed", async () => {
+    fakeBackend({ logOutError: 'The server returned 500' });
+    renderAppAt('/');
+    await logOut();
+    const alert = (await screen.findByText("Couldn't log out")).closest('[role=alert]') as HTMLElement;
+    expect(alert.textContent).toContain('The server returned 500');
+    // It floats below the header instead of squeezing the navigation on a phone.
+    expect(alert.closest('nav')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'My Plan' })).toBeTruthy();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Dismiss' }));
+    await waitFor(() => expect(screen.queryByText(/Couldn't log out/)).toBeNull());
   });
 
   it('logs out straight away when everything is saved', async () => {
