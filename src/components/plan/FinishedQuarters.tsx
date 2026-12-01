@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CalendarCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -21,13 +21,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { lastEndedQuarter, quarterLabel } from '@/domain/DegreePlan';
-import type { DegreePlan } from '@/domain/DegreePlan';
 import { usePlan } from '@/state/PlanContext';
 import { usePlans } from '@/state/PlansContext';
-import { useConfirmQuarters, useConfirmedThrough, useMe, useUnlockQuarters } from '@/api/queries';
-
-type Result = 'completed' | 'failed';
-const key = (quarter: number, code: string) => `${quarter}|${code}`;
+import { useConfirmedThrough, useMe, useUnlockQuarters } from '@/api/queries';
+import { useConfirmResults } from '@/hooks/useConfirmResults';
 
 // Finished quarters, shown in the plan's summary: once quarters have ended, asks the student which courses in them they
 // passed. Confirming saves the results, copies those quarters into every plan, and locks
@@ -142,71 +139,10 @@ function useToday(): Date {
 }
 
 function ConfirmDialog({ first, last, onClose }: { first: number; last: number; onClose: () => void }) {
-  const { plan, changePlan, saved, saving, saveError, retrySave } = usePlan();
-  const { planId, openPlan } = usePlans();
-  const confirm = useConfirmQuarters();
-  const { mutate } = confirm;
-  const quarters = Array.from({ length: last - first + 1 }, (_, i) => first + i);
-  // Each course's result, starting from what the plan already says.
-  const [results, setResults] = useState(() => {
-    const start = new Map<string, Result>();
-    for (const q of quarters) {
-      for (const c of plan.coursesIn(q)) {
-        const status = plan.statusIn(q, c.code);
-        if (status !== 'planned') start.set(key(q, c.code), status);
-      }
-    }
-    return start;
-  });
-  // The results are saved to the plan first, then confirmed. If confirming fails, the plan
-  // they came from is put back (and saved again), so nothing is confirmed and this plan's
-  // past stays the same as the other plans'.
-  // 'retry' waits for a save tried again to start, since until then the last save's error
-  // is still showing; 'save' waits for it to finish.
-  const [waiting, setWaiting] = useState<'save' | 'retry' | null>(null);
-  // A save error only belongs to this dialog once the student has pressed Confirm; before
-  // that it's from an earlier edit, and the page already shows it.
-  const [tried, setTried] = useState(false);
-  const before = useRef<DegreePlan | null>(null);
-  const missing = quarters.flatMap((q) => plan.coursesIn(q).filter((c) => !results.has(key(q, c.code))));
-
-  if (waiting === 'retry' && saving) setWaiting('save');
-  if (waiting === 'save' && !saved && saveError) setWaiting(null);
-  // Once the results save, they're confirmed; waiting ends when confirming does.
-  const confirmNow = waiting === 'save' && saved && !confirm.isPending;
-  useEffect(() => {
-    if (!confirmNow) return;
-    mutate(
-      { confirmedThrough: last, planId },
-      {
-        onSuccess: onClose,
-        onError: () => {
-          if (before.current) changePlan(before.current);
-        },
-        onSettled: () => setWaiting(null),
-      },
-    );
-  }, [confirmNow, mutate, last, planId, onClose, changePlan]);
-
-  const submit = () => {
-    if (missing.length > 0 || waiting || confirm.isPending) return;
-    setTried(true);
-    const next = withResults(plan, results);
-    if (next !== plan) {
-      before.current = plan;
-      changePlan(next);
-      setWaiting('save');
-    } else if (saveError) {
-      // The plan already has these results but they didn't save, so changing it again does
-      // nothing: save it again instead.
-      before.current ??= plan;
-      retrySave();
-      setWaiting('retry');
-    } else {
-      before.current ??= plan;
-      setWaiting('save');
-    }
-  };
+  const { plan } = usePlan();
+  const { openPlan } = usePlans();
+  const { quarters, resultOf, choose, missing, submit, busy, savingResults, saveFailure, confirmFailure } =
+    useConfirmResults({ first, last, onClose });
 
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -225,8 +161,7 @@ function ConfirmDialog({ first, last, onClose }: { first: number; last: number; 
               {plan.coursesIn(q).length === 0 && <p className="text-sm text-muted-foreground">No courses</p>}
               {plan.coursesIn(q).map((c) => {
                 const retaken = plan.attempts(c.code).some((a) => a.quarter > q);
-                const result = results.get(key(q, c.code));
-                const choose = (r: Result) => setResults(new Map(results).set(key(q, c.code), r));
+                const result = resultOf(q, c.code);
                 return (
                   <fieldset key={c.code} className="flex items-center justify-between gap-3 text-sm">
                     <legend className="sr-only">{`${c.code} in ${quarterLabel(q)}`}</legend>
@@ -238,10 +173,10 @@ function ConfirmDialog({ first, last, onClose }: { first: number; last: number; 
                         <label key={r} className="flex items-center gap-1">
                           <input
                             type="radio"
-                            name={key(q, c.code)}
+                            name={`${q}|${c.code}`}
                             checked={result === r}
                             disabled={retaken}
-                            onChange={() => choose(r)}
+                            onChange={() => choose(q, c.code, r)}
                           />
                           {r === 'completed' ? 'Passed' : 'Failed'}
                         </label>
@@ -258,45 +193,35 @@ function ConfirmDialog({ first, last, onClose }: { first: number; last: number; 
             Choose Passed or Failed for {missing.map((c) => c.code).join(', ')}.
           </p>
         )}
-        {waiting && !confirmNow && !confirm.isPending && (
+        {savingResults && (
           <p className="text-sm text-muted-foreground" role="status">
             Saving your results…
           </p>
         )}
-        {tried && saveError && !waiting && (
+        {saveFailure && (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <p className="text-destructive" role="alert">
-              Your results couldn't be saved: {saveError}
+              Your results couldn't be saved: {saveFailure}
             </p>
             <Button size="sm" variant="outline" className="h-7" onClick={submit}>
               Try again
             </Button>
           </div>
         )}
-        {confirm.isError && (
+        {confirmFailure && (
           <p className="text-sm text-destructive" role="alert">
-            Couldn't confirm: {confirm.error.message}
+            Couldn't confirm: {confirmFailure}
           </p>
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Not now
           </Button>
-          <Button disabled={missing.length > 0 || waiting !== null || confirm.isPending} onClick={submit}>
+          <Button disabled={missing.length > 0 || busy} onClick={submit}>
             Confirm
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
-}
-
-// The plan with each chosen result. A retaken attempt is already failed and can't be
-// changed in the dialog, so setStatus never has to change one.
-function withResults(plan: DegreePlan, results: Map<string, Result>): DegreePlan {
-  return [...results].reduce((p, [k, r]) => {
-    const split = k.indexOf('|');
-    const [q, code] = [Number(k.slice(0, split)), k.slice(split + 1)];
-    return p.statusIn(q, code) === r ? p : p.setStatus(q, code, r);
-  }, plan);
 }
