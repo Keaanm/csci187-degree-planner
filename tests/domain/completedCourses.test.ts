@@ -5,7 +5,7 @@ import { DegreePlan } from '@/domain/DegreePlan';
 import { DegreeRequirement } from '@/domain/DegreeRequirement';
 import { catalog } from '../helpers/catalog';
 
-const intro = new DegreeRequirement('Intro', ['CSCI 10', 'CSCI 60']);
+const intro = new DegreeRequirement({ description: 'Intro', courses: ['CSCI 10', 'CSCI 60'] });
 
 describe('DegreePlan completed courses', () => {
   it('starts with no completed courses', () => {
@@ -105,7 +105,7 @@ describe('completed and planned units (completedGraduationUnits, graduationUnits
   });
 
   it('completes a choose-N requirement once enough of its courses are completed', () => {
-    const science = new DegreeRequirement('Science', ['PHYS 31', 'CHEM 11'], 1);
+    const science = new DegreeRequirement({ description: 'Science', courses: ['PHYS 31', 'CHEM 11'], count: 1 });
     const plan = DegreePlan.empty(catalog).addCourse(0, 'CHEM 11').addCourse(1, 'PHYS 31').setStatus(1, 'PHYS 31', 'completed');
     const [progress] = plan.requirementProgress([science]);
     expect(progress.state).toBe('completed');

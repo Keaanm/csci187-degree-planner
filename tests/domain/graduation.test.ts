@@ -7,8 +7,8 @@ import { DegreeRequirement } from '@/domain/DegreeRequirement';
 import { graduationState } from '@/domain/graduation';
 import { catalog } from '../helpers/catalog';
 
-const intro = new DegreeRequirement('Intro', ['CSCI 10', 'CSCI 60'], 2, 1, 1);
-const ethics = new DegreeRequirement('Core: Ethics', [], 1, 6, 27);
+const intro = new DegreeRequirement({ description: 'Intro', courses: ['CSCI 10', 'CSCI 60'], count: 2, programId: 1, requirementId: 1 });
+const ethics = new DegreeRequirement({ description: 'Core: Ethics', courses: [], count: 1, programId: 6, requirementId: 27 });
 const elective = (units: number, requirementId: number | null = null): Credit => ({
   kind: 'elective',
   description: 'Units',

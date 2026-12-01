@@ -10,7 +10,13 @@ export class Course {
   readonly units: number;
   readonly prerequisites: string[][];
 
-  constructor(code: string, title: string, description: string, units: number, prerequisites: string[][] = []) {
+  constructor({ code, title, description, units, prerequisites = [] }: {
+    code: string;
+    title: string;
+    description: string;
+    units: number;
+    prerequisites?: string[][];
+  }) {
     this.code = code;
     this.title = title;
     this.description = description;

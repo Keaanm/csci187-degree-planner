@@ -90,9 +90,9 @@ describe('prerequisite graph', () => {
   it('skips prerequisites that are not offered, and stops at a loop', () => {
     const odd = new Catalog(
       [
-        new Course('A 1', 'A', '', 4, [['A 2'], ['GONE 1']]),
-        new Course('A 2', 'B', '', 4, [['A 3']]),
-        new Course('A 3', 'C', '', 4, [['A 2']]),
+        new Course({ code: 'A 1', title: 'A', description: '', units: 4, prerequisites: [['A 2'], ['GONE 1']] }),
+        new Course({ code: 'A 2', title: 'B', description: '', units: 4, prerequisites: [['A 3']] }),
+        new Course({ code: 'A 3', title: 'C', description: '', units: 4, prerequisites: [['A 2']] }),
       ],
       [],
     );

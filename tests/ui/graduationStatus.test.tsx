@@ -9,7 +9,7 @@ import type { Credit } from '@/domain/DegreePlan';
 import { DegreeRequirement } from '@/domain/DegreeRequirement';
 import { catalog } from '../helpers/catalog';
 
-const intro = new DegreeRequirement('Intro', ['CSCI 10', 'CSCI 60'], 2, 1, 1);
+const intro = new DegreeRequirement({ description: 'Intro', courses: ['CSCI 10', 'CSCI 60'], count: 2, programId: 1, requirementId: 1 });
 const elective = (units: number): Credit => ({
   kind: 'elective',
   description: 'Units',

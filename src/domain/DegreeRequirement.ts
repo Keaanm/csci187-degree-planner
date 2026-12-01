@@ -11,14 +11,14 @@ export class DegreeRequirement {
   readonly requirementId: number | null;
   readonly units: number | null;
 
-  constructor(
-    description: string,
-    courses: string[],
-    count: number = courses.length,
-    programId: number | null = null,
-    requirementId: number | null = null,
-    units: number | null = null,
-  ) {
+  constructor({ description, courses, count = courses.length, programId = null, requirementId = null, units = null }: {
+    description: string;
+    courses: string[];
+    count?: number;
+    programId?: number | null;
+    requirementId?: number | null;
+    units?: number | null;
+  }) {
     this.description = description;
     this.courses = courses;
     this.count = count;
