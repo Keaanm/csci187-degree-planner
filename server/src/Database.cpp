@@ -56,9 +56,10 @@ class Statement {
   }
 
   int intAt(int col) { return sqlite3_column_int(stmt_, col); }
+  // Reads the column's full length, so text with a NUL byte isn't cut short.
   std::string textAt(int col) {
-    auto text = sqlite3_column_text(stmt_, col);
-    return text ? reinterpret_cast<const char*>(text) : "";
+    auto text = reinterpret_cast<const char*>(sqlite3_column_text(stmt_, col));
+    return text ? std::string(text, sqlite3_column_bytes(stmt_, col)) : "";
   }
   bool isNull(int col) { return sqlite3_column_type(stmt_, col) == SQLITE_NULL; }
 
@@ -75,6 +76,9 @@ json readJsonFile(const std::string& path) {
 
 // Same limit and quarter names as the frontend (src/DegreePlan.ts).
 constexpr int kMaxUnitsPerQuarter = 18;
+
+// Plenty for "what if" plans; stops someone filling the database with them.
+constexpr int kMaxPlans = 20;
 
 std::string quarterLabel(int quarter) {
   static const char* terms[] = {"Fall", "Winter", "Spring"};
@@ -106,6 +110,17 @@ std::string nowIso() {
   char out[40];
   std::snprintf(out, sizeof out, "%s.%03dZ", buf, static_cast<int>(ms));
   return out;
+}
+
+// A credit stands in for a course the student doesn't otherwise have, so a plan can't have
+// both the course and a credit for it, whatever the course's status.
+void checkCreditCourses(const std::vector<PlanRow>& rows, const std::set<std::string>& creditCourses,
+                        const std::string& errorPrefix = "") {
+  for (const auto& row : rows) {
+    if (creditCourses.count(row.code)) {
+      throw BadRequest(errorPrefix + row.code + " is already in the plan, so a credit can't also stand in for it");
+    }
+  }
 }
 
 // A course can be in a plan more than once only if every attempt but the last is failed,
@@ -146,7 +161,54 @@ bool hasEnded(int startYear, int quarter, const Date& today) {
   return std::tie(today.year, today.month, today.day) >= std::tie(end.year, end.month, end.day);
 }
 
+// The date `days` days after 1970-01-01 (Howard Hinnant's civil_from_days).
+Date dateFromDays(long long days) {
+  days += 719468;
+  long long era = (days >= 0 ? days : days - 146096) / 146097;
+  long long dayOfEra = days - era * 146097;
+  long long yearOfEra = (dayOfEra - dayOfEra / 1460 + dayOfEra / 36524 - dayOfEra / 146096) / 365;
+  long long dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100);
+  long long shiftedMonth = (5 * dayOfYear + 2) / 153;  // March is 0
+  int day = static_cast<int>(dayOfYear - (153 * shiftedMonth + 2) / 5 + 1);
+  int month = static_cast<int>(shiftedMonth < 10 ? shiftedMonth + 3 : shiftedMonth - 9);
+  int year = static_cast<int>(yearOfEra + era * 400 + (month <= 2 ? 1 : 0));
+  return {year, month, day};
+}
+
+// Days from 1970-01-01 to the given date (Howard Hinnant's days_from_civil).
+long long daysFromDate(int year, int month, int day) {
+  year -= month <= 2 ? 1 : 0;
+  long long era = (year >= 0 ? year : year - 399) / 400;
+  long long yearOfEra = year - era * 400;
+  long long dayOfYear = (153 * (month > 2 ? month - 3 : month + 9) + 2) / 5 + day - 1;
+  long long dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear;
+  return era * 146097 + dayOfEra - 719468;
+}
+
+// The day (from 1970-01-01) of the nth Sunday of a month.
+long long nthSunday(int year, int month, int n) {
+  long long first = daysFromDate(year, month, 1);
+  long long weekday = ((first % 7) + 7 + 4) % 7;  // 1970-01-01 was a Thursday; Sunday is 0
+  return first + (7 - weekday) % 7 + 7 * (n - 1);
+}
+
 }  // namespace
+
+// US Pacific time: UTC-8, and UTC-7 (daylight time) from 2:00 local on the second Sunday in
+// March to 2:00 local on the first Sunday in November. Computed by hand rather than with
+// the TZ variable, which isn't portable and would change the whole process's time zone.
+Date santaClaraDate(std::time_t now) {
+  constexpr long long kHour = 60 * 60;
+  constexpr long long kDay = 24 * kHour;
+  long long seconds = static_cast<long long>(now);
+  auto floorDiv = [](long long a, long long b) { return a / b - ((a % b != 0) && ((a < 0) != (b < 0))); };
+  // Daylight time is never in effect near New Year, so the standard-time year is right.
+  int year = dateFromDays(floorDiv(seconds - 8 * kHour, kDay)).year;
+  long long daylightStart = nthSunday(year, 3, 2) * kDay + 10 * kHour;  // 2:00 PST is 10:00 UTC
+  long long daylightEnd = nthSunday(year, 11, 1) * kDay + 9 * kHour;    // 2:00 PDT is 9:00 UTC
+  long long offset = (seconds >= daylightStart && seconds < daylightEnd) ? 7 * kHour : 8 * kHour;
+  return dateFromDays(floorDiv(seconds - offset, kDay));
+}
 
 Database::Database(const std::string& path) {
   if (sqlite3_open(path.c_str(), &db_) != SQLITE_OK) {
@@ -161,6 +223,17 @@ Database::Database(const std::string& path) {
   addStudentColumns();
   createCreditTable();
   addShareColumn();
+  addCreditCourseColumn();
+}
+
+// A credit can stand in for a catalog course (AP Calculus for MATH 11): course_id, NULL when
+// it doesn't. Added with ALTER TABLE so existing credits are kept, standing in for nothing.
+// course_ids survive a reseed (seed() upserts by code), so the link does too; if a course is
+// dropped from courses.json, its credits stay and stand in for nothing (SET NULL).
+void Database::addCreditCourseColumn() {
+  if (!hasColumn("plan_credit", "course_id")) {
+    exec("ALTER TABLE plan_credit ADD COLUMN course_id INTEGER REFERENCES course(course_id) ON DELETE SET NULL");
+  }
 }
 
 // Share link: a plan's read-only link token, NULL while the plan isn't shared. Added with
@@ -223,12 +296,32 @@ void Database::addPlanColumns() {
 // Without AUTOINCREMENT, SQLite gives a new plan the id of the newest plan if it was
 // deleted. A browser that still had the deleted plan open would then save its courses over
 // the new plan (#22). Older databases are rebuilt with AUTOINCREMENT, keeping every plan
-// and its id, so saved courses stay attached.
+// and its id, so saved courses stay attached. The share link's unique index is dropped with
+// the old table; addShareColumn, which runs after this, makes it again.
 void Database::neverReusePlanIds() {
   Statement autoincrement(db_, R"sql(
     SELECT 1 FROM sqlite_master
     WHERE type = 'table' AND name = 'degree_plan' AND sql LIKE '%AUTOINCREMENT%')sql");
   if (autoincrement.step()) return;
+
+  // This runs before addShareColumn, so share_token is usually added afterwards, but copy it
+  // if it's already there. Any other column would be lost, so refuse to start instead: a
+  // new degree_plan column added before this point must be copied here too.
+  std::string columns = "plan_id, student_id, last_saved, name, program_id";
+  std::string shareColumn;
+  if (hasColumn("degree_plan", "share_token")) {
+    columns += ", share_token";
+    shareColumn = ",\n        share_token TEXT";
+  }
+  {
+    Statement unknown(db_, R"sql(
+      SELECT name FROM pragma_table_info('degree_plan')
+      WHERE name NOT IN ('plan_id', 'student_id', 'last_saved', 'name', 'program_id', 'share_token'))sql");
+    if (unknown.step()) {
+      throw std::runtime_error("Rebuilding degree_plan would lose its column " + unknown.textAt(0));
+    }
+  }
+
   // Foreign keys must be off while degree_plan is dropped, or dropping it would delete
   // every plan_course row. The pragma can't change inside a transaction.
   exec("PRAGMA foreign_keys = OFF");
@@ -240,10 +333,10 @@ void Database::neverReusePlanIds() {
         student_id INTEGER NOT NULL REFERENCES student(student_id) ON DELETE CASCADE,
         last_saved TEXT NOT NULL,
         name       TEXT NOT NULL DEFAULT 'Main plan',
-        program_id INTEGER REFERENCES program(program_id) ON DELETE SET NULL
+        program_id INTEGER REFERENCES program(program_id) ON DELETE SET NULL)sql" +
+         shareColumn + R"sql(
       );
-      INSERT INTO degree_plan_new (plan_id, student_id, last_saved, name, program_id)
-        SELECT plan_id, student_id, last_saved, name, program_id FROM degree_plan;
+      INSERT INTO degree_plan_new ()sql" + columns + ") SELECT " + columns + R"sql( FROM degree_plan;
       DROP TABLE degree_plan;
       ALTER TABLE degree_plan_new RENAME TO degree_plan;
       CREATE INDEX IF NOT EXISTS degree_plan_student ON degree_plan(student_id);
@@ -606,15 +699,27 @@ json Database::planWithCourses(int planId) {
   }
 
   Statement credits(db_, R"sql(
-    SELECT kind, description, units, requirement_id FROM plan_credit
-    WHERE plan_id = ? ORDER BY position)sql");
+    SELECT pc.kind, pc.description, pc.units, pc.requirement_id, c.code FROM plan_credit pc
+    LEFT JOIN course c ON c.course_id = pc.course_id
+    WHERE pc.plan_id = ? ORDER BY pc.position)sql");
   credits.bind(1, planId);
   while (credits.step()) {
     json requirementId = credits.isNull(3) ? json(nullptr) : json(credits.intAt(3));
+    json courseCode = credits.isNull(4) ? json(nullptr) : json(credits.textAt(4));
     result["credits"].push_back({{"kind", credits.textAt(0)}, {"description", credits.textAt(1)},
-                                 {"units", credits.intAt(2)}, {"requirementId", requirementId}});
+                                 {"units", credits.intAt(2)}, {"requirementId", requirementId},
+                                 {"courseCode", courseCode}});
   }
   return result;
+}
+
+std::set<std::string> Database::creditCourses(int planId) {
+  Statement find(db_, R"sql(
+    SELECT c.code FROM plan_credit pc JOIN course c ON c.course_id = pc.course_id WHERE pc.plan_id = ?)sql");
+  find.bind(1, planId);
+  std::set<std::string> codes;
+  while (find.step()) codes.insert(find.textAt(0));
+  return codes;
 }
 
 bool Database::ownsPlan(int studentId, int planId) {
@@ -659,6 +764,11 @@ json Database::createPlan(int studentId, const std::string& name, std::optional<
   std::lock_guard<std::mutex> lock(mutex_);
   if (copyFrom && !ownsPlan(studentId, *copyFrom)) throw NotFound("Plan not found");
   checkEmphasis(programId);
+  Statement count(db_, "SELECT COUNT(*) FROM degree_plan WHERE student_id = ?");
+  count.bind(1, studentId);
+  count.step();
+  if (count.intAt(0) >= kMaxPlans) throw BadRequest("You can have at most " + std::to_string(kMaxPlans) + " plans");
+  int planId;
   exec("BEGIN");
   try {
     Statement create(db_, "INSERT INTO degree_plan (student_id, last_saved, name, program_id) VALUES (?, ?, ?, ?)");
@@ -667,7 +777,7 @@ json Database::createPlan(int studentId, const std::string& name, std::optional<
     create.bind(1, studentId).bind(2, copyFrom ? nowIso() : NEVER_SAVED).bind(3, name);
     if (programId) create.bind(4, *programId);  // left unbound, it's NULL
     create.run();
-    int planId = static_cast<int>(sqlite3_last_insert_rowid(db_));
+    planId = static_cast<int>(sqlite3_last_insert_rowid(db_));
     if (copyFrom) {
       // Every column but plan_id, so the copy keeps whatever plan_course stores.
       Statement copy(db_, R"sql(
@@ -676,8 +786,8 @@ json Database::createPlan(int studentId, const std::string& name, std::optional<
       copy.bind(1, planId).bind(2, *copyFrom);
       copy.run();
       Statement copyCredits(db_, R"sql(
-        INSERT INTO plan_credit (plan_id, kind, description, units, requirement_id, position)
-          SELECT ?, kind, description, units, requirement_id, position FROM plan_credit WHERE plan_id = ?)sql");
+        INSERT INTO plan_credit (plan_id, kind, description, units, requirement_id, course_id, position)
+          SELECT ?, kind, description, units, requirement_id, course_id, position FROM plan_credit WHERE plan_id = ?)sql");
       copyCredits.bind(1, planId).bind(2, *copyFrom);
       copyCredits.run();
     } else {
@@ -696,11 +806,12 @@ json Database::createPlan(int studentId, const std::string& name, std::optional<
       }
     }
     exec("COMMIT");
-    return planSummary(planId);
   } catch (...) {
     exec("ROLLBACK");
     throw;
   }
+  // After the try: once COMMIT has run there's no transaction left to roll back.
+  return planSummary(planId);
 }
 
 json Database::updatePlan(int studentId, int planId, const PlanChanges& changes) {
@@ -734,6 +845,46 @@ void Database::deletePlan(int studentId, int planId) {
   remove.run();
 }
 
+// The past is the same in every plan (confirmQuarters copies it into all of them), so a
+// save can't change which courses a confirmed quarter has, only their results. "Change
+// results" PUTs new results right before PATCH /api/me, so those must stay allowed.
+// courseIds[i] is rows[i]'s course.
+void Database::checkConfirmedQuarters(int studentId, int planId, const std::vector<PlanRow>& rows,
+                                      const std::vector<int>& courseIds) {
+  Statement confirmed(db_, "SELECT confirmed_through FROM student WHERE student_id = ?");
+  confirmed.bind(1, studentId);
+  if (!confirmed.step() || confirmed.isNull(0)) return;
+  int through = confirmed.intAt(0);
+
+  // (quarter, course_id) of every course in a confirmed quarter, sent and stored.
+  std::set<std::pair<int, int>> sent;
+  for (size_t i = 0; i < rows.size(); ++i) {
+    if (rows[i].quarter <= through) sent.insert({rows[i].quarter, courseIds[i]});
+  }
+  std::set<std::pair<int, int>> stored;
+  Statement find(db_, "SELECT quarter, course_id FROM plan_course WHERE plan_id = ? AND quarter <= ?");
+  find.bind(1, planId).bind(2, through);
+  while (find.step()) stored.insert({find.intAt(0), find.intAt(1)});
+
+  for (int quarter = 0; quarter <= through; ++quarter) {
+    auto inQuarter = [quarter](const std::set<std::pair<int, int>>& all) {
+      std::set<int> courses;
+      for (const auto& [q, course] : all) {
+        if (q == quarter) courses.insert(course);
+      }
+      return courses;
+    };
+    if (inQuarter(sent) != inQuarter(stored)) {
+      throw BadRequest(quarterLabel(quarter) + " is confirmed: only its results can change");
+    }
+  }
+  for (const auto& row : rows) {
+    if (row.quarter <= through && row.status == "planned") {
+      throw BadRequest(row.code + " in " + quarterLabel(row.quarter) + " needs a result: completed or failed");
+    }
+  }
+}
+
 SavedPlan Database::savePlan(int studentId, int planId, const std::vector<PlanRow>& rows,
                              const std::optional<std::vector<PlanCredit>>& credits) {
   std::lock_guard<std::mutex> lock(mutex_);
@@ -754,21 +905,48 @@ SavedPlan Database::savePlan(int studentId, int planId, const std::vector<PlanRo
   }
   checkAttempts(rows);
   if (credits) {
-    Statement findRequirement(db_, "SELECT 1 FROM degree_requirement WHERE requirement_id = ?");
+    // Only a Core requirement: Core courses aren't in our catalog, so credit is the only way
+    // to meet them. A credit toward a course-list requirement names the course instead.
+    Statement findRequirement(db_, R"sql(
+      SELECT p.kind FROM degree_requirement r JOIN program p ON p.program_id = r.program_id
+      WHERE r.requirement_id = ?)sql");
     for (const auto& credit : *credits) {
       if (!credit.requirementId) continue;
       findRequirement.bind(1, *credit.requirementId);
       if (!findRequirement.step()) {
         throw BadRequest("Requirement " + std::to_string(*credit.requirementId) + " doesn't exist");
       }
+      if (findRequirement.textAt(0) != "core") {
+        throw BadRequest("\"requirementId\" must be a University Core requirement");
+      }
       findRequirement.reset();
     }
+  }
+  // The course each credit stands in for (course_id, in the same order as credits).
+  std::vector<std::optional<int>> creditCourseIds;
+  if (credits) {
+    std::set<std::string> named;
+    for (const auto& credit : *credits) {
+      creditCourseIds.emplace_back();
+      if (!credit.courseCode) continue;
+      findCourse.bind(1, *credit.courseCode);
+      if (!findCourse.step()) throw BadRequest(*credit.courseCode + " is not an offered course");
+      creditCourseIds.back() = findCourse.intAt(0);
+      findCourse.reset();
+      if (!named.insert(*credit.courseCode).second) {
+        throw BadRequest("Two credits can't both stand in for " + *credit.courseCode);
+      }
+    }
+    checkCreditCourses(rows, named);
   }
 
   std::string lastSaved = nowIso();
   exec("BEGIN");
   try {
     if (!ownsPlan(studentId, planId)) throw NotFound("Plan not found");
+    checkConfirmedQuarters(studentId, planId, rows, courseIds);
+    // Without new credits the saved ones stay, so check the courses against those.
+    if (!credits) checkCreditCourses(rows, creditCourses(planId));
     Statement touch(db_, "UPDATE degree_plan SET last_saved = ? WHERE plan_id = ?");
     touch.bind(1, lastSaved).bind(2, planId);
     touch.run();
@@ -790,13 +968,15 @@ SavedPlan Database::savePlan(int studentId, int planId, const std::vector<PlanRo
       clearCredits.bind(1, planId);
       clearCredits.run();
       Statement insertCredit(db_, R"sql(
-        INSERT INTO plan_credit (plan_id, kind, description, units, requirement_id, position)
-        VALUES (?, ?, ?, ?, ?, ?))sql");
+        INSERT INTO plan_credit (plan_id, kind, description, units, requirement_id, course_id, position)
+        VALUES (?, ?, ?, ?, ?, ?, ?))sql");
       for (size_t i = 0; i < credits->size(); ++i) {
         const PlanCredit& credit = (*credits)[i];
         insertCredit.bind(1, planId).bind(2, credit.kind).bind(3, credit.description)
-            .bind(4, credit.units).bind(6, static_cast<int>(i));
-        if (credit.requirementId) insertCredit.bind(5, *credit.requirementId);  // left unbound, it's NULL
+            .bind(4, credit.units).bind(7, static_cast<int>(i));
+        // Left unbound, each is NULL.
+        if (credit.requirementId) insertCredit.bind(5, *credit.requirementId);
+        if (creditCourseIds[i]) insertCredit.bind(6, *creditCourseIds[i]);
         insertCredit.run();
       }
     }
@@ -892,7 +1072,9 @@ void Database::confirmQuarters(int studentId, int planId, int quarter, const Dat
     while (all.step()) {
       std::vector<PlanRow> merged = past;
       for (auto& row : rowsOf(all.intAt(0), ">")) merged.push_back(row);
-      checkAttempts(merged, "In \"" + all.textAt(1) + "\": ");
+      std::string prefix = "In \"" + all.textAt(1) + "\": ";
+      checkAttempts(merged, prefix);
+      checkCreditCourses(merged, creditCourses(all.intAt(0)), prefix);
       others.push_back(all.intAt(0));
     }
   }

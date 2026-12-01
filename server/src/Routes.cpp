@@ -52,8 +52,11 @@ void setSessionCookie(httplib::Response& res, const std::string& token, int maxA
                                    "; HttpOnly; SameSite=Lax; Path=/; Max-Age=" + std::to_string(maxAge));
 }
 
-// Logs the student in: a new session row plus the cookie that points to it.
-void startSession(Database& db, httplib::Response& res, int studentId) {
+// Logs the student in: a new session row plus the cookie that points to it. Any session
+// this browser already had is ended, so old tokens don't pile up or stay usable.
+void startSession(Database& db, const httplib::Request& req, httplib::Response& res, int studentId) {
+  std::string oldToken = readCookie(req, kCookieName);
+  if (!oldToken.empty()) db.deleteSession(oldToken);
   std::string token = auth::newSessionToken();
   db.createSession(token, studentId, kSessionSeconds);
   setSessionCookie(res, token, kSessionSeconds);
@@ -77,31 +80,51 @@ struct Credentials {
   std::string password;
 };
 
-// Trimmed and lowercased, so "Ana@SCU.edu " and "ana@scu.edu" are the same account.
-std::string normalizeEmail(std::string email) {
+// Without spaces at either end.
+std::string trimmed(std::string text) {
   auto notSpace = [](unsigned char c) { return !std::isspace(c); };
-  email.erase(email.begin(), std::find_if(email.begin(), email.end(), notSpace));
-  email.erase(std::find_if(email.rbegin(), email.rend(), notSpace).base(), email.end());
-  std::transform(email.begin(), email.end(), email.begin(), [](unsigned char c) { return std::tolower(c); });
-  return email;
+  text.erase(text.begin(), std::find_if(text.begin(), text.end(), notSpace));
+  text.erase(std::find_if(text.rbegin(), text.rend(), notSpace).base(), text.end());
+  return text;
 }
+
+// ASCII letters in lowercase.
+std::string lowercased(std::string text) {
+  std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return std::tolower(c); });
+  return text;
+}
+
+// True if the text has a control character (below 0x20, or 0x7F). Names and descriptions
+// are shown on one line, and a NUL would be cut off by some readers.
+bool hasControlCharacter(const std::string& text) {
+  return std::any_of(text.begin(), text.end(), [](unsigned char c) { return c < 0x20 || c == 0x7f; });
+}
+
+// Trimmed and lowercased, so "Ana@SCU.edu " and "ana@scu.edu" are the same account.
+std::string normalizeEmail(const std::string& email) { return lowercased(trimmed(email)); }
 
 // Login and sign-up only accept JSON. A form on another site can POST text/plain or
 // form-encoded bodies without CORS, which would let it log a visitor into the attacker's
 // account; it can't send application/json without the browser asking this server first.
+// Only the media type counts: "Application/JSON; charset=utf-8" is JSON, "application/jsonp"
+// isn't.
 void requireJson(const httplib::Request& req) {
-  if (req.get_header_value("Content-Type").rfind("application/json", 0) != 0) {
+  std::string contentType = req.get_header_value("Content-Type");
+  std::string mediaType = lowercased(trimmed(contentType.substr(0, contentType.find(';'))));
+  if (mediaType != "application/json") {
     throw BadRequest("Content-Type must be application/json");
   }
 }
 
 // One "@", something before it, and a domain with a dot that isn't at either end or doubled.
 // No spaces, control characters, or characters that are only legal in quoted emails.
+// ASCII only (no byte from 0x80 up): normalizeEmail only lowercases ASCII letters, so "ÉA@"
+// and "éa@" would otherwise be two accounts.
 bool isValidEmail(const std::string& email) {
   static const std::string kNotAllowed = "\",;:<>()[]\\";
   if (email.size() > 254) return false;
   for (unsigned char c : email) {
-    if (c <= ' ' || c == 0x7f || kNotAllowed.find(static_cast<char>(c)) != std::string::npos) return false;
+    if (c <= ' ' || c >= 0x7f || kNotAllowed.find(static_cast<char>(c)) != std::string::npos) return false;
   }
   size_t at = email.find('@');
   if (at == std::string::npos || at == 0 || email.find('@', at + 1) != std::string::npos) return false;
@@ -116,6 +139,16 @@ json parseObject(const httplib::Request& req) {
   json parsed = json::parse(req.body, nullptr, false);
   if (parsed.is_discarded() || !parsed.is_object()) throw BadRequest("Body must be a JSON object");
   return parsed;
+}
+
+// A JSON integer as 64 bits, for range checks before narrowing to int. nlohmann keeps an
+// integer from 2^63 up as unsigned, and get<int64_t> would wrap it to a negative number, so
+// it becomes INT64_MAX instead, which every range check rejects.
+std::int64_t integerOf(const json& value) {
+  if (value.is_number_unsigned() && value.get<std::uint64_t>() > static_cast<std::uint64_t>(INT64_MAX)) {
+    return INT64_MAX;
+  }
+  return value.get<std::int64_t>();
 }
 
 Credentials parseCredentials(const json& body) {
@@ -134,7 +167,8 @@ constexpr size_t kMaxCreditDescriptionLength = 100;
 // More than any student needs; stops someone saving thousands of rows.
 constexpr size_t kMaxCredits = 100;
 
-// One credit: { kind, description, units 1-60, requirementId (an id or null, optional) }.
+// One credit: { kind, description, units 1-60, requirementId (an id or null, optional),
+// courseCode (a course code or null, optional) }. savePlan checks the ids and codes exist.
 PlanCredit parseCredit(const json& c) {
   if (!c.is_object()) throw BadRequest("Each credit must be an object");
   if (!c.contains("kind") || !c["kind"].is_string()) throw BadRequest("Each credit needs a string \"kind\"");
@@ -146,11 +180,11 @@ PlanCredit parseCredit(const json& c) {
   if (!c.contains("description") || !c["description"].is_string()) {
     throw BadRequest("Each credit needs a string \"description\"");
   }
-  std::string description = c["description"];
-  auto notSpace = [](unsigned char ch) { return !std::isspace(ch); };
-  description.erase(description.begin(), std::find_if(description.begin(), description.end(), notSpace));
-  description.erase(std::find_if(description.rbegin(), description.rend(), notSpace).base(), description.end());
+  std::string description = trimmed(c["description"]);
   if (description.empty()) throw BadRequest("A credit's \"description\" can't be empty");
+  if (hasControlCharacter(description)) {
+    throw BadRequest("A credit's \"description\" can't contain control characters");
+  }
   size_t characters =
       std::count_if(description.begin(), description.end(), [](unsigned char ch) { return (ch & 0xC0) != 0x80; });
   if (characters > kMaxCreditDescriptionLength) {
@@ -160,17 +194,23 @@ PlanCredit parseCredit(const json& c) {
 
   if (!c.contains("units") || !c["units"].is_number_integer()) throw BadRequest("Each credit needs an integer \"units\"");
   // Check the range before narrowing to int, so 4294967297 isn't read as 1.
-  auto units = c["units"].get<std::int64_t>();
+  auto units = integerOf(c["units"]);
   if (units < 1 || units > 60) throw BadRequest("A credit's \"units\" must be 1 to 60");
 
   std::optional<int> requirementId;
   if (c.contains("requirementId") && !c["requirementId"].is_null()) {
     if (!c["requirementId"].is_number_integer()) throw BadRequest("\"requirementId\" must be an integer or null");
-    auto id = c["requirementId"].get<std::int64_t>();
-    if (id < 1 || id > INT32_MAX) throw BadRequest("Requirement " + std::to_string(id) + " doesn't exist");
+    auto id = integerOf(c["requirementId"]);
+    // dump() shows the number as it was sent, even one too big for 64 bits.
+    if (id < 1 || id > INT32_MAX) throw BadRequest("Requirement " + c["requirementId"].dump() + " doesn't exist");
     requirementId = static_cast<int>(id);
   }
-  return {kind, description, static_cast<int>(units), requirementId};
+  std::optional<std::string> courseCode;
+  if (c.contains("courseCode") && !c["courseCode"].is_null()) {
+    if (!c["courseCode"].is_string()) throw BadRequest("\"courseCode\" must be a course code or null");
+    courseCode = c["courseCode"].get<std::string>();
+  }
+  return {kind, description, static_cast<int>(units), requirementId, courseCode};
 }
 
 struct PlanBody {
@@ -195,7 +235,7 @@ PlanBody parsePlanBody(const std::string& body) {
     }
     if (!c.contains("status") || !c["status"].is_string()) throw BadRequest("Each course needs a string \"status\"");
     // Check the range before narrowing to int, so 4294967296 isn't read as 0.
-    auto quarter = c["quarter"].get<std::int64_t>();
+    auto quarter = integerOf(c["quarter"]);
     if (quarter < 0 || quarter > 11) throw BadRequest("\"quarter\" must be 0 to 11");
     PlanRow row{c["code"], static_cast<int>(quarter), c["status"]};
     if (row.status != "planned" && row.status != "completed" && row.status != "failed") {
@@ -218,14 +258,13 @@ PlanBody parsePlanBody(const std::string& body) {
 
 constexpr size_t kMaxPlanNameLength = 60;
 
-// A plan name: trimmed, 1 to 60 characters (counting each UTF-8 character once).
+// A plan name: trimmed, 1 to 60 characters (counting each UTF-8 character once), with no
+// control characters.
 std::string parsePlanName(const json& value) {
   if (!value.is_string()) throw BadRequest("\"name\" must be a string");
-  std::string name = value;
-  auto notSpace = [](unsigned char c) { return !std::isspace(c); };
-  name.erase(name.begin(), std::find_if(name.begin(), name.end(), notSpace));
-  name.erase(std::find_if(name.rbegin(), name.rend(), notSpace).base(), name.end());
+  std::string name = trimmed(value);
   if (name.empty()) throw BadRequest("Plan name can't be empty");
+  if (hasControlCharacter(name)) throw BadRequest("Plan name can't contain control characters");
   size_t characters = std::count_if(name.begin(), name.end(), [](unsigned char c) { return (c & 0xC0) != 0x80; });
   if (characters > kMaxPlanNameLength) {
     throw BadRequest("Plan name must be at most " + std::to_string(kMaxPlanNameLength) + " characters");
@@ -237,29 +276,26 @@ std::string parsePlanName(const json& value) {
 std::optional<int> parseProgramId(const json& value) {
   if (value.is_null()) return std::nullopt;
   if (!value.is_number_integer()) throw BadRequest("\"programId\" must be an integer or null");
-  auto id = value.get<std::int64_t>();
+  auto id = integerOf(value);
   // Out of range can't be a program; 0 is never one either, so checkEmphasis rejects it.
   return (id < 1 || id > INT32_MAX) ? 0 : static_cast<int>(id);
 }
 
-// The :planId in /api/me/plans/:planId. An id too big for an int can't exist, so it's a 404.
+// The :planId in /api/me/plans/:planId (only digits, from the route's pattern). Leading
+// zeros are ignored, so 007 is plan 7. An id too big for an int can't exist, so it's a 404.
 int planIdFrom(const httplib::Request& req) {
   const std::string digits = req.matches[1];
-  if (digits.size() > 9) throw NotFound("Plan not found");
-  return std::stoi(digits);
+  size_t first = digits.find_first_not_of('0');
+  if (first == std::string::npos) throw NotFound("Plan not found");  // all zeros: plan 0
+  // More than 10 digits is over INT32_MAX; up to 10 fits in a long long.
+  if (digits.size() - first > 10) throw NotFound("Plan not found");
+  long long id = std::stoll(digits.substr(first));
+  if (id > INT32_MAX) throw NotFound("Plan not found");
+  return static_cast<int>(id);
 }
 
-// Today in the server's time zone, for deciding which quarters have ended.
-Date serverToday() {
-  std::time_t now = std::time(nullptr);
-  std::tm local{};
-#ifdef _WIN32
-  localtime_s(&local, &now);
-#else
-  localtime_r(&now, &local);
-#endif
-  return {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday};
-}
+// Today at SCU, for deciding which quarters have ended (see santaClaraDate).
+Date serverToday() { return santaClaraDate(std::time(nullptr)); }
 
 // GET /api/me's body: { email, startYear, confirmedThrough }.
 std::optional<json> meBody(Database& db, int studentId) {
@@ -272,7 +308,13 @@ std::optional<json> meBody(Database& db, int studentId) {
 
 }  // namespace
 
+// The largest request body the server reads. A whole plan is a few kilobytes; without a
+// limit httplib reads any size into memory, so one request could use it all up.
+constexpr size_t kMaxBodyBytes = 1 << 20;
+
 void registerRoutes(httplib::Server& server, Database& db) {
+  server.set_payload_max_length(kMaxBodyBytes);
+
   server.Get("/api/courses", [&db](const httplib::Request&, httplib::Response& res) {
     sendJson(res, db.courses());
   });
@@ -302,11 +344,11 @@ void registerRoutes(httplib::Server& server, Database& db) {
       if (!body.contains("startYear") || !body["startYear"].is_number_integer()) {
         throw BadRequest("Body needs an integer \"startYear\"");
       }
-      auto startYear = body["startYear"].get<std::int64_t>();
+      auto startYear = integerOf(body["startYear"]);
       if (startYear < 2000 || startYear > 2100) throw BadRequest("\"startYear\" must be 2000 to 2100");
 
       int studentId = db.createStudent(creds.email, auth::hashPassword(creds.password), static_cast<int>(startYear));
-      startSession(db, res, studentId);
+      startSession(db, req, res, studentId);
       sendJson(res, *db.student(studentId), 201);
     } catch (const BadRequest& e) {
       sendError(res, 400, e.what());
@@ -327,10 +369,7 @@ void registerRoutes(httplib::Server& server, Database& db) {
       }
       // The same message either way, so nobody can find out which emails have accounts.
       if (!ok) return sendError(res, 401, "Wrong email or password");
-      // Replace any session this browser already had, so old tokens don't pile up.
-      std::string oldToken = readCookie(req, kCookieName);
-      if (!oldToken.empty()) db.deleteSession(oldToken);
-      startSession(db, res, found->studentId);
+      startSession(db, req, res, found->studentId);
       sendJson(res, *db.student(found->studentId));
     } catch (const BadRequest& e) {
       sendError(res, 400, e.what());
@@ -363,12 +402,12 @@ void registerRoutes(httplib::Server& server, Database& db) {
       if (!body.contains("confirmedThrough") || !body["confirmedThrough"].is_number_integer()) {
         throw BadRequest("Body needs an integer \"confirmedThrough\"");
       }
-      auto quarter = body["confirmedThrough"].get<std::int64_t>();
+      auto quarter = integerOf(body["confirmedThrough"]);
       if (quarter < 0 || quarter > 11) throw BadRequest("\"confirmedThrough\" must be 0 to 11");
       if (!body.contains("planId") || !body["planId"].is_number_integer()) {
         throw BadRequest("Body needs an integer \"planId\"");
       }
-      auto planId = body["planId"].get<std::int64_t>();
+      auto planId = integerOf(body["planId"]);
       // An id too big for an int can't be a plan, the same as one that doesn't exist.
       if (planId < 1 || planId > INT32_MAX) throw NotFound("Plan not found");
       db.confirmQuarters(studentId, static_cast<int>(planId), static_cast<int>(quarter), serverToday());
@@ -404,7 +443,7 @@ void registerRoutes(httplib::Server& server, Database& db) {
       std::optional<int> copyFrom;
       if (body.contains("copyFrom") && !body["copyFrom"].is_null()) {
         if (!body["copyFrom"].is_number_integer()) throw BadRequest("\"copyFrom\" must be a plan id");
-        auto id = body["copyFrom"].get<std::int64_t>();
+        auto id = integerOf(body["copyFrom"]);
         if (id < 1 || id > INT32_MAX) throw NotFound("Plan not found");
         copyFrom = static_cast<int>(id);
       }
@@ -530,6 +569,9 @@ void registerRoutes(httplib::Server& server, Database& db) {
   });
 
   server.set_error_handler([](const httplib::Request&, httplib::Response& res) {
-    if (res.body.empty()) sendError(res, res.status, res.status == 404 ? "Not found" : "Error");
+    if (!res.body.empty()) return;
+    if (res.status == 404) return sendError(res, 404, "Not found");
+    if (res.status == 413) return sendError(res, 413, "Request body is too large");
+    sendError(res, res.status, "Error");
   });
 }
