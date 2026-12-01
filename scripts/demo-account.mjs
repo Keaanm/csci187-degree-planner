@@ -1,6 +1,6 @@
 // Keaan Mirchandani
 // Makes a demo student with a realistic plan, for the demo video and for trying the app:
-// a CS student in the Software emphasis who started in Fall 2024, with two years of
+// a CS student in the Software emphasis who started in Fall 2024, with results for its first two years
 // confirmed results (one failed course, retaken), AP and University Core credit, and a
 // "what if" copy for a study abroad quarter. Uses only the public API (see API.md).
 //
@@ -27,7 +27,8 @@ async function call(method, path, body) {
   return json;
 }
 
-// Year 1 Fall is quarter 0. Years 1 and 2 (quarters 0-5) have ended and are confirmed.
+// Year 1 Fall is quarter 0. Years 1 and 2 (quarters 0-5) have ended. Quarters 0-4 are confirmed;
+// Year 2 Spring (quarter 5) is left for the demo video to confirm with "Confirm results".
 const done = (code, quarter) => ({ code, quarter, status: 'completed' });
 const planned = (code, quarter) => ({ code, quarter, status: 'planned' });
 const courses = [
@@ -82,7 +83,7 @@ async function main() {
   const [main] = await call('GET', '/api/me/plans');
   await call('PATCH', `/api/me/plans/${main.planId}`, { programId: 2 }); // Software emphasis
   await call('PUT', `/api/me/plans/${main.planId}`, { courses, credits });
-  await call('PATCH', '/api/me', { confirmedThrough: 5, planId: main.planId });
+  await call('PATCH', '/api/me', { confirmedThrough: 4, planId: main.planId });
 
   // A "what if": study abroad in Year 3 Fall, with that quarter's courses moved later and
   // the abroad program's Spanish credit standing in for SPAN 2.

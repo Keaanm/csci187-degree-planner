@@ -4,20 +4,20 @@
 
 ## Script
 
-About 4½ minutes, recorded on the demo account (see "Demo account" in the [README](../README.md)), with the browser at laptop width. Each part names the requirements it shows, numbered as in [REQUIREMENTS.md](REQUIREMENTS.md).
+About 4¾ minutes, recorded on the demo account (see "Demo account" in the [README](../README.md)), with the browser at laptop width. Each part names the requirements it shows, numbered as in [REQUIREMENTS.md](REQUIREMENTS.md).
 
 | Time | What to show | Say |
 | --- | --- | --- |
 | 0:00 | The plan page | The problem: SCU CS students plan four years by hand from a PDF and redo it whenever a class fills up. This app keeps the plan, checks it, and shows what's left. |
-| 0:20 | Sign up page, then log in | Accounts: each student's plans are their own and saved in the server's SQLite database (requirements 1–4). |
-| 0:40 | The summary card | When the plan finishes, and what's left: requirements and units out of 175 (requirements 22, 24, 25). |
-| 1:00 | Add a course with the course search, then one with a missing prerequisite | Courses must be offered, 18 units at most per quarter, and a warning for a missing prerequisite (requirements 5, 7). |
-| 1:30 | The requirements panel; choose an emphasis | Requirements check themselves off: completed, covered by the plan, or not covered (requirements 9, 22, 23). |
-| 1:50 | Other credit: AP credit standing in for a course, and a Core area | AP, transfer and study abroad credit, and the University Core (requirements 19–21). |
-| 2:20 | Mark a course failed, retake it later | Failed courses and retakes (requirements 15, 16). |
-| 2:40 | "Confirm results" for quarters that have ended | Passing or failing finished quarters, which locks them in every plan (requirement 17). |
-| 3:05 | Plan menu: New plan (copy), switch, rename | "What if" plans (requirements 27–30). |
-| 3:30 | A course page with its prerequisite graph | The prerequisite chain (requirement 13). |
-| 3:50 | Share… → open the link in a private window | The read-only link for an advisor, which needs no login (requirement 32). |
-| 4:15 | Restart the server, reload | The plan is still there after a restart (requirement 8). |
-| 4:30 | Phone width | The same app on a phone. |
+| 0:15 | Sign up page, then log in as the demo student | Each student has an account, and only they can see their plans (requirements 1, 2, 4). |
+| 0:30 | The summary sentence and the requirements | Units out of 175, the quarter the plan finishes, and whether it meets everything to graduate. Requirements check themselves off: completed, covered by the plan, or not covered (requirements 22–26). |
+| 0:55 | Choose the Software emphasis | The emphasis's requirements appear (requirement 9). |
+| 1:05 | Add a course to Year 3 Winter; add one before its prerequisite; remove one and confirm | Only offered courses, at most 18 units a quarter, a warning for a missing prerequisite, and a confirmation before removing (requirements 5–7). |
+| 1:35 | Mark a planned course completed, then one failed; retake the failed one later | Results and retakes (requirements 14–16). |
+| 1:55 | "Confirm results" for Year 2 Spring; then unlock past quarters and fix one | Finished quarters lock in every plan, and can be unlocked to fix a mistake (requirements 17, 18). |
+| 2:20 | Other credit: the AP credit standing in for MATH 11, and a University Core area | AP, transfer and study abroad credit, counted as the course it replaces, and Core classes that aren't in the course list (requirements 19–21). |
+| 2:45 | Course Lookup: search by a word in a title, open the course | A course's description, prerequisites, the requirements it satisfies, and its whole prerequisite chain as a graph (requirements 10–13). |
+| 3:15 | Plan menu: New plan (a copy), switch to the study abroad plan, rename it, delete a plan and confirm | "What if" plans (requirements 27–31). |
+| 3:45 | Share… → open the link in a private window → Stop sharing → reload the private window | A read-only link for an advisor that needs no login, and turning it off (requirements 32, 33). |
+| 4:15 | Restart the server, reload the app | The plan is still there after a restart (requirement 8). |
+| 4:30 | Phone width, then Log out | The same app on a phone, and logging out (requirement 3). |

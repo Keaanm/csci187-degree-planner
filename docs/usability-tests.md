@@ -4,7 +4,7 @@ CSCI 187 Group 6: Darren Hu, Keaan Mirchandani, William Tran-Nguyen
 
 We ran two usability tests of the finished app, each with two of us interviewing one SCU student. Everyone interviewed at least once, and nobody led more than one test. Each test took about 25 minutes, on one of our laptops running the app.
 
-| Test | Lead interviewer | Note-taker | Participant (name, year, major) |
+| Test | Primary interviewer (leads) | Secondary interviewer (notes, asks what the primary misses) | Participant (name, year, major) |
 | --- | --- | --- | --- |
 | 1 | Keaan Mirchandani | Darren Hu | |
 | 2 | William Tran-Nguyen | Darren Hu | |
@@ -14,6 +14,8 @@ Both participants were Computer Science students in their second year or later, 
 ## Summary
 
 _(One detailed paragraph, written after both tests: what each participant did easily, where they hesitated or got stuck, with specific examples and quotes, what we learned, and what we changed in the app because of it, or why we didn't.)_
+
+_(Then one line per part of the UX framework from class, each with an example from the tests and the change we made or why we made none: Layout and Structure; Visual Hierarchy; Input & Controls; System Feedback & State; Visual Style; Information.)_
 
 ## How we ran each test
 
@@ -53,7 +55,7 @@ Each participant started from the sign-up page on a fresh account, as themselves
 2. Which part took the longest, and why?
 3. Was anything confusing or surprising? Tell us about it.
 4. How does this compare with how you plan today?
-5. What would you need from this before you'd use it for real?
+5. Tell us about anything that slowed you down or stopped you.
 
 ## Test 1
 
@@ -64,18 +66,18 @@ By signing, the participant agrees to take part and to our notes being used for 
 | Role | Name | Signature | Date |
 | --- | --- | --- | --- |
 | Participant | | | |
-| Lead interviewer | | | |
-| Note-taker | | | |
+| Primary interviewer | | | |
+| Secondary interviewer | | | |
 
 _(Photo of the signed page.)_
 
-### Individual notes: lead interviewer
+### Individual notes: primary interviewer
 
 _(What they did and said, task by task, with times and quotes.)_
 
-### Individual notes: note-taker
+### Individual notes: secondary interviewer
 
-_(The note-taker's own notes, kept separate.)_
+_(The secondary interviewer's own notes, kept separate.)_
 
 ### Processed notes
 
@@ -90,18 +92,18 @@ By signing, the participant agrees to take part and to our notes being used for 
 | Role | Name | Signature | Date |
 | --- | --- | --- | --- |
 | Participant | | | |
-| Lead interviewer | | | |
-| Note-taker | | | |
+| Primary interviewer | | | |
+| Secondary interviewer | | | |
 
 _(Photo of the signed page.)_
 
-### Individual notes: lead interviewer
+### Individual notes: primary interviewer
 
 _(What they did and said, task by task, with times and quotes.)_
 
-### Individual notes: note-taker
+### Individual notes: secondary interviewer
 
-_(The note-taker's own notes, kept separate.)_
+_(The secondary interviewer's own notes, kept separate.)_
 
 ### Processed notes
 
