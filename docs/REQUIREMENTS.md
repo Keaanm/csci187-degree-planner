@@ -9,10 +9,10 @@ What a student needs to do with the planner, not how it does it. [SPECIFICATIONS
 The user should be able to:
 
 ### Managing an account
-1. Create an account with their email, a password and the quarter they started at SCU
+1. Create an account that records the quarter they started at SCU
 2. Log in to see their plans from any visit
 3. Log out
-4. See only their own plans
+4. Keep their plans private from other students
 
 ### Building a plan
 5. Add a course to a quarter of their 4-year plan
@@ -33,7 +33,7 @@ The user should be able to:
 16. Retake a failed course in a later quarter
 17. Confirm which courses they passed once a quarter has ended
 18. Fix a quarter they already confirmed
-19. Add AP, transfer and study abroad credit
+19. Add credit they earned outside SCU's courses (for example AP, transfer or study abroad)
 20. Have credit count as the course it replaces
 21. Add University Core classes that aren't in the course list
 
@@ -42,7 +42,7 @@ The user should be able to:
 23. See which remaining requirements their planned courses cover
 24. See how many units they have completed and planned out of the 175 needed
 25. See which quarter their plan finishes
-26. See when their plan meets everything needed to graduate
+26. See whether their plan meets everything needed to graduate
 
 ### Trying other plans
 27. Keep more than one plan
@@ -50,15 +50,16 @@ The user should be able to:
 29. Switch between their plans
 30. Rename a plan
 31. Delete a plan
-32. Share a read-only link to a plan with their advisor
-33. Turn off a shared link
+32. Let their advisor view a plan without being able to change it
+33. Stop their advisor from viewing a plan they shared
 
 ## Later (not in the final project)
 
 We left these out to keep the scope right for three people (Henry left the group after the proposal). The user should be able to:
 
 ### Planning other programs
-- Plan for the CS minor or another major
+- Plan for the CS minor
+- Plan for another major
 - Have one course count toward more than one requirement
 - Start from the department's sample plan
 
@@ -66,12 +67,14 @@ We left these out to keep the scope right for three people (Henry left the group
 - See which quarters a course is usually offered
 - Search the upcoming quarter's classes by time
 - Be warned about time conflicts
-- Compare schedules, and keep backup and alternative classes
+- Compare possible schedules
+- Keep backup classes for a quarter
 - Replan when a course becomes unavailable
 - See professor ratings
 
 ### Working with an advisor
-- Have an advisor account with a list of their students
+- Have their advisor log in with an advisor account
+- Have their advisor see a list of their students
 - Get recommendations from their advisor in the app
 
 ### Other

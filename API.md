@@ -1,6 +1,6 @@
 # API
 
-CSCI 187 Group 6: Darren Hu, Henry Packer, Keaan Mirchandani, William Tran-Nguyen
+CSCI 187 Group 6: Darren Hu, Keaan Mirchandani, William Tran-Nguyen
 
 The frontend (`src/api.ts`) calls these routes. The backend runs on **port 3001**. In development, Vite forwards every `/api/...` request to `http://localhost:3001`, so the frontend uses plain `/api/...` URLs.
 
@@ -49,7 +49,7 @@ Every degree requirement, for every program. `count` is how many of `courses` ar
 ]
 ```
 
-University Core requirements list no courses, because Core courses aren't in our catalog. Each Core area needs one course (a Pathway needs four), which will come from other credit (see "Other credit" below). The frontend checks the major's requirements, the open plan's emphasis's, and the Core's, which only other credit can meet.
+University Core requirements list no courses, because Core courses aren't in our catalog. Each Core area needs one course (a Pathway needs four), which comes from other credit (see "Other credit" below). The frontend checks the major's requirements, the open plan's emphasis's, and the Core's, which only other credit can meet.
 
 The data follows the 2026-27 SCU Undergraduate Bulletin (College of Arts and Sciences, B.S. in Computer Science), with these simplifications:
 
@@ -80,7 +80,7 @@ Response **201**, with the session cookie set:
 { "email": "ana@scu.edu", "startYear": 2025 }
 ```
 
-**400** `"Enter a valid email address"` if the email isn't valid (one `@`, a domain with a dot, at most 254 bytes, ASCII only, no spaces or control characters; only ASCII letters can be lowercased, so `ÉA@x.com` and `éa@x.com` would otherwise be two accounts), the password is shorter than 8 or longer than 256 bytes, or `startYear` isn't an integer from 2000 to 2100. **409** if the email already has an account. Like logging in, signing up ends the session the browser already had, if any.
+**400** `"Enter a valid email address"` if the email isn't valid (one `@`, a domain with a dot, at most 254 bytes, ASCII only, no spaces or control characters; only ASCII letters can be lowercased, so `ÉA@x.com` and `éa@x.com` would otherwise be two accounts). **400** `"Password must be at least 8 characters"` or `"Password must be at most 256 characters"` (counted in bytes). **400** `"Body needs an integer \"startYear\""` if `startYear` is missing or not an integer, and `"\"startYear\" must be 2000 to 2100"` if it's outside that range. **409** if the email already has an account. Like logging in, signing up ends the session the browser already had, if any.
 
 ### `POST /api/login`
 
@@ -126,8 +126,6 @@ All or nothing: on any error below, nothing is confirmed or copied.
 - **400** `"In \"Abroad\": CSCI 62 is in the plan more than once; only a failed attempt can be retaken"` if, after the copy, another plan would break the retake rule (for example, it plans a course again that the student has now passed). The student changes that plan first.
 - **400** `"In \"Abroad\": MATH 11 is already in the plan, so a credit can't also stand in for it"` if, after the copy, another plan would have both a course and a credit standing in for it (see "Other credit" below).
 - **404** if `planId` isn't one of the student's plans. **401** if not logged in.
-
-Confirming an earlier quarter than before is allowed, and lowers `confirmedThrough`.
 
 ## Several plans
 

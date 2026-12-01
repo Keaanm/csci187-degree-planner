@@ -2,11 +2,11 @@
 
 CSCI 187 Group 6: Darren Hu, Keaan Mirchandani, William Tran-Nguyen (Henry Packer was in the group until after the proposal)
 
-Plan your 4-year schedule and track your progress toward the SCU Computer Science degree, with any of its four emphases. The app replaces PDF requirement sheets and hand-made spreadsheets: it checks prerequisites and checks off requirements for you.
+Plan your 4-year schedule and track your progress toward the SCU Computer Science degree, with any one of its four emphases: (1) Software, (2) Algorithms and Complexity, (3) Data Science, (4) Security. The app replaces PDF requirement sheets and hand-made spreadsheets: it checks prerequisites and checks off requirements for you.
 
 ## What the app does
 
-- The B.S. in Computer Science with the Software, Algorithms and Complexity, Data Science or Security emphasis, chosen per plan. Our team preloads the courses and requirements, including the University Core's areas.
+- The B.S. in Computer Science with one of its four emphases, chosen per plan. Our team preloads the courses and requirements, including the University Core's areas.
 - Student accounts. A student signs up with their email, a password and the fall they started at SCU, and their plans are saved to their account in the backend's SQLite database.
 - Several plans per student: make, copy, rename, delete and switch between them, for example to try a "what if".
 - Confirming which courses were passed once quarters end, which locks those quarters in every plan, and marking a course failed and retaking it later.
@@ -27,7 +27,7 @@ Everything for the final project is in [`docs/`](docs):
 | [CRC diagram](docs/crc-diagram-v6.png) | The domain classes ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fcrc-diagram-v6.drawio)) |
 | [ER diagram](docs/er-diagram-v4.png) | The database ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fer-diagram-v4.drawio)) |
 | [Usability tests](docs/usability-tests.md) | Our two usability tests: questions, notes, consent and what we learned |
-| [Demo video](docs/demo-video.md) | A 5-minute walkthrough |
+| [Demo video](docs/demo-video.md) | A walkthrough of under 5 minutes |
 | [API.md](API.md) | Every backend route, its errors, and the database tables |
 
 ## Quick start
