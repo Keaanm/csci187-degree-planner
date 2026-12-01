@@ -230,11 +230,11 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F135b.** Unlocking copies nothing between plans. (requirement 18)
 - **F136.** After unlocking, the summary asks to confirm those quarters again. (requirement 18)
 
-**Other credit**
+**Transfer credit**
 
-- **F137.** A plan can hold other credit: units that aren't courses in the plan. Each credit is one of five kinds: (1) Core class, (2) elective, (3) AP, (4) transfer, (5) study abroad. (requirements 19, 21)
+- **F137.** A plan can hold transfer credit (called "other credit" in the API): units that aren't courses in the plan. Each credit is one of five kinds: (1) Core class, (2) elective, (3) AP, (4) transfer, (5) study abroad. (requirements 19, 21)
 - **F138.** Each credit shows its description, kind, units and what it counts as: "Counts as MATH 11", "Counts as MATH 11 and toward Core: Ethics", "Counts toward Core: Ethics", or "Doesn't count toward a requirement". (requirements 19, 20, 21)
-- **F139.** "Other credit" shows the total units of all credit. (requirement 19)
+- **F139.** "Transfer credit" shows the total units of all credit. (requirement 19)
 - **F140.** "Add credit" asks for the kind, a description, units, "Counts as course" (optional: the course it stands in for, "Like MATH 11 for AP Calculus AB") and "Counts toward a Core requirement" ("None" or one of the University Core's requirements). (requirements 19, 20, 21)
 - **F141.** A credit's description is 1 to 100 characters, surrounding spaces ignored, with no tabs or line breaks. (requirement 19)
 - **F142.** A credit's units are a whole number from 1 to 60. (requirement 19)
@@ -255,6 +255,8 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 **University Core**
 
 - **F155.** The University Core has 20 requirements, and the plan shows whether each one is met. (requirements 21, 22)
+- **F155b.** Every Core area but the Pathway lists a few SCU classes that meet it, shown as "Add this course:" or "Add one of these courses:". One of them in the plan, planned or completed, meets the area like any course, and counts in its quarter's units and toward 175. (requirements 21, 22)
+- **F155c.** A Core area that lists classes can still be met with credit, from its "+" (F156). (requirement 21)
 - **F156.** From a Core requirement that isn't met, the student can add a credit with that requirement already chosen under "Counts toward a Core requirement" (F140). (requirement 21)
 - **F157.** "Core: Pathway" needs 4 credits that add up to at least 16 units. (requirement 21)
 - **F157b.** Until it is met, "Core: Pathway" says how many more credits and units it needs (for example "3 more credits, 12 more units"). (requirement 22)
@@ -342,7 +344,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 
 **Sharing a link**
 
-- **F207.** Before sharing, the app says: "Anyone with the link, like your advisor, can see this plan without logging in: its courses, other credit, emphasis and requirements, as last saved. They can't change it or see your email." (requirement 32)
+- **F207.** Before sharing, the app says: "Anyone with the link, like your advisor, can see this plan without logging in: its courses, transfer credit, emphasis and requirements, as last saved. They can't change it or see your email." (requirement 32)
 - **F208.** "Turn on link" makes the open plan's link and shows it. (requirement 32)
 - **F208b.** "Copy link" copies the link and then says "Copied". (requirement 32)
 - **F209.** A plan with its link on is labeled "Shared" in the list of plans. (requirement 32)

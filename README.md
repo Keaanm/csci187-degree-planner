@@ -10,7 +10,8 @@ Plan your 4-year schedule and track your progress toward the SCU Computer Scienc
 - Student accounts. A student signs up with their email, a password and the fall they started at SCU, and the backend saves their plans to their account in its SQLite database.
 - Several plans per student: make, copy, rename, delete and switch between them, for example to try a "what if".
 - Confirming which courses they passed once quarters end, which locks those quarters in every plan, and marking a course failed and retaking it later.
-- Other credit (AP, transfer, study abroad and other units) that can stand in for a course, like AP Calculus for MATH 11, and counts toward the University Core and the 175 units.
+- University Core classes (like ENGL 1A or ENGR 19) in the schedule, counted in their quarter's units and toward the Core area they meet.
+- Transfer credit (AP, transfer, study abroad and other units) that can stand in for a course, like AP Calculus for MATH 11, and counts toward the University Core and the 175 units.
 - When the plan finishes, and whether it meets everything to graduate.
 - A course's chain of prerequisites as a graph.
 - A read-only link to a plan, for example for an advisor, that needs no login.

@@ -42,8 +42,8 @@ function useCoreRequirements() {
   return usePlanRequirements().filter((r) => r.takesCredit && r.requirementId !== null);
 }
 
-// Other credit: units that aren't a course in the plan, like AP, transfer or study abroad
-// credit, or a Core class. Each is saved with the plan and counts as completed.
+// Transfer credit ("other credit" in the API): units that aren't a course in the plan, like
+// AP, transfer or study abroad credit, or a Core class taken elsewhere. Each is saved with the plan and counts as completed.
 export default function OtherCredit() {
   const { plan } = usePlan();
   const core = useCoreRequirements();
@@ -58,7 +58,7 @@ export default function OtherCredit() {
   return (
     <Card className="gap-3 py-4">
       <CardHeader>
-        <CardTitle>Other credit</CardTitle>
+        <CardTitle>Transfer credit</CardTitle>
         <CardDescription>
           AP, transfer and study abroad credit, and classes that aren't in the course list.
           {plan.credits.length > 0 && ` ${plan.creditUnits()} units in all.`}
@@ -77,7 +77,7 @@ export default function OtherCredit() {
       </CardHeader>
       <CardContent>
         {plan.credits.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No other credit yet.</p>
+          <p className="text-sm text-muted-foreground">No transfer credit yet.</p>
         ) : (
           <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {shown.map((credit, i) => (

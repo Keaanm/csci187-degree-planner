@@ -1,6 +1,7 @@
 // Keaan Mirchandani
-// Tests other credit on the plan page: the University Core requirements, adding and removing
-// credit, and that it's saved with the plan.
+// Tests transfer credit on the plan page: the University Core requirements, adding and
+// removing credit, and that it's saved with the plan.
+// William Tran-Nguyen: Core areas that list SCU classes.
 // @vitest-environment jsdom
 import { Suspense } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -41,8 +42,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('other credit', () => {
-  it('checks the University Core, which only other credit meets', async () => {
+describe('transfer credit', () => {
+  it('checks the University Core, which classes or transfer credit meet', async () => {
     renderPage();
     await openCore();
     expect(coreCount()).toContain('0 of 20 completed');
@@ -50,7 +51,27 @@ describe('other credit', () => {
     const ethics = within(requirement('Ethics'));
     expect(ethics.getByRole('button', { name: 'Add credit for Core: Ethics' })).toBeTruthy();
     expect(within(requirement('Pathway (four courses, at least 16 units)')).getByText('4 more credits, 16 more units')).toBeTruthy();
-    expect(screen.getByText('No other credit yet.')).toBeTruthy();
+    expect(screen.getByText('No transfer credit yet.')).toBeTruthy();
+  });
+
+  it('lists the SCU classes that meet a Core area, and still offers credit for it', async () => {
+    renderPage();
+    await openCore();
+    const ethics = within(requirement('Ethics'));
+    expect(ethics.getByText('Add this course:')).toBeTruthy();
+    expect(ethics.getByRole('link', { name: 'ENGR 19' })).toBeTruthy();
+    expect(ethics.getByRole('button', { name: 'Add credit for Core: Ethics' })).toBeTruthy();
+    // The Pathway lists no classes, so it still counts credits and units.
+    expect(within(requirement('Pathway (four courses, at least 16 units)')).queryByText(/Add /)).toBeNull();
+  });
+
+  it('meets a Core area with one of its classes', async () => {
+    renderPage({ lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'ENGL 1A', quarter: 0, status: 'completed' }] });
+    await openCore();
+    expect(coreCount()).toContain('1 of 20 completed');
+    expect(requirement('Critical Thinking & Writing 1').textContent).not.toContain('ENGL 1A');
+    // A Core class counts in the quarter like any course.
+    expect(screen.getByText(/4 units completed/)).toBeTruthy();
   });
 
   it('adds a credit for a Core area, counts it, saves it, and removes it', async () => {
@@ -88,7 +109,7 @@ describe('other credit', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove PHIL 6' }));
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove credit' }));
     expect(within(requirement('Ethics')).queryByText('Completed')).toBeNull();
-    expect(screen.getByText('No other credit yet.')).toBeTruthy();
+    expect(screen.getByText('No transfer credit yet.')).toBeTruthy();
   });
 
   it("adds AP credit that counts toward nothing, and explains what's wrong with a bad one", async () => {

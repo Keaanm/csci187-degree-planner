@@ -14,14 +14,14 @@ const LABELS: Record<RequirementProgress['state'], string> = {
 };
 
 // One requirement: a single line once it's met; otherwise what would meet it. Credit that
-// replaces one of a requirement's courses is added from the Other credit card, naming the
-// course; a Core requirement, which only credit meets, also has its own "+".
+// replaces one of a requirement's courses is added from the Transfer credit card, naming the
+// course; a University Core requirement, which credit can also meet, has its own "+".
 export default function RequirementItem({ progress }: { progress: RequirementProgress }) {
   const { requirement, state, stillNeeded, missing, unitsShort, credits } = progress;
   const [adding, setAdding] = useState(false);
-  // A University Core requirement lists no courses, so only other credit meets it.
-  const creditOnly = requirement.takesCredit;
-  const addCredit = state === 'missing' && requirement.requirementId !== null && creditOnly;
+  // The Core Pathway lists no courses, so only credit meets it.
+  const creditOnly = requirement.courses.length === 0;
+  const addCredit = state === 'missing' && requirement.requirementId !== null && requirement.takesCredit;
 
   return (
     <li className="flex gap-2 text-sm">

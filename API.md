@@ -38,7 +38,7 @@ A course with no prerequisites has `"prerequisites": []`. `[["CSCI 60"], ["CSCI 
 Every degree requirement, for every program.
 
 - `count` is how many of `courses` a student needs. When a student needs every listed course, `count` equals the number of courses.
-- `programId` is the program it belongs to (see `GET /api/programs`).
+- `programId` is the program it belongs to (see `GET /api/programs`), and `programKind` that program's kind: `"major"`, `"emphasis"` or `"core"`. Credit can count toward a requirement by its id only when `programKind` is `"core"`.
 - `units` is the minimum units, for the requirements the bulletin also measures in units, and otherwise `null`.
 
 ```json
@@ -48,25 +48,37 @@ Every degree requirement, for every program.
     "description": "Software emphasis: electives (two courses)",
     "count": 2,
     "programId": 2,
+    "programKind": "emphasis",
     "units": null,
     "courses": ["CSCI 168", "CSCI 180", "CSCI 183"]
+  },
+  {
+    "requirementId": 27,
+    "description": "Core: Ethics",
+    "count": 1,
+    "programId": 6,
+    "programKind": "core",
+    "units": null,
+    "courses": ["ENGR 19"]
   },
   {
     "requirementId": 33,
     "description": "Core: Pathway (four courses, at least 16 units)",
     "count": 4,
     "programId": 6,
+    "programKind": "core",
     "units": 16,
     "courses": []
   }
 ]
 ```
 
-University Core requirements list no courses, because Core courses aren't in our catalog.
+Each University Core area lists a few real SCU classes that meet it, which are in `GET /api/courses` like any other course.
 
-- Each Core area needs one course (a Pathway needs four), which comes from other credit (see "Other credit" below).
+- Each Core area needs one course (a Pathway needs four). Either one of its classes in the plan or a credit toward it (see "Other credit" below, shown in the app as "Transfer credit") meets it.
+- The Pathway lists no classes, since a pathway is a theme the student picks, so only credit meets it.
+- Some major courses also meet a Core area, as the Core site lists them: MATH 11 and MATH 12 (Mathematics), PHYS 31, CHEM 11, ENVS 21 and ENVS 23 (Natural Science), and CSCI 10 (Science, Technology & Society).
 - The frontend checks the major's requirements, the open plan's emphasis's, and the Core's.
-- Only other credit can meet the Core's requirements.
 
 The data follows the 2026-27 SCU Undergraduate Bulletin (College of Arts and Sciences, B.S. in Computer Science), with these simplifications:
 
@@ -74,6 +86,8 @@ The data follows the 2026-27 SCU Undergraduate Bulletin (College of Arts and Sci
 - Electives list only the courses the bulletin names. Its "or any other upper-division CSCI course below 190 or CSEN course below 188" option isn't modeled yet.
 - Prerequisites only name courses in our catalog. For example, CSCI 164's "CSCI 163 or CSEN 179" is just CSCI 163, and MATH 175 has none, because MATH 52 isn't in the catalog.
 - The Core areas follow the bulletin's list for Arts and Sciences students, for students who start as first-years.
+- Each Core area lists only a few of the classes that meet it, taken from the Core Curriculum site (scu.edu/provost/core), with titles and units from the bulletin. Any other Core class can be added as credit toward the area.
+- A language class's prerequisite (SPAN 3, say, or a placement test) isn't modeled, since the lower language classes aren't in the catalog.
 
 ## Accounts and sessions
 
@@ -298,6 +312,8 @@ Confirmed quarters (0 through the student's `confirmedThrough`, see `PATCH /api/
 A rejected `PUT` saves nothing, neither courses nor credits.
 
 #### Other credit
+
+The app calls this "Transfer credit"; the API keeps the name `credits`.
 
 Each credit is:
 

@@ -16,7 +16,7 @@ Primary users: Computer Science students mapping out their classes to graduate o
 | --- | --- |
 | Progress toward degree requirements | Yes: requirements completed, covered by the plan, or not covered, and units out of 175 (specs F159, F169) |
 | CS major with its emphases | Yes: all four emphases, chosen per plan (spec F69) |
-| University Core | Yes: every Core area, met with other credit (spec F155) |
+| University Core | Yes: every Core area, met with SCU Core classes or transfer credit (specs F155, F155b) |
 | Visualize prerequisite chains | Yes: a graph on each course's page (spec F90) and warnings in the plan (spec F46) |
 | Quickly test "what if" scenarios | Yes: several named plans, copied from each other (specs F183, F188) |
 | Changing a plan when a class fills up | Partly: a course can be removed from one quarter and added to another, the plan saves itself, and a copied "what if" plan keeps the original safe (specs F53, F188). Knowing which classes are full or offered each quarter needs schedule data we don't have, so backup classes are under "Later" |

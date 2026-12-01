@@ -213,8 +213,9 @@ json Database::requirements() {
   std::lock_guard<std::mutex> lock(mutex_);
   json result = json::array();
   Statement all(db_, R"sql(
-    SELECT r.requirement_id, r.description, r.count, r.program_id, r.units, c.code
+    SELECT r.requirement_id, r.description, r.count, r.program_id, r.units, c.code, p.kind
     FROM degree_requirement r
+    JOIN program p ON p.program_id = r.program_id
     LEFT JOIN course_requirement cr ON cr.requirement_id = r.requirement_id
     LEFT JOIN course c ON c.course_id = cr.course_id
     ORDER BY r.requirement_id, cr.position)sql");
@@ -226,6 +227,7 @@ json Database::requirements() {
                         {"description", all.textAt(1)},
                         {"count", all.intAt(2)},
                         {"programId", all.intAt(3)},
+                        {"programKind", all.textAt(6)},
                         {"units", all.isNull(4) ? json(nullptr) : json(all.intAt(4))},
                         {"courses", json::array()}});
     }

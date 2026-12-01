@@ -175,6 +175,7 @@ export function fakeBackend({
           count: r.courses.length,
           units: null,
           programId: programData.findIndex((p) => p.name === program) + 1,
+          programKind: programData.find((p) => p.name === program)?.kind,
           ...r,
         })),
       );

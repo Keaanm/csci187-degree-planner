@@ -52,15 +52,15 @@ afterEach(() => {
 describe('course lookup page', () => {
   it('lists every offered course and filters as the student types', async () => {
     renderAt('/courses');
-    expect(await screen.findByText('51 of 51 courses')).toBeTruthy();
+    expect(await screen.findByText('70 of 70 courses')).toBeTruthy();
     fireEvent.change(search(), { target: { value: 'data structures' } });
-    expect(screen.getByText('3 of 51 courses')).toBeTruthy();
+    expect(screen.getByText('3 of 70 courses')).toBeTruthy();
     expect(card('CSCI 61')).toBeTruthy();
   });
 
   it('says so when no course matches, instead of an empty list', async () => {
     renderAt('/courses');
-    await screen.findByText('51 of 51 courses');
+    await screen.findByText('70 of 70 courses');
     fireEvent.change(search(), { target: { value: 'underwater basket weaving' } });
     expect(screen.getByText('No courses match “underwater basket weaving”. Try a course code like CSCI 61, or fewer words.')).toBeTruthy();
     expect(screen.queryByText(/^0 of/)).toBeNull();
@@ -81,7 +81,7 @@ describe('course lookup page', () => {
     fireEvent.click(card('CSCI 61'));
     fireEvent.click(await screen.findByRole('link', { name: 'All courses' }));
     expect(search().value).toBe('data structures');
-    expect(await screen.findByText('3 of 51 courses')).toBeTruthy();
+    expect(await screen.findByText('3 of 70 courses')).toBeTruthy();
   });
 });
 

@@ -162,7 +162,7 @@ function Credits({ credits }: { credits: readonly Credit[] }) {
   return (
     <Card className="gap-3">
       <CardHeader>
-        <CardTitle>Other credit</CardTitle>
+        <CardTitle>Transfer credit</CardTitle>
       </CardHeader>
       <CardContent>
         {credits.length === 0 ? (

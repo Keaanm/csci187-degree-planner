@@ -126,8 +126,8 @@ export const MAX_CREDIT_UNITS = 60;
 // or study abroad. It counts as completed, with its own units. `courseCode` is the catalog
 // course it stands in for (AP Calculus for MATH 11), which then counts as completed before
 // Year 1 Fall, for prerequisites and requirements. `requirementId` is the University Core
-// requirement it meets: Core classes aren't in our catalog, so they can't be named as a
-// course. Either can be null. The same shape as the API's.
+// requirement it meets, for a Core class that isn't one of the few the area lists (or was
+// taken elsewhere). Either can be null. The same shape as the API's.
 export interface Credit {
   kind: CreditKind;
   description: string;

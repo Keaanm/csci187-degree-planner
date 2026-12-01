@@ -1,21 +1,33 @@
+export type ProgramKind = 'major' | 'emphasis' | 'core';
+
 // A degree requirement, satisfied when enough of the courses it lists have been taken
 // or planned. By default every listed course is needed; `count` allows "choose N of these".
 // `programId` is the program it belongs to (the major, an emphasis or the University Core),
-// and `requirementId` its id from the API, when known. `units` is the fewest units it needs,
-// for the Core Pathway; other requirements have none.
+// `programKind` that program's kind, and `requirementId` its id from the API, when known.
+// `units` is the fewest units it needs, for the Core Pathway; other requirements have none.
 export class DegreeRequirement {
   readonly description: string;
   readonly courses: string[];
   readonly count: number;
   readonly programId: number | null;
+  readonly programKind: ProgramKind | null;
   readonly requirementId: number | null;
   readonly units: number | null;
 
-  constructor({ description, courses, count = courses.length, programId = null, requirementId = null, units = null }: {
+  constructor({
+    description,
+    courses,
+    count = courses.length,
+    programId = null,
+    programKind = null,
+    requirementId = null,
+    units = null,
+  }: {
     description: string;
     courses: string[];
     count?: number;
     programId?: number | null;
+    programKind?: ProgramKind | null;
     requirementId?: number | null;
     units?: number | null;
   }) {
@@ -23,15 +35,19 @@ export class DegreeRequirement {
     this.courses = courses;
     this.count = count;
     this.programId = programId;
+    this.programKind = programKind;
     this.requirementId = requirementId;
     this.units = units;
   }
 
-  // Whether a credit can count toward it by its id. Only a University Core requirement can:
-  // Core classes aren't in our catalog, so it lists no courses. Credit toward any other
+  // Whether a credit can count toward it by its id. Only a University Core requirement can,
+  // the same rule as the server's: a Core area can be met with transfer credit (Core taken
+  // elsewhere, say) as well as with the SCU classes it lists. Credit toward any other
   // requirement names one of its courses instead (Credit.courseCode), so it's clear which.
+  // Without a programKind (a backend from before it), a requirement with no courses is a
+  // Core one, as it was then.
   get takesCredit(): boolean {
-    return this.courses.length === 0;
+    return this.programKind === null ? this.courses.length === 0 : this.programKind === 'core';
   }
 
   // Each credit toward it counts as one of the listed courses.

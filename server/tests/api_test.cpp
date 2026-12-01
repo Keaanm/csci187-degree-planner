@@ -218,12 +218,13 @@ static void testCourses() {
   auto res = api.client.Get("/api/courses");
   CHECK(status(res) == 200);
   json courses = body(res);
-  CHECK(courses.size() == 51);
-  json csci10, csci61, csci62;
+  CHECK(courses.size() == 70);
+  json csci10, csci61, csci62, engl2a;
   for (auto& c : courses) {
     if (c["code"] == "CSCI 10") csci10 = c;
     if (c["code"] == "CSCI 61") csci61 = c;
     if (c["code"] == "CSCI 62") csci62 = c;
+    if (c["code"] == "ENGL 2A") engl2a = c;
   }
   CHECK(csci10["prerequisites"] == json::array());
   CHECK(csci61["units"] == 4);
@@ -231,6 +232,10 @@ static void testCourses() {
   CHECK(csci61["title"] == "Data Structures");
   // Every group is needed; any one course in a group meets it.
   CHECK(csci62["prerequisites"] == json::parse(R"([["CSCI 60"], ["CSCI 61", "CSEN 79"]])"));
+  // Core classes from outside CS are courses like any other.
+  CHECK(engl2a["title"] == "Critical Thinking & Writing II");
+  CHECK(engl2a["units"] == 4);
+  CHECK(engl2a["prerequisites"] == json::parse(R"([["ENGL 1A"]])"));
 }
 
 static void testRequirements() {
@@ -245,17 +250,23 @@ static void testRequirements() {
   CHECK(reqs[0]["count"] == 4);
   CHECK(reqs[2]["count"] == 1);
   CHECK(reqs[6]["count"] == 2);
-  // Each requirement names its program: the major (1), Software (2), ..., the Core (6).
+  // Each requirement names its program and that program's kind: the major (1), Software
+  // (2), ..., the Core (6).
   CHECK(reqs[0]["programId"] == 1);
+  CHECK(reqs[0]["programKind"] == "major");
   CHECK(reqs[6]["programId"] == 2);
+  CHECK(reqs[6]["programKind"] == "emphasis");
   CHECK(reqs[0]["units"].is_null());
-  // A Core area lists no courses; it's met by one course from outside this catalog.
+  // A Core area lists the classes that meet it; any one of them does.
   json core = reqs[13];
   CHECK(core["description"] == "Core: Critical Thinking & Writing 1");
   CHECK(core["programId"] == 6);
-  CHECK(core["courses"] == json::array());
+  CHECK(core["programKind"] == "core");
+  CHECK(core["courses"] == json::parse(R"(["ENGL 1A"])"));
   CHECK(core["count"] == 1);
-  // A Pathway is four courses and at least 16 units.
+  // A Pathway is four courses and at least 16 units, met only with credit.
+  CHECK(reqs.back()["programKind"] == "core");
+  CHECK(reqs.back()["courses"] == json::array());
   CHECK(reqs.back()["count"] == 4);
   CHECK(reqs.back()["units"] == 16);
 }

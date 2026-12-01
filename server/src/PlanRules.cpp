@@ -71,8 +71,9 @@ void checkAttempts(const std::vector<PlanRow>& rows, const std::string& errorPre
   }
 }
 
-// Only a Core requirement: Core courses aren't in our catalog, so credit is the only way to
-// meet them. A credit toward a course-list requirement names the course instead.
+// Only a Core requirement: a Core area lists just a few of the classes that meet it, so a
+// credit can count toward the area itself. A credit toward a major or emphasis requirement
+// names the course instead.
 void checkCreditRequirements(const std::vector<PlanCredit>& credits,
                              const std::vector<std::optional<std::string>>& requirementKinds) {
   for (size_t i = 0; i < credits.size(); ++i) {

@@ -167,6 +167,16 @@ describe('API client', () => {
     expect(plan.credits.map((c) => c.requirementId)).toEqual([null, 27]);
   });
 
+  it("keeps a saved credit's link to a University Core requirement that lists classes", async () => {
+    // William Tran-Nguyen: a Core area lists SCU classes now, and still takes transfer credit.
+    const math = new DegreeRequirement({ description: 'Mathematics', courses: ['MATH 11'], count: 1, programId: 1, programKind: 'major', requirementId: 2 });
+    const ethics = new DegreeRequirement({ description: 'Core: Ethics', courses: ['ENGR 19'], count: 1, programId: 6, programKind: 'core', requirementId: 27 });
+    const credit = (requirementId: number) => ({ kind: 'transfer', description: 'Old', units: 4, requirementId });
+    const { fetchFn } = fakeFetch(200, { planId: 1, lastSaved: null, courses: [], credits: [credit(2), credit(27)] });
+    const { plan } = await fetchPlan(1, catalog, fetchFn, [math, ethics]);
+    expect(plan.credits.map((c) => c.requirementId)).toEqual([null, 27]);
+  });
+
   it("shows the server's error message when it sends one", async () => {
     const { fetchFn } = fakeFetch(400, { error: 'CSCI 999 is not an offered course' });
     await expect(savePlan(1, DegreePlan.empty(catalog), fetchFn)).rejects.toThrow('CSCI 999 is not an offered course');

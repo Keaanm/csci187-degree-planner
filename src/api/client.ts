@@ -2,6 +2,7 @@ import { Course } from '@/domain/Course';
 import { DegreePlan } from '@/domain/DegreePlan';
 import type { Credit, PlanCourse } from '@/domain/DegreePlan';
 import { DegreeRequirement } from '@/domain/DegreeRequirement';
+import type { ProgramKind } from '@/domain/DegreeRequirement';
 
 // Routes and JSON shapes are in API.md. The session cookie is sent automatically, so the
 // plan routes always mean the logged-in student's plans.
@@ -44,6 +45,8 @@ interface RequirementJson {
   description: string;
   count: number;
   programId: number;
+  // Left out by a backend from before it.
+  programKind?: ProgramKind;
   units: number | null;
   courses: string[];
 }
@@ -51,7 +54,7 @@ interface RequirementJson {
 export interface Program {
   programId: number;
   name: string;
-  kind: 'major' | 'emphasis' | 'core';
+  kind: ProgramKind;
 }
 
 // A backend from before credit could name a course leaves out `courseCode`, and
