@@ -146,13 +146,16 @@ void requireJson(const httplib::Request& req) {
   }
 }
 
+// The longest address SMTP can deliver to (RFC 5321).
+constexpr size_t kMaxEmailLength = 254;
+
 // One "@", something before it, and a domain with a dot that isn't at either end or doubled.
 // No spaces, control characters, or characters that are only legal in quoted emails.
 // ASCII only (no byte from 0x80 up): normalizeEmail only lowercases ASCII letters, so "ÉA@"
 // and "éa@" would otherwise be two accounts.
 bool isValidEmail(const std::string& email) {
   static const std::string kNotAllowed = "\",;:<>()[]\\";
-  if (email.size() > 254) return false;
+  if (email.size() > kMaxEmailLength) return false;
   for (unsigned char c : email) {
     if (c <= ' ' || c >= 0x7f || kNotAllowed.find(static_cast<char>(c)) != std::string::npos) return false;
   }
@@ -193,11 +196,20 @@ constexpr size_t kMinPasswordLength = 8;
 // Long enough for any real password; stops someone sending megabytes to hash.
 constexpr size_t kMaxPasswordLength = 256;
 
+// Wide enough for any real student; rejects typos like 202 or 20255.
+constexpr int kMinStartYear = 2000;
+constexpr int kMaxStartYear = 2100;
+
 constexpr size_t kMaxCreditDescriptionLength = 100;
 // More than any student needs; stops someone saving thousands of rows.
 constexpr size_t kMaxCredits = 100;
+// Far more than any one credit is worth, so a bigger number is a typo.
+constexpr int kMaxCreditUnits = 60;
 
-// One credit: { kind, description, units 1-60, requirementId (an id or null, optional),
+// A plan is four years of three quarters (fall, winter, spring), numbered from 0.
+constexpr int kLastQuarter = 11;
+
+// One credit: { kind, description, units 1 to kMaxCreditUnits, requirementId (an id or null, optional),
 // courseCode (a course code or null, optional) }. savePlan checks the ids and codes exist.
 PlanCredit parseCredit(const json& c) {
   if (!c.is_object()) throw BadRequest("Each credit must be an object");
@@ -225,7 +237,9 @@ PlanCredit parseCredit(const json& c) {
   if (!c.contains("units") || !c["units"].is_number_integer()) throw BadRequest("Each credit needs an integer \"units\"");
   // Check the range before narrowing to int, so 4294967297 isn't read as 1.
   auto units = integerOf(c["units"]);
-  if (units < 1 || units > 60) throw BadRequest("A credit's \"units\" must be 1 to 60");
+  if (units < 1 || units > kMaxCreditUnits) {
+    throw BadRequest("A credit's \"units\" must be 1 to " + std::to_string(kMaxCreditUnits));
+  }
 
   std::optional<int> requirementId;
   if (c.contains("requirementId") && !c["requirementId"].is_null()) {
@@ -248,7 +262,7 @@ struct PlanBody {
   std::optional<std::vector<PlanCredit>> credits;  // std::nullopt keeps the saved credits
 };
 
-// Checks the PUT body shape: { "courses": [ { code, quarter 0-11, status } ], "credits": [...] },
+// Checks the PUT body shape: { "courses": [ { code, quarter 0 to kLastQuarter, status } ], "credits": [...] },
 // where "credits" is optional.
 PlanBody parsePlanBody(const std::string& body) {
   json parsed = json::parse(body, nullptr, false);
@@ -266,7 +280,9 @@ PlanBody parsePlanBody(const std::string& body) {
     if (!c.contains("status") || !c["status"].is_string()) throw BadRequest("Each course needs a string \"status\"");
     // Check the range before narrowing to int, so 4294967296 isn't read as 0.
     auto quarter = integerOf(c["quarter"]);
-    if (quarter < 0 || quarter > 11) throw BadRequest("\"quarter\" must be 0 to 11");
+    if (quarter < 0 || quarter > kLastQuarter) {
+      throw BadRequest("\"quarter\" must be 0 to " + std::to_string(kLastQuarter));
+    }
     PlanRow row{c["code"], static_cast<int>(quarter), c["status"]};
     if (row.status != "planned" && row.status != "completed" && row.status != "failed") {
       throw BadRequest("\"status\" must be \"planned\", \"completed\" or \"failed\"");
@@ -288,7 +304,7 @@ PlanBody parsePlanBody(const std::string& body) {
 
 constexpr size_t kMaxPlanNameLength = 60;
 
-// A plan name: trimmed, 1 to 60 characters (counting each UTF-8 character once), with no
+// A plan name: trimmed, 1 to kMaxPlanNameLength characters (counting each UTF-8 character once), with no
 // control characters.
 std::string parsePlanName(const json& value) {
   if (!value.is_string()) throw BadRequest("\"name\" must be a string");
@@ -370,7 +386,10 @@ void registerAuthRoutes(httplib::Server& server, Database& db) {
         throw BadRequest("Body needs an integer \"startYear\"");
       }
       auto startYear = integerOf(body["startYear"]);
-      if (startYear < 2000 || startYear > 2100) throw BadRequest("\"startYear\" must be 2000 to 2100");
+      if (startYear < kMinStartYear || startYear > kMaxStartYear) {
+        throw BadRequest("\"startYear\" must be " + std::to_string(kMinStartYear) + " to " +
+                         std::to_string(kMaxStartYear));
+      }
 
       int studentId = db.createStudent(creds.email, auth::hashPassword(creds.password), static_cast<int>(startYear));
       startSession(db, req, res, studentId);
@@ -438,7 +457,9 @@ void registerMeRoutes(httplib::Server& server, Database& db) {
         throw BadRequest("Body needs an integer \"confirmedThrough\"");
       }
       auto quarter = integerOf(body["confirmedThrough"]);
-      if (quarter < 0 || quarter > 11) throw BadRequest("\"confirmedThrough\" must be 0 to 11");
+      if (quarter < 0 || quarter > kLastQuarter) {
+        throw BadRequest("\"confirmedThrough\" must be 0 to " + std::to_string(kLastQuarter));
+      }
       if (!body.contains("planId") || !body["planId"].is_number_integer()) {
         throw BadRequest("Body needs an integer \"planId\"");
       }
