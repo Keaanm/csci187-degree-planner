@@ -30,9 +30,7 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
   const existing = useSharePlan();
   const share = useSharePlan();
   const stop = useStopSharing();
-  const [copy, setCopy] = useState<'copied' | 'byHand' | null>(null);
   const [confirmingOff, setConfirmingOff] = useState(false);
-  const linkBox = useRef<HTMLInputElement>(null);
 
   // Sharing again returns the same link, so a plan that's already shared shows it. Only
   // once, when the dialog opens: turning the link on already returns it. (The ref also
@@ -46,25 +44,11 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
   }, [getExisting, planId]);
 
   const token = openPlan.shared ? (share.data ?? existing.data ?? null) : null;
-  const link = token ? `${window.location.origin}/shared/${token}` : '';
 
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopy('copied');
-    } catch {
-      // No clipboard (a page served over plain http) or no permission: select the link so
-      // the student can copy it themselves.
-      setCopy('byHand');
-      linkBox.current?.focus();
-      linkBox.current?.select();
-    }
-  };
-
+  // Clearing the link also unmounts ShareLink, which forgets whether it was copied.
   const turnOff = () =>
     stop.mutate(planId, {
       onSuccess: () => {
-        setCopy(null);
         share.reset();
         existing.reset();
       },
@@ -94,27 +78,7 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
             Getting the link…
           </p>
         )}
-        {token && (
-          <div className="space-y-1.5">
-            <div className="flex gap-2">
-              <Input
-                ref={linkBox}
-                readOnly
-                value={link}
-                aria-label="Share link"
-                onFocus={(e) => e.target.select()}
-              />
-              <Button variant="outline" onClick={copyLink}>
-                {copy === 'copied' ? 'Copied' : 'Copy link'}
-              </Button>
-            </div>
-            {copy === 'byHand' && (
-              <p className="text-xs text-muted-foreground" role="status">
-                Press Ctrl+C (⌘C on a Mac) to copy the link.
-              </p>
-            )}
-          </div>
-        )}
+        {token && <ShareLink link={`${window.location.origin}/shared/${token}`} />}
         {error && (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <p className="text-destructive" role="alert">
@@ -142,24 +106,69 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
           </Button>
         </DialogFooter>
       </DialogContent>
-      {/* Turning the link off breaks it for everyone it was sent to, so it asks first. */}
-      <AlertDialog open={confirmingOff} onOpenChange={setConfirmingOff}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Turn off the link?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Anyone you sent it to, like your advisor, can't open it anymore. Turning the link on again makes a new
-              one.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep it on</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={turnOff}>
-              Turn off link
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <TurnOffDialog open={confirmingOff} onOpenChange={setConfirmingOff} onTurnOff={turnOff} />
     </Dialog>
+  );
+}
+
+// The link in a box, with a button to copy it.
+function ShareLink({ link }: { link: string }) {
+  const [copy, setCopy] = useState<'copied' | 'byHand' | null>(null);
+  const linkBox = useRef<HTMLInputElement>(null);
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopy('copied');
+    } catch {
+      // No clipboard (a page served over plain http) or no permission: select the link so
+      // the student can copy it themselves.
+      setCopy('byHand');
+      linkBox.current?.focus();
+      linkBox.current?.select();
+    }
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex gap-2">
+        <Input ref={linkBox} readOnly value={link} aria-label="Share link" onFocus={(e) => e.target.select()} />
+        <Button variant="outline" onClick={copyLink}>
+          {copy === 'copied' ? 'Copied' : 'Copy link'}
+        </Button>
+      </div>
+      {copy === 'byHand' && (
+        <p className="text-xs text-muted-foreground" role="status">
+          Press Ctrl+C (⌘C on a Mac) to copy the link.
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Turning the link off breaks it for everyone it was sent to, so it asks first.
+function TurnOffDialog({ open, onOpenChange, onTurnOff }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onTurnOff: () => void;
+}) {
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Turn off the link?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Anyone you sent it to, like your advisor, can't open it anymore. Turning the link on again makes a new
+            one.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep it on</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={onTurnOff}>
+            Turn off link
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

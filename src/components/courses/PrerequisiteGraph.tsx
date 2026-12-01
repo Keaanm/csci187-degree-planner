@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { Link } from 'react-router';
 import { usePlan } from '@/state/PlanContext';
 import { NODE_HEIGHT, NODE_WIDTH, OR_RADIUS, prerequisiteGraph } from '@/domain/prerequisiteGraph';
-import type { GraphNode } from '@/domain/prerequisiteGraph';
+import type { GraphGroup, GraphNode } from '@/domain/prerequisiteGraph';
 import { useCatalog } from '@/api/queries';
 
 type Status = 'completed' | 'planned' | 'failed' | 'none';
@@ -62,55 +62,11 @@ export default function PrerequisiteGraph({ code }: { code: string }) {
           {graph.groups
             .filter((g) => g.options.length > 1)
             .map((g) => (
-              <g key={`${g.target}-${g.options.join()}`}>
-                <path
-                  d={`M ${g.x} ${g.orY + OR_RADIUS} L ${g.x} ${(at.get(g.target) as GraphNode).y}`}
-                  className="stroke-muted-foreground"
-                  markerEnd={`url(#${arrow})`}
-                />
-                <circle cx={g.x} cy={g.orY} r={OR_RADIUS} className="fill-background stroke-muted-foreground" />
-                <text x={g.x} y={g.orY} textAnchor="middle" dominantBaseline="central" className="fill-muted-foreground">
-                  or
-                </text>
-              </g>
+              <OrPoint key={`${g.target}-${g.options.join()}`} group={g} targetY={at.get(g.target)!.y} arrow={arrow} />
             ))}
-          {graph.nodes.map((n) => {
-            const status = statusOf(n.code);
-            const box = (
-              <>
-                <rect
-                  x={n.x}
-                  y={n.y}
-                  width={NODE_WIDTH}
-                  height={NODE_HEIGHT}
-                  rx={6}
-                  className={`${BOX[status]} ${n.code === code ? 'stroke-2' : ''}`}
-                />
-                <text
-                  x={n.x + NODE_WIDTH / 2}
-                  y={n.y + NODE_HEIGHT / 2}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  className={`fill-foreground ${n.code === code ? 'font-semibold' : ''} ${status === 'failed' ? 'line-through' : ''}`}
-                >
-                  {n.code}
-                </text>
-              </>
-            );
-            return n.code === code ? (
-              <g key={n.code} aria-label={`${n.code}, ${LABEL[status]}`} role="img">
-                {box}
-              </g>
-            ) : (
-              <Link
-                key={n.code}
-                to={`/courses/${encodeURIComponent(n.code)}`}
-                aria-label={`${n.code}, ${LABEL[status]}`}
-              >
-                {box}
-              </Link>
-            );
-          })}
+          {graph.nodes.map((n) => (
+            <CourseNode key={n.code} node={n} status={statusOf(n.code)} current={n.code === code} />
+          ))}
         </svg>
       </div>
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -123,6 +79,54 @@ export default function PrerequisiteGraph({ code }: { code: string }) {
         </span>
       </p>
     </div>
+  );
+}
+
+// Where an "or" group's dashed lines meet, with an arrow on to its course's box at `targetY`.
+function OrPoint({ group: g, targetY, arrow }: { group: GraphGroup; targetY: number; arrow: string }) {
+  return (
+    <g>
+      <path d={`M ${g.x} ${g.orY + OR_RADIUS} L ${g.x} ${targetY}`} className="stroke-muted-foreground" markerEnd={`url(#${arrow})`} />
+      <circle cx={g.x} cy={g.orY} r={OR_RADIUS} className="fill-background stroke-muted-foreground" />
+      <text x={g.x} y={g.orY} textAnchor="middle" dominantBaseline="central" className="fill-muted-foreground">
+        or
+      </text>
+    </g>
+  );
+}
+
+// A course's box, colored by its status. Every course but the `current` one (the page's)
+// links to its own page.
+function CourseNode({ node: n, status, current }: { node: GraphNode; status: Status; current: boolean }) {
+  const box = (
+    <>
+      <rect
+        x={n.x}
+        y={n.y}
+        width={NODE_WIDTH}
+        height={NODE_HEIGHT}
+        rx={6}
+        className={`${BOX[status]} ${current ? 'stroke-2' : ''}`}
+      />
+      <text
+        x={n.x + NODE_WIDTH / 2}
+        y={n.y + NODE_HEIGHT / 2}
+        textAnchor="middle"
+        dominantBaseline="central"
+        className={`fill-foreground ${current ? 'font-semibold' : ''} ${status === 'failed' ? 'line-through' : ''}`}
+      >
+        {n.code}
+      </text>
+    </>
+  );
+  return current ? (
+    <g aria-label={`${n.code}, ${LABEL[status]}`} role="img">
+      {box}
+    </g>
+  ) : (
+    <Link to={`/courses/${encodeURIComponent(n.code)}`} aria-label={`${n.code}, ${LABEL[status]}`}>
+      {box}
+    </Link>
   );
 }
 

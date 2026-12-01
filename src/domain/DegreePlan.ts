@@ -82,6 +82,11 @@ export interface RequirementProgress extends RequirementStatus {
 }
 
 export type CourseStatus = 'planned' | 'completed' | 'failed';
+export const COURSE_STATUS_LABELS: Record<CourseStatus, string> = {
+  planned: 'Planned',
+  completed: 'Completed',
+  failed: 'Failed',
+};
 
 // One time a course is in the plan. A course can be in the plan more than once only to
 // retake it: every attempt but the last is failed, each in a later quarter than the one before.
