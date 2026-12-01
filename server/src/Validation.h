@@ -5,11 +5,23 @@
 
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 #include <string>
 
 #include <nlohmann/json.hpp>
 
 #include "Database.h"
+
+// A request the routes can't read: bad JSON, a missing field, a value out of range. These
+// are the routes' own errors; the Database's (RuleViolation, PlanNotFound) are separate, and
+// withErrors in Routes.cpp maps both to their status codes.
+struct BadRequest : std::runtime_error {
+  using std::runtime_error::runtime_error;
+};
+// A URL that can't name one of the student's plans.
+struct NotFound : std::runtime_error {
+  using std::runtime_error::runtime_error;
+};
 
 // Without spaces at either end, the same as JavaScript's trim(), so a name or description
 // the frontend would see as empty is empty here too.

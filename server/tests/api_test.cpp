@@ -1891,7 +1891,7 @@ static void testQuarterEnds() {
     try {
       dates.confirmQuarters(studentId, planId, quarter, today);
       return true;
-    } catch (const BadRequest&) {
+    } catch (const RuleViolation&) {
       return false;
     }
   };
@@ -1906,7 +1906,7 @@ static void testQuarterEnds() {
   CHECK(!canConfirm(11, {2029, 6, 14}));
   CHECK(canConfirm(11, {2029, 6, 15}));  // Year 4 Spring: Spring 2029
   CHECK(dates.confirmedThrough(studentId) == 11);
-  CHECK(!canConfirm(5, {2026, 1, 1}));  // a 400 leaves the last confirmation as it was
+  CHECK(!canConfirm(5, {2026, 1, 1}));  // a rejected confirm leaves the last one as it was
   CHECK(dates.confirmedThrough(studentId) == 11);
   CHECK(canConfirm(2, {2030, 1, 1}));  // confirming an earlier quarter lowers it
   CHECK(dates.confirmedThrough(studentId) == 2);
