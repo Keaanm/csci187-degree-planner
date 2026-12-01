@@ -21,7 +21,7 @@ Everything for the final project is in [`docs/`](docs):
 
 | Document | Contents |
 | --- | --- |
-| [Proposal and interviews](docs/proposal-and-interviews.md) | The proposal, what we built against it, and the two interviews we ran before building |
+| [Proposal and interviews](docs/proposal-and-interviews.md) | The proposal, what we built against it, the two interviews we ran before building, and the personas and scenarios that came from them |
 | [User requirements](docs/REQUIREMENTS.md) | What a student can do, as built, and what we left for later |
 | [Specifications](docs/SPECIFICATIONS.md) | Exactly how each feature behaves, including its error messages |
 | [CRC diagram](docs/crc-diagram-v6.png) | The domain classes ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fcrc-diagram-v6.drawio)) |
