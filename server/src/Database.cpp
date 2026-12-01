@@ -1,6 +1,5 @@
 #include "Database.h"
 
-#include <algorithm>
 #include <fstream>
 #include <map>
 #include <set>
@@ -19,51 +18,8 @@ json readJsonFile(const std::string& path) {
   return json::parse(in);
 }
 
-// Same limit and quarter names as the frontend (src/domain/DegreePlan.ts).
-constexpr int kMaxUnitsPerQuarter = 18;
-
-// Plenty for "what if" plans; stops someone filling the database with them.
-constexpr int kMaxPlans = 20;
-
-std::string quarterLabel(int quarter) {
-  static const char* terms[] = {"Fall", "Winter", "Spring"};
-  return "Year " + std::to_string(quarter / 3 + 1) + " " + terms[quarter % 3];
-}
-
 json lastSavedJson(const std::string& lastSaved) {
   return lastSaved == NEVER_SAVED ? json(nullptr) : json(lastSaved);
-}
-
-// A credit stands in for a course the student doesn't otherwise have, so a plan can't have
-// both the course and a credit for it, whatever the course's status.
-void checkCreditCourses(const std::vector<PlanRow>& rows, const std::set<std::string>& creditCourses,
-                        const std::string& errorPrefix = "") {
-  for (const auto& row : rows) {
-    if (creditCourses.count(row.code)) {
-      throw RuleViolation(errorPrefix + row.code + " is already in the plan, so a credit can't also stand in for it");
-    }
-  }
-}
-
-// A course can be in a plan more than once only if every attempt but the last is failed,
-// and each attempt is in a later quarter than the one before. Rows can be in any order.
-// The frontend's DegreePlan.addCourse and setStatus follow the same rule.
-void checkAttempts(const std::vector<PlanRow>& rows, const std::string& errorPrefix = "") {
-  std::map<std::string, std::vector<const PlanRow*>> attempts;  // code -> its rows
-  for (const auto& row : rows) attempts[row.code].push_back(&row);
-  for (auto& [code, list] : attempts) {
-    std::stable_sort(list.begin(), list.end(),
-                     [](const PlanRow* a, const PlanRow* b) { return a->quarter < b->quarter; });
-    for (size_t i = 1; i < list.size(); ++i) {
-      if (list[i]->quarter == list[i - 1]->quarter) {
-        throw RuleViolation(errorPrefix + code + " is in " + quarterLabel(list[i]->quarter) + " more than once");
-      }
-      if (list[i - 1]->status != "failed") {
-        throw RuleViolation(errorPrefix + code +
-                            " is in the plan more than once; only a failed attempt can be retaken");
-      }
-    }
-  }
 }
 
 }  // namespace
@@ -341,6 +297,13 @@ bool Database::ownsPlan(int studentId, int planId) {
   return find.step();
 }
 
+int Database::planCount(int studentId) {
+  Statement count(db_, "SELECT COUNT(*) FROM degree_plan WHERE student_id = ?");
+  count.bind(1, studentId);
+  count.step();
+  return count.intAt(0);
+}
+
 json Database::planSummary(int planId) {
   Statement find(db_, "SELECT name, program_id, last_saved, share_token IS NOT NULL FROM degree_plan WHERE plan_id = ?");
   find.bind(1, planId);
@@ -354,9 +317,9 @@ json Database::planSummary(int planId) {
 
 void Database::checkEmphasis(std::optional<int> programId) {
   if (!programId) return;
-  Statement find(db_, "SELECT 1 FROM program WHERE program_id = ? AND kind = 'emphasis'");
+  Statement find(db_, "SELECT kind FROM program WHERE program_id = ?");
   find.bind(1, *programId);
-  if (!find.step()) throw RuleViolation("\"programId\" must be an emphasis");
+  rules::checkIsEmphasis(find.step() ? std::optional<std::string>(find.textAt(0)) : std::nullopt);
 }
 
 json Database::plans(int studentId) {
@@ -377,10 +340,7 @@ json Database::createPlan(int studentId, const std::string& name, std::optional<
   std::lock_guard<std::mutex> lock(mutex_);
   if (copyFrom && !ownsPlan(studentId, *copyFrom)) throw PlanNotFound("Plan not found");
   checkEmphasis(programId);
-  Statement count(db_, "SELECT COUNT(*) FROM degree_plan WHERE student_id = ?");
-  count.bind(1, studentId);
-  count.step();
-  if (count.intAt(0) >= kMaxPlans) throw RuleViolation("You can have at most " + std::to_string(kMaxPlans) + " plans");
+  rules::checkCanAddPlan(planCount(studentId));
   int planId;
   exec("BEGIN");
   try {
@@ -448,109 +408,77 @@ json Database::updatePlan(int studentId, int planId, const PlanChanges& changes)
 void Database::deletePlan(int studentId, int planId) {
   std::lock_guard<std::mutex> lock(mutex_);
   if (!ownsPlan(studentId, planId)) throw PlanNotFound("Plan not found");
-  Statement count(db_, "SELECT COUNT(*) FROM degree_plan WHERE student_id = ?");
-  count.bind(1, studentId);
-  count.step();
-  if (count.intAt(0) <= 1) throw RuleViolation("You need at least one plan");
+  rules::checkCanDeletePlan(planCount(studentId));
   // Its courses and credits go with it (ON DELETE CASCADE), and so does its share link.
   Statement remove(db_, "DELETE FROM degree_plan WHERE plan_id = ?");
   remove.bind(1, planId);
   remove.run();
 }
 
-// The past is the same in every plan (confirmQuarters copies it into all of them), so a
-// save can't change which courses a confirmed quarter has, only their results. Changing
-// results saves the new ones right before confirming again, so those must stay allowed.
-// courseIds[i] is rows[i]'s course.
-void Database::checkConfirmedQuarters(int studentId, int planId, const std::vector<PlanRow>& rows,
-                                      const std::vector<int>& courseIds) {
+// The past is the same in every plan (confirmQuarters copies it into all of them).
+void Database::checkConfirmedQuarters(int studentId, int planId, const std::vector<PlanRow>& rows) {
   Statement confirmed(db_, "SELECT confirmed_through FROM student WHERE student_id = ?");
   confirmed.bind(1, studentId);
   if (!confirmed.step() || confirmed.isNull(0)) return;
   int through = confirmed.intAt(0);
 
-  // (quarter, course_id) of every course in a confirmed quarter, sent and stored.
-  std::set<std::pair<int, int>> sent;
-  for (size_t i = 0; i < rows.size(); ++i) {
-    if (rows[i].quarter <= through) sent.insert({rows[i].quarter, courseIds[i]});
-  }
-  std::set<std::pair<int, int>> stored;
-  Statement find(db_, "SELECT quarter, course_id FROM plan_course WHERE plan_id = ? AND quarter <= ?");
+  std::vector<PlanRow> stored;
+  Statement find(db_, R"sql(
+    SELECT c.code, pc.quarter, pc.status FROM plan_course pc
+    JOIN course c ON c.course_id = pc.course_id
+    WHERE pc.plan_id = ? AND pc.quarter <= ?)sql");
   find.bind(1, planId).bind(2, through);
-  while (find.step()) stored.insert({find.intAt(0), find.intAt(1)});
-
-  for (int quarter = 0; quarter <= through; ++quarter) {
-    auto inQuarter = [quarter](const std::set<std::pair<int, int>>& all) {
-      std::set<int> courses;
-      for (const auto& [q, course] : all) {
-        if (q == quarter) courses.insert(course);
-      }
-      return courses;
-    };
-    if (inQuarter(sent) != inQuarter(stored)) {
-      throw RuleViolation(quarterLabel(quarter) + " is confirmed: only its results can change");
-    }
-  }
-  for (const auto& row : rows) {
-    if (row.quarter <= through && row.status == "planned") {
-      throw RuleViolation(row.code + " in " + quarterLabel(row.quarter) + " needs a result: completed or failed");
-    }
-  }
+  while (find.step()) stored.push_back({find.textAt(0), find.intAt(1), find.textAt(2)});
+  rules::checkConfirmedQuarters(rows, stored, through);
 }
 
 std::vector<int> Database::courseIdsFor(const std::vector<PlanRow>& rows) {
   std::vector<int> courseIds;
-  std::map<int, int> unitsInQuarter;
+  std::vector<std::optional<int>> units;  // std::nullopt: not an offered course
   Statement findCourse(db_, "SELECT course_id, units FROM course WHERE code = ?");
   for (const auto& row : rows) {
     findCourse.bind(1, row.code);
-    if (!findCourse.step()) throw RuleViolation(row.code + " is not an offered course");
-    courseIds.push_back(findCourse.intAt(0));
-    if ((unitsInQuarter[row.quarter] += findCourse.intAt(1)) > kMaxUnitsPerQuarter) {
-      throw RuleViolation(quarterLabel(row.quarter) + " can't have more than " +
-                          std::to_string(kMaxUnitsPerQuarter) + " units");
-    }
+    bool offered = findCourse.step();
+    courseIds.push_back(offered ? findCourse.intAt(0) : 0);
+    units.push_back(offered ? std::optional<int>(findCourse.intAt(1)) : std::nullopt);
     findCourse.reset();
   }
+  rules::checkCourses(rows, units);
   return courseIds;
 }
 
 void Database::checkCreditRequirements(const std::vector<PlanCredit>& credits) {
-  // Only a Core requirement: Core courses aren't in our catalog, so credit is the only way
-  // to meet them. A credit toward a course-list requirement names the course instead.
+  std::vector<std::optional<std::string>> kinds;  // each requirement's program kind
   Statement findRequirement(db_, R"sql(
     SELECT p.kind FROM degree_requirement r JOIN program p ON p.program_id = r.program_id
     WHERE r.requirement_id = ?)sql");
   for (const auto& credit : credits) {
+    kinds.emplace_back();
     if (!credit.requirementId) continue;
     findRequirement.bind(1, *credit.requirementId);
-    if (!findRequirement.step()) {
-      throw RuleViolation("Requirement " + std::to_string(*credit.requirementId) + " doesn't exist");
-    }
-    if (findRequirement.textAt(0) != "core") {
-      throw RuleViolation("\"requirementId\" must be a University Core requirement");
-    }
+    if (findRequirement.step()) kinds.back() = findRequirement.textAt(0);
     findRequirement.reset();
   }
+  rules::checkCreditRequirements(credits, kinds);
 }
 
 std::vector<std::optional<int>> Database::creditCourseIdsFor(const std::vector<PlanCredit>& credits,
                                                              const std::vector<PlanRow>& rows) {
   std::vector<std::optional<int>> creditCourseIds;
-  std::set<std::string> named;
+  std::vector<bool> offered;
   Statement findCourse(db_, "SELECT course_id FROM course WHERE code = ?");
   for (const auto& credit : credits) {
     creditCourseIds.emplace_back();
+    offered.push_back(false);
     if (!credit.courseCode) continue;
     findCourse.bind(1, *credit.courseCode);
-    if (!findCourse.step()) throw RuleViolation(*credit.courseCode + " is not an offered course");
-    creditCourseIds.back() = findCourse.intAt(0);
-    findCourse.reset();
-    if (!named.insert(*credit.courseCode).second) {
-      throw RuleViolation("Two credits can't both stand in for " + *credit.courseCode);
+    if (findCourse.step()) {
+      creditCourseIds.back() = findCourse.intAt(0);
+      offered.back() = true;
     }
+    findCourse.reset();
   }
-  checkCreditCourses(rows, named);
+  rules::checkCreditCourses(credits, offered, rows);
   return creditCourseIds;
 }
 
@@ -593,7 +521,7 @@ SavedPlan Database::savePlan(int studentId, int planId, const std::vector<PlanRo
 
   // Check every row and credit before writing anything.
   std::vector<int> courseIds = courseIdsFor(rows);
-  checkAttempts(rows);
+  rules::checkAttempts(rows);
   // The course each credit stands in for (course_id, in the same order as credits).
   std::vector<std::optional<int>> creditCourseIds;
   if (credits) {
@@ -605,9 +533,9 @@ SavedPlan Database::savePlan(int studentId, int planId, const std::vector<PlanRo
   exec("BEGIN");
   try {
     if (!ownsPlan(studentId, planId)) throw PlanNotFound("Plan not found");
-    checkConfirmedQuarters(studentId, planId, rows, courseIds);
+    checkConfirmedQuarters(studentId, planId, rows);
     // Without new credits the saved ones stay, so check the courses against those.
-    if (!credits) checkCreditCourses(rows, creditCourses(planId));
+    if (!credits) rules::checkNoCourseHasCredit(rows, creditCourses(planId));
     Statement touch(db_, "UPDATE degree_plan SET last_saved = ? WHERE plan_id = ?");
     touch.bind(1, lastSaved).bind(2, planId);
     touch.run();
@@ -676,7 +604,7 @@ void Database::confirmQuarters(int studentId, int planId, int quarter, const Dat
   Statement findYear(db_, "SELECT start_year FROM student WHERE student_id = ?");
   findYear.bind(1, studentId);
   if (!findYear.step()) throw PlanNotFound("Plan not found");
-  if (!hasEnded(findYear.intAt(0), quarter, today)) throw RuleViolation(quarterLabel(quarter) + " hasn't ended yet");
+  rules::checkQuarterEnded(findYear.intAt(0), quarter, today);
 
   // The plan's courses in the quarters being confirmed. Each needs a result.
   auto rowsOf = [&](int id, const char* quarters) {
@@ -690,11 +618,7 @@ void Database::confirmQuarters(int studentId, int planId, int quarter, const Dat
     return result;
   };
   std::vector<PlanRow> past = rowsOf(planId, "<=");
-  for (const auto& row : past) {
-    if (row.status == "planned") {
-      throw RuleViolation(row.code + " in " + quarterLabel(row.quarter) + " needs a result: completed or failed");
-    }
-  }
+  rules::checkHasResults(past);
 
   // Every other plan gets these quarters in place of its own. Its later quarters stay, so
   // check that they still follow the retake rule before changing anything.
@@ -706,8 +630,8 @@ void Database::confirmQuarters(int studentId, int planId, int quarter, const Dat
       std::vector<PlanRow> merged = past;
       for (auto& row : rowsOf(all.intAt(0), ">")) merged.push_back(row);
       std::string prefix = "In \"" + all.textAt(1) + "\": ";
-      checkAttempts(merged, prefix);
-      checkCreditCourses(merged, creditCourses(all.intAt(0)), prefix);
+      rules::checkAttempts(merged, prefix);
+      rules::checkNoCourseHasCredit(merged, creditCourses(all.intAt(0)), prefix);
       others.push_back(all.intAt(0));
     }
   }

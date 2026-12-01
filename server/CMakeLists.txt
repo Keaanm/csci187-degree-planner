@@ -45,6 +45,7 @@ add_library(planner_core
   src/Database.cpp
   src/DatabaseSchema.cpp
   src/Dates.cpp
+  src/PlanRules.cpp
   src/Routes.cpp
   src/Validation.cpp)
 target_include_directories(planner_core PUBLIC src ${sqlite_SOURCE_DIR})

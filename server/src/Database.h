@@ -11,16 +11,12 @@
 #include <nlohmann/json.hpp>
 
 #include "Dates.h"
+#include "PlanRules.h"
 
 struct sqlite3;
 
-// The planner's own errors. The Model only says what went wrong; whoever calls it decides
-// how to report it. what() is a message a student can read.
-
-// A plan, credit or confirmation breaks one of the planner's rules.
-struct RuleViolation : std::runtime_error {
-  using std::runtime_error::runtime_error;
-};
+// The planner's own errors, besides RuleViolation (PlanRules.h). The Model only says what
+// went wrong; whoever calls it decides how to report it. what() is a message a student can read.
 
 // The student has no plan with that id: it doesn't exist, or it's someone else's.
 struct PlanNotFound : std::runtime_error {
@@ -48,22 +44,6 @@ struct StudentLogin {
 struct SavedPlan {
   int planId;
   std::string lastSaved;
-};
-
-// One unit of other credit on a plan: AP, transfer, study abroad, or Core/elective units
-// that aren't courses in our catalog.
-struct PlanCredit {
-  std::string kind;  // "core", "elective", "ap", "transfer" or "abroad"
-  std::string description;
-  int units;  // 1 to 60
-  std::optional<int> requirementId;  // the University Core requirement it counts toward, if any
-  std::optional<std::string> courseCode;  // the catalog course it stands in for, if any
-};
-
-struct PlanRow {
-  std::string code;
-  int quarter;
-  std::string status;  // "planned", "completed" or "failed"
 };
 
 // Owns the SQLite connection. Every public method locks a mutex, because it can be called
@@ -167,12 +147,12 @@ class Database {
   // The codes of the courses planId's credits stand in for.
   std::set<std::string> creditCourses(int planId);
   bool ownsPlan(int studentId, int planId);
+  int planCount(int studentId);
   nlohmann::json planSummary(int planId);
   nlohmann::json planWithCourses(int planId);
   // Throws RuleViolation if rows add, remove or move a course in a quarter the student has
   // confirmed, or leave one there "planned".
-  void checkConfirmedQuarters(int studentId, int planId, const std::vector<PlanRow>& rows,
-                              const std::vector<int>& courseIds);
+  void checkConfirmedQuarters(int studentId, int planId, const std::vector<PlanRow>& rows);
   void checkEmphasis(std::optional<int> programId);
 
   // seed()'s steps, each inside its transaction. Return name -> id maps for the later steps.

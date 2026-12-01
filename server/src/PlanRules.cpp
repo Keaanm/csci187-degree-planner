@@ -1,0 +1,137 @@
+// William Tran-Nguyen
+#include "PlanRules.h"
+
+#include <algorithm>
+#include <iterator>
+#include <map>
+
+namespace rules {
+
+namespace {
+
+// Same limit as the frontend (src/domain/DegreePlan.ts).
+constexpr int kMaxUnitsPerQuarter = 18;
+
+// The courses in one quarter, as a set: only which courses, not how many times.
+std::set<std::string> coursesIn(const std::vector<PlanRow>& rows, int quarter) {
+  std::set<std::string> codes;
+  for (const auto& row : rows) {
+    if (row.quarter == quarter) codes.insert(row.code);
+  }
+  return codes;
+}
+
+}  // namespace
+
+std::string quarterLabel(int quarter) {
+  static const char* terms[] = {"Fall", "Winter", "Spring"};
+  return "Year " + std::to_string(quarter / 3 + 1) + " " + terms[quarter % 3];
+}
+
+void checkCanAddPlan(int planCount) {
+  if (planCount >= kMaxPlans) throw RuleViolation("You can have at most " + std::to_string(kMaxPlans) + " plans");
+}
+
+void checkCanDeletePlan(int planCount) {
+  if (planCount <= 1) throw RuleViolation("You need at least one plan");
+}
+
+void checkIsEmphasis(const std::optional<std::string>& programKind) {
+  if (programKind != "emphasis") throw RuleViolation("\"programId\" must be an emphasis");
+}
+
+void checkCourses(const std::vector<PlanRow>& rows, const std::vector<std::optional<int>>& unitsOf) {
+  std::map<int, int> unitsInQuarter;
+  for (size_t i = 0; i < rows.size(); ++i) {
+    if (!unitsOf[i]) throw RuleViolation(rows[i].code + " is not an offered course");
+    if ((unitsInQuarter[rows[i].quarter] += *unitsOf[i]) > kMaxUnitsPerQuarter) {
+      throw RuleViolation(quarterLabel(rows[i].quarter) + " can't have more than " +
+                          std::to_string(kMaxUnitsPerQuarter) + " units");
+    }
+  }
+}
+
+// Rows can be in any order. The frontend's DegreePlan.addCourse and setStatus follow the
+// same rule.
+void checkAttempts(const std::vector<PlanRow>& rows, const std::string& errorPrefix) {
+  std::map<std::string, std::vector<const PlanRow*>> attempts;  // code -> its rows
+  for (const auto& row : rows) attempts[row.code].push_back(&row);
+  for (auto& [code, list] : attempts) {
+    std::stable_sort(list.begin(), list.end(),
+                     [](const PlanRow* a, const PlanRow* b) { return a->quarter < b->quarter; });
+    for (size_t i = 1; i < list.size(); ++i) {
+      if (list[i]->quarter == list[i - 1]->quarter) {
+        throw RuleViolation(errorPrefix + code + " is in " + quarterLabel(list[i]->quarter) + " more than once");
+      }
+      if (list[i - 1]->status != "failed") {
+        throw RuleViolation(errorPrefix + code +
+                            " is in the plan more than once; only a failed attempt can be retaken");
+      }
+    }
+  }
+}
+
+// Only a Core requirement: Core courses aren't in our catalog, so credit is the only way to
+// meet them. A credit toward a course-list requirement names the course instead.
+void checkCreditRequirements(const std::vector<PlanCredit>& credits,
+                             const std::vector<std::optional<std::string>>& requirementKinds) {
+  for (size_t i = 0; i < credits.size(); ++i) {
+    if (!credits[i].requirementId) continue;
+    if (!requirementKinds[i]) {
+      throw RuleViolation("Requirement " + std::to_string(*credits[i].requirementId) + " doesn't exist");
+    }
+    if (*requirementKinds[i] != "core") throw RuleViolation("\"requirementId\" must be a University Core requirement");
+  }
+}
+
+std::set<std::string> checkCreditCourses(const std::vector<PlanCredit>& credits, const std::vector<bool>& offered,
+                                         const std::vector<PlanRow>& rows) {
+  std::set<std::string> named;
+  for (size_t i = 0; i < credits.size(); ++i) {
+    if (!credits[i].courseCode) continue;
+    const std::string& code = *credits[i].courseCode;
+    if (!offered[i]) throw RuleViolation(code + " is not an offered course");
+    if (!named.insert(code).second) throw RuleViolation("Two credits can't both stand in for " + code);
+  }
+  checkNoCourseHasCredit(rows, named);
+  return named;
+}
+
+// A credit stands in for a course the student doesn't otherwise have.
+void checkNoCourseHasCredit(const std::vector<PlanRow>& rows, const std::set<std::string>& creditCourses,
+                            const std::string& errorPrefix) {
+  for (const auto& row : rows) {
+    if (creditCourses.count(row.code)) {
+      throw RuleViolation(errorPrefix + row.code + " is already in the plan, so a credit can't also stand in for it");
+    }
+  }
+}
+
+// Changing results saves the new ones right before confirming again, so a change to only the
+// results must stay allowed.
+void checkConfirmedQuarters(const std::vector<PlanRow>& rows, const std::vector<PlanRow>& stored,
+                            int confirmedThrough) {
+  for (int quarter = 0; quarter <= confirmedThrough; ++quarter) {
+    if (coursesIn(rows, quarter) != coursesIn(stored, quarter)) {
+      throw RuleViolation(quarterLabel(quarter) + " is confirmed: only its results can change");
+    }
+  }
+  std::vector<PlanRow> confirmed;
+  std::copy_if(rows.begin(), rows.end(), std::back_inserter(confirmed),
+               [confirmedThrough](const PlanRow& row) { return row.quarter <= confirmedThrough; });
+  checkHasResults(confirmed);
+}
+
+void checkHasResults(const std::vector<PlanRow>& rows) {
+  for (const auto& row : rows) {
+    if (row.status == "planned") {
+      throw RuleViolation(row.code + " in " + quarterLabel(row.quarter) + " needs a result: completed or failed");
+    }
+  }
+}
+
+void checkQuarterEnded(int startYear, int quarter, const Date& today) {
+  if (!hasEnded(startYear, quarter, today)) throw RuleViolation(quarterLabel(quarter) + " hasn't ended yet");
+}
+
+}  // namespace rules
