@@ -41,6 +41,15 @@ export class DegreeRequirement {
     return Math.max(0, this.count - taken - credits);
   }
 
+  // How many more units it needs, for a requirement with a units minimum; 0 for any other.
+  // `unitsTaken` gives a listed course's units if it's taken or planned, or 0, and
+  // `creditUnits` is the units of the credits toward it.
+  unitsShort(unitsTaken: (code: string) => number, creditUnits = 0): number {
+    if (this.units === null) return 0;
+    const courseUnits = this.courses.reduce((sum, code) => sum + unitsTaken(code), 0);
+    return Math.max(0, this.units - courseUnits - creditUnits);
+  }
+
   // Listed courses that haven't been taken or planned yet.
   missingCourses(codes: Iterable<string>): string[] {
     const have = new Set(codes);

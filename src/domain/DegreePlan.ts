@@ -509,21 +509,18 @@ function statusFor(
   offered: readonly Course[],
 ): RequirementStatus[] {
   const have = new Set(codes);
+  // A course a credit stands in for counts the credit's units, as everywhere else.
+  const unitsTaken = (code: string) =>
+    have.has(code)
+      ? (credits.find((c) => c.courseCode === code)?.units ?? offered.find((c) => c.code === code)?.units ?? 0)
+      : 0;
   return requirements.map((requirement) => {
     const toward = requirement.takesCredit
       ? credits.filter((c) => c.requirementId !== null && c.requirementId === requirement.requirementId)
       : [];
     const asCourses = credits.filter((c) => c.courseCode !== null && requirement.courses.includes(c.courseCode));
     const stillNeeded = requirement.stillNeeded(codes, toward.length);
-    let unitsShort = 0;
-    if (requirement.units !== null) {
-      // A course a credit stands in for counts the credit's units, as everywhere else.
-      const unitsOf = (code: string) =>
-        credits.find((c) => c.courseCode === code)?.units ?? offered.find((c) => c.code === code)?.units ?? 0;
-      const courseUnits = requirement.courses.filter((code) => have.has(code)).reduce((sum, code) => sum + unitsOf(code), 0);
-      const creditUnits = toward.reduce((sum, c) => sum + c.units, 0);
-      unitsShort = Math.max(0, requirement.units - courseUnits - creditUnits);
-    }
+    const unitsShort = requirement.unitsShort(unitsTaken, toward.reduce((sum, c) => sum + c.units, 0));
     return {
       requirement,
       satisfied: stillNeeded === 0 && unitsShort === 0,
