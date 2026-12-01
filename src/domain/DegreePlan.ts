@@ -22,14 +22,15 @@ export function calendarTerm(startYear: number, quarter: number): string {
   return `${term} ${term === 'Fall' ? fallYear : fallYear + 1}`;
 }
 
+// The month and day each term ends. The server uses the same dates.
+const TERM_ENDS: Record<(typeof TERMS)[number], string> = { Fall: '12-15', Winter: '03-25', Spring: '06-15' };
+
 // The day a quarter ends, as "YYYY-MM-DD", for a student who started in Fall of startYear:
-// Dec 15 (Fall), Mar 25 (Winter) or Jun 15 (Spring) of its school year. The server uses
-// the same dates.
+// its term's end (TERM_ENDS) in its school year.
 export function quarterEnd(startYear: number, quarter: number): string {
   const fallYear = startYear + Math.floor(quarter / TERMS.length);
-  if (quarter % TERMS.length === 0) return `${fallYear}-12-15`;
-  if (quarter % TERMS.length === 1) return `${fallYear + 1}-03-25`;
-  return `${fallYear + 1}-06-15`;
+  const term = TERMS[quarter % TERMS.length];
+  return `${term === 'Fall' ? fallYear : fallYear + 1}-${TERM_ENDS[term]}`;
 }
 
 // The last quarter that has ended at the moment `now` (from its last day on), or null if
@@ -113,6 +114,7 @@ export function hasControlCharacter(text: string): boolean {
   // oxlint-disable-next-line no-control-regex
   return /[\u0000-\u001f\u007f]/.test(text);
 }
+export const MIN_CREDIT_UNITS = 1;
 export const MAX_CREDIT_UNITS = 60;
 
 // Units that aren't a course in the plan: a Core or elective class, AP or transfer credit,
@@ -183,8 +185,8 @@ export class DegreePlan {
     } else if (hasControlCharacter(description)) {
       problems.description = 'Remove the tab or line break from the description';
     }
-    if (!Number.isInteger(credit.units) || credit.units < 1 || credit.units > MAX_CREDIT_UNITS) {
-      problems.units = `Units must be a whole number from 1 to ${MAX_CREDIT_UNITS}`;
+    if (!Number.isInteger(credit.units) || credit.units < MIN_CREDIT_UNITS || credit.units > MAX_CREDIT_UNITS) {
+      problems.units = `Units must be a whole number from ${MIN_CREDIT_UNITS} to ${MAX_CREDIT_UNITS}`;
     }
     const code = credit.courseCode;
     if (code != null) {

@@ -122,6 +122,8 @@ function UnlockDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+const HOUR_MS = 60 * 60 * 1000;
+
 // Today's date, checked again when the window comes back into focus and every hour, so a
 // tab left open past the end of a quarter still offers "Confirm results".
 function useToday(): Date {
@@ -129,7 +131,7 @@ function useToday(): Date {
   useEffect(() => {
     const refresh = () => setNow(new Date());
     window.addEventListener('focus', refresh);
-    const timer = setInterval(refresh, 60 * 60 * 1000);
+    const timer = setInterval(refresh, HOUR_MS);
     return () => {
       window.removeEventListener('focus', refresh);
       clearInterval(timer);

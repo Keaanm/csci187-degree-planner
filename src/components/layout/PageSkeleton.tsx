@@ -1,6 +1,13 @@
 import { useLocation } from 'react-router';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { TERMS } from '@/domain/DegreePlan';
+
+// How many placeholder years, requirements and course cards to show: enough to fill the
+// first screen.
+const SKELETON_YEARS = 2;
+const SKELETON_REQUIREMENTS = 5;
+const SKELETON_COURSES = 9;
 
 // The page's shape while its data loads, so nothing jumps when it arrives. It follows the
 // address: the plan, the course list, a course, a shared plan, or the log-in card.
@@ -59,12 +66,12 @@ function PlanSkeleton({ shared = false }: { shared?: boolean }) {
         </Card>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
           <div className="space-y-6">
-            {[0, 1].map((year) => (
+            {Array.from({ length: SKELETON_YEARS }, (_, year) => (
               <div key={year} className="space-y-2">
                 <Skeleton className="h-6 w-20" />
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  {[0, 1, 2].map((q) => (
-                    <Card key={q} className="gap-3 py-3">
+                  {TERMS.map((term) => (
+                    <Card key={term} className="gap-3 py-3">
                       <CardContent className="space-y-2 px-3">
                         <Skeleton className="h-4 w-16" />
                         <Skeleton className="h-12 w-full" />
@@ -82,7 +89,7 @@ function PlanSkeleton({ shared = false }: { shared?: boolean }) {
               <Skeleton className="h-4 w-48" />
             </CardHeader>
             <CardContent className="space-y-4">
-              {[0, 1, 2, 3, 4].map((i) => (
+              {Array.from({ length: SKELETON_REQUIREMENTS }, (_, i) => (
                 <div key={i} className="flex gap-2">
                   <Skeleton className="size-4 rounded-full" />
                   <div className="flex-1 space-y-2">
@@ -108,7 +115,7 @@ function CoursesSkeleton() {
         <Skeleton className="h-9 w-full max-w-md" />
         <Skeleton className="h-4 w-28" />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 9 }, (_, i) => (
+          {Array.from({ length: SKELETON_COURSES }, (_, i) => (
             <Card key={i} className="gap-2">
               <CardHeader className="space-y-2">
                 <Skeleton className="h-5 w-24" />

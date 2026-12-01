@@ -24,7 +24,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { CREDIT_KINDS, CREDIT_KIND_LABELS, MAX_CREDITS } from '@/domain/DegreePlan';
+import { CREDIT_KINDS, CREDIT_KIND_LABELS, MAX_CREDITS, MAX_CREDIT_UNITS, MIN_CREDIT_UNITS } from '@/domain/DegreePlan';
 import type { Credit, CreditKind } from '@/domain/DegreePlan';
 import { usePlan } from '@/state/PlanContext';
 import { useCourses, usePlanRequirements } from '@/api/queries';
@@ -34,6 +34,8 @@ import { useFocusFirstInvalid } from '@/hooks/useFocusFirstInvalid';
 // Credits shown before "Show all": enough to see what's there without pushing the 4-year
 // plan far down the page (a student with their whole University Core has 20 or more).
 const SHOWN_AT_FIRST = 4;
+// A new credit starts at a typical class's units.
+const DEFAULT_CREDIT_UNITS = 4;
 
 // The open plan's requirements that credit can count toward by id: the University Core's.
 function useCoreRequirements() {
@@ -169,7 +171,7 @@ export function CreditDialog({ requirementId = null, onClose }: { requirementId?
   const courses = useCourses();
   const [kind, setKind] = useState<CreditKind>(requirementId === null ? 'ap' : 'core');
   const [description, setDescription] = useState('');
-  const [units, setUnits] = useState('4');
+  const [units, setUnits] = useState(String(DEFAULT_CREDIT_UNITS));
   const [courseCode, setCourseCode] = useState('');
   const [toward, setToward] = useState(requirementId === null ? '' : String(requirementId));
   // Problems show once the student tries to add it, each under its own field.
@@ -220,7 +222,7 @@ export function CreditDialog({ requirementId = null, onClose }: { requirementId?
             <Input value={description} placeholder="AP Calculus BC" onChange={(e) => setDescription(e.target.value)} autoFocus />
           </Field>
           <Field label="Units" error={shown.units}>
-            <Input type="number" min={1} max={60} step={1} value={units} onChange={(e) => setUnits(e.target.value)} />
+            <Input type="number" min={MIN_CREDIT_UNITS} max={MAX_CREDIT_UNITS} step={1} value={units} onChange={(e) => setUnits(e.target.value)} />
           </Field>
           <Field label="Counts as course" hint="Like MATH 11 for AP Calculus AB" error={shown.courseCode}>
             <NativeSelect value={courseCode} onChange={(e) => setCourseCode(e.target.value)}>
