@@ -28,7 +28,7 @@ void verifyAgainstDummy(const std::string& password) {
   verifyPassword(password, dummy);
 }
 
-std::string newSessionToken() {
+std::string newRandomToken() {
   unsigned char bytes[32];
   randombytes_buf(bytes, sizeof bytes);
   char hex[sizeof bytes * 2 + 1];

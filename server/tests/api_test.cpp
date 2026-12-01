@@ -328,13 +328,13 @@ static void testSessions() {
   // An expired session is a 401, even though the token exists.
   {
     int studentId = api.db.findStudentByEmail("ana@scu.edu")->studentId;
-    std::string token = auth::newSessionToken();
+    std::string token = auth::newRandomToken();
     api.db.createSession(token, studentId, -1);
     CHECK(status(api.client.Get("/api/me", {{"Cookie", "session=" + token}})) == 401);
     CHECK(status(api.client.Get("/api/me/plans", {{"Cookie", "session=" + token}})) == 401);
 
     // The cookie is found among other cookies.
-    std::string fresh = auth::newSessionToken();
+    std::string fresh = auth::newRandomToken();
     api.db.createSession(fresh, studentId, 60);
     CHECK(status(api.client.Get("/api/me", {{"Cookie", "theme=dark; session=" + fresh + "; other=1"}})) == 200);
   }

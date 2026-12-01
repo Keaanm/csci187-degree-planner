@@ -73,7 +73,7 @@ void setSessionCookie(httplib::Response& res, const std::string& token, int maxA
 void startSession(Database& db, const httplib::Request& req, httplib::Response& res, int studentId) {
   std::string oldToken = readCookie(req, kCookieName);
   if (!oldToken.empty()) db.deleteSession(oldToken);
-  std::string token = auth::newSessionToken();
+  std::string token = auth::newRandomToken();
   db.createSession(token, studentId, kSessionSeconds);
   setSessionCookie(res, token, kSessionSeconds);
 }
@@ -612,7 +612,7 @@ void registerShareRoutes(httplib::Server& server, Database& db) {
     int studentId;
     if (!currentStudent(db, req, res, studentId)) return;
     int planId = planIdFrom(req);
-    sendJson(res, {{"shareToken", db.sharePlan(studentId, planId, auth::newSessionToken())}});
+    sendJson(res, {{"shareToken", db.sharePlan(studentId, planId, auth::newRandomToken())}});
   }));
 
   // Turns the link off. Also a 204 when the plan wasn't shared.
