@@ -600,67 +600,82 @@ std::optional<int> Database::confirmedThrough(int studentId) {
 void Database::confirmQuarters(int studentId, int planId, int quarter, const Date& today) {
   std::lock_guard<std::mutex> lock(mutex_);
   if (!ownsPlan(studentId, planId)) throw PlanNotFound("Plan not found");
-
-  Statement findYear(db_, "SELECT start_year FROM student WHERE student_id = ?");
-  findYear.bind(1, studentId);
-  if (!findYear.step()) throw PlanNotFound("Plan not found");
-  rules::checkQuarterEnded(findYear.intAt(0), quarter, today);
-
-  // The plan's courses in the quarters being confirmed. Each needs a result.
-  auto rowsOf = [&](int id, const char* quarters) {
-    Statement rows(db_, std::string(R"sql(
-      SELECT c.code, pc.quarter, pc.status FROM plan_course pc
-      JOIN course c ON c.course_id = pc.course_id
-      WHERE pc.plan_id = ? AND pc.quarter )sql") + quarters + " ? ORDER BY pc.quarter, pc.position");
-    rows.bind(1, id).bind(2, quarter);
-    std::vector<PlanRow> result;
-    while (rows.step()) result.push_back({rows.textAt(0), rows.intAt(1), rows.textAt(2)});
-    return result;
-  };
-  std::vector<PlanRow> past = rowsOf(planId, "<=");
+  checkQuarterHasEnded(studentId, quarter, today);
+  std::vector<PlanRow> past = quarterRows(planId, "<=", quarter);
   rules::checkHasResults(past);
+  std::vector<int> others = otherPlansAccepting(studentId, planId, quarter, past);
 
-  // Every other plan gets these quarters in place of its own. Its later quarters stay, so
-  // check that they still follow the retake rule before changing anything.
-  std::vector<int> others;
-  {
-    Statement all(db_, "SELECT plan_id, name FROM degree_plan WHERE student_id = ? AND plan_id <> ? ORDER BY plan_id");
-    all.bind(1, studentId).bind(2, planId);
-    while (all.step()) {
-      std::vector<PlanRow> merged = past;
-      for (auto& row : rowsOf(all.intAt(0), ">")) merged.push_back(row);
-      std::string prefix = "In \"" + all.textAt(1) + "\": ";
-      rules::checkAttempts(merged, prefix);
-      rules::checkNoCourseHasCredit(merged, creditCourses(all.intAt(0)), prefix);
-      others.push_back(all.intAt(0));
-    }
-  }
-
-  std::string lastSaved = nowIso();
   exec("BEGIN");
   try {
-    Statement clear(db_, "DELETE FROM plan_course WHERE plan_id = ? AND quarter <= ?");
-    Statement copy(db_, R"sql(
-      INSERT INTO plan_course (plan_id, course_id, quarter, status, position)
-        SELECT ?, course_id, quarter, status, position FROM plan_course
-        WHERE plan_id = ? AND quarter <= ?)sql");
-    Statement touch(db_, "UPDATE degree_plan SET last_saved = ? WHERE plan_id = ?");
-    for (int other : others) {
-      clear.bind(1, other).bind(2, quarter);
-      clear.run();
-      copy.bind(1, other).bind(2, planId).bind(3, quarter);
-      copy.run();
-      touch.bind(1, lastSaved).bind(2, other);
-      touch.run();
-    }
-    Statement confirm(db_, "UPDATE student SET confirmed_through = ? WHERE student_id = ?");
-    confirm.bind(1, quarter).bind(2, studentId);
-    confirm.run();
+    copyPastInto(others, planId, quarter);
+    saveConfirmedThrough(studentId, quarter);
     exec("COMMIT");
   } catch (...) {
     exec("ROLLBACK");
     throw;
   }
+}
+
+void Database::checkQuarterHasEnded(int studentId, int quarter, const Date& today) {
+  Statement findYear(db_, "SELECT start_year FROM student WHERE student_id = ?");
+  findYear.bind(1, studentId);
+  if (!findYear.step()) throw PlanNotFound("Plan not found");
+  rules::checkQuarterEnded(findYear.intAt(0), quarter, today);
+}
+
+std::vector<PlanRow> Database::quarterRows(int planId, const char* comparison, int quarter) {
+  Statement rows(db_, std::string(R"sql(
+    SELECT c.code, pc.quarter, pc.status FROM plan_course pc
+    JOIN course c ON c.course_id = pc.course_id
+    WHERE pc.plan_id = ? AND pc.quarter )sql") + comparison + " ? ORDER BY pc.quarter, pc.position");
+  rows.bind(1, planId).bind(2, quarter);
+  std::vector<PlanRow> result;
+  while (rows.step()) result.push_back({rows.textAt(0), rows.intAt(1), rows.textAt(2)});
+  return result;
+}
+
+// Every other plan gets the confirmed quarters in place of its own, and keeps its later
+// ones, so those must still follow the rules alongside the new past. Checked for every plan
+// before any is changed.
+std::vector<int> Database::otherPlansAccepting(int studentId, int planId, int quarter,
+                                               const std::vector<PlanRow>& past) {
+  std::vector<int> others;
+  Statement all(db_, "SELECT plan_id, name FROM degree_plan WHERE student_id = ? AND plan_id <> ? ORDER BY plan_id");
+  all.bind(1, studentId).bind(2, planId);
+  while (all.step()) {
+    int other = all.intAt(0);
+    std::vector<PlanRow> merged = past;
+    for (auto& row : quarterRows(other, ">", quarter)) merged.push_back(row);
+    std::string prefix = "In \"" + all.textAt(1) + "\": ";
+    rules::checkAttempts(merged, prefix);
+    rules::checkNoCourseHasCredit(merged, creditCourses(other), prefix);
+    others.push_back(other);
+  }
+  return others;
+}
+
+void Database::copyPastInto(const std::vector<int>& others, int planId, int quarter) {
+  std::string lastSaved = nowIso();
+  Statement clear(db_, "DELETE FROM plan_course WHERE plan_id = ? AND quarter <= ?");
+  Statement copy(db_, R"sql(
+    INSERT INTO plan_course (plan_id, course_id, quarter, status, position)
+      SELECT ?, course_id, quarter, status, position FROM plan_course
+      WHERE plan_id = ? AND quarter <= ?)sql");
+  Statement touch(db_, "UPDATE degree_plan SET last_saved = ? WHERE plan_id = ?");
+  for (int other : others) {
+    clear.bind(1, other).bind(2, quarter);
+    clear.run();
+    copy.bind(1, other).bind(2, planId).bind(3, quarter);
+    copy.run();
+    touch.bind(1, lastSaved).bind(2, other);
+    touch.run();
+  }
+}
+
+void Database::saveConfirmedThrough(int studentId, int quarter) {
+  Statement confirm(db_, "UPDATE student SET confirmed_through = ? WHERE student_id = ?");
+  confirm.bind(1, quarter).bind(2, studentId);
+  confirm.run();
 }
 
 void Database::clearConfirmedQuarters(int studentId) {

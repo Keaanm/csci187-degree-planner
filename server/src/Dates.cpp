@@ -56,8 +56,8 @@ Date santaClaraDate(std::time_t now) {
 }
 
 Date quarterEnd(int startYear, int quarter) {
-  int fallYear = startYear + quarter / 3;
-  switch (quarter % 3) {
+  int fallYear = startYear + quarter / kQuartersPerYear;
+  switch (quarter % kQuartersPerYear) {
     case 0: return {fallYear, 12, 15};
     case 1: return {fallYear + 1, 3, 25};
     default: return {fallYear + 1, 6, 15};

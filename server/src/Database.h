@@ -155,6 +155,19 @@ class Database {
   void checkConfirmedQuarters(int studentId, int planId, const std::vector<PlanRow>& rows);
   void checkEmphasis(std::optional<int> programId);
 
+  // confirmQuarters()'s steps.
+  // Throws RuleViolation if `quarter` hasn't ended by `today` for this student.
+  void checkQuarterHasEnded(int studentId, int quarter, const Date& today);
+  // planId's courses in the quarters before or through `quarter` ("<=") or after it (">"),
+  // in plan order.
+  std::vector<PlanRow> quarterRows(int planId, const char* comparison, int quarter);
+  // The student's other plans, after checking each can take `past` in place of its own
+  // quarters through `quarter`.
+  std::vector<int> otherPlansAccepting(int studentId, int planId, int quarter, const std::vector<PlanRow>& past);
+  // Replaces each of others' quarters through `quarter` with planId's.
+  void copyPastInto(const std::vector<int>& others, int planId, int quarter);
+  void saveConfirmedThrough(int studentId, int quarter);
+
   // seed()'s steps, each inside its transaction. Return name -> id maps for the later steps.
   std::map<std::string, int> seedCourses(const nlohmann::json& courseData);
   void seedPrerequisites(const nlohmann::json& courseData, const std::map<std::string, int>& courseIds);

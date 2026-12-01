@@ -24,8 +24,8 @@ std::set<std::string> coursesIn(const std::vector<PlanRow>& rows, int quarter) {
 }  // namespace
 
 std::string quarterLabel(int quarter) {
-  static const char* terms[] = {"Fall", "Winter", "Spring"};
-  return "Year " + std::to_string(quarter / 3 + 1) + " " + terms[quarter % 3];
+  static const char* terms[kQuartersPerYear] = {"Fall", "Winter", "Spring"};
+  return "Year " + std::to_string(quarter / kQuartersPerYear + 1) + " " + terms[quarter % kQuartersPerYear];
 }
 
 void checkCanAddPlan(int planCount) {
