@@ -1,13 +1,13 @@
 import { useParams } from 'react-router';
-import BackLink from '@/components/BackLink';
-import CourseLink from '@/components/CourseLink';
-import StatusBadge from '@/components/StatusBadge';
-import PrerequisiteGraph from '@/components/PrerequisiteGraph';
+import BackLink from '@/components/layout/BackLink';
+import CourseLink from '@/components/courses/CourseLink';
+import StatusBadge from '@/components/plan/StatusBadge';
+import PrerequisiteGraph from '@/components/courses/PrerequisiteGraph';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { quarterLabel } from '@/DegreePlan';
-import { usePlan } from '@/PlanContext';
-import { useCatalog } from '@/queries';
+import { quarterLabel } from '@/domain/DegreePlan';
+import { usePlan } from '@/state/PlanContext';
+import { useCatalog } from '@/api/queries';
 
 export default function CoursePage() {
   const { code = '' } = useParams();

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import AuthCard from '@/components/AuthCard';
-import Field from '@/components/Field';
+import AuthCard from '@/components/auth/AuthCard';
+import Field from '@/components/auth/Field';
 import { Input } from '@/components/ui/input';
-import { useLogIn, useSessionEnd } from '@/queries';
+import { useLogIn, useSessionEnd } from '@/api/queries';
 
 export default function LogInPage() {
   const [email, setEmail] = useState('');

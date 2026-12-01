@@ -1,0 +1,141 @@
+import { useState } from 'react';
+import { Circle, CircleCheck, CircleX, TriangleAlert, X } from 'lucide-react';
+import AddToPlan from '@/components/plan/AddToPlan';
+import CourseLink from '@/components/courses/CourseLink';
+import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import type { Course } from '@/domain/Course';
+import { quarterLabel } from '@/domain/DegreePlan';
+import type { CourseStatus, PrerequisiteWarning } from '@/domain/DegreePlan';
+import { usePlan } from '@/state/PlanContext';
+import { TOUCH_TARGET } from '@/lib/touchTarget';
+
+const LABEL: Record<CourseStatus, string> = { planned: 'Planned', completed: 'Completed', failed: 'Failed' };
+
+// `locked` is for a confirmed quarter: its results change with "Change results" instead.
+export default function PlannedCourse({ course, quarter, warning, locked = false }: {
+  course: Course;
+  quarter: number;
+  warning?: PrerequisiteWarning;
+  locked?: boolean;
+}) {
+  const { plan, changePlan } = usePlan();
+  const status = plan.statusIn(quarter, course.code);
+  // A failed attempt that was retaken later stays failed, so the plan follows the retake rule.
+  const retake = plan.attempts(course.code).find((a) => a.quarter > quarter);
+  const failed = status === 'failed';
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const remove = () => {
+    changePlan(plan.removeCourse(quarter, course.code));
+    // The course (and its remove button) is gone, so focus moves to the quarter's "Add course"
+    // instead of falling back to the top of the page, once React has removed it.
+    const addLabel = `Add a course to ${quarterLabel(quarter)}`;
+    setTimeout(() => document.querySelector<HTMLElement>(`[aria-label="${addLabel}"]`)?.focus());
+  };
+
+  return (
+    <li className="flex items-start gap-2 rounded-md border p-2 text-sm">
+      {/* Not modal, so the plan behind it doesn't jump while it's open. */}
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger
+          className={`${TOUCH_TARGET} mt-0.5 shrink-0 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed`}
+          aria-label={`${course.code} status: ${LABEL[status]}`}
+          title={
+            retake
+              ? `Failed. Retaken in ${quarterLabel(retake.quarter)}.`
+              : locked
+                ? `${LABEL[status]}. Confirmed; use “Change results” to change it.`
+                : `${LABEL[status]}. Click to change.`
+          }
+          disabled={!!retake || locked}
+        >
+          {status === 'completed' && <CircleCheck className="size-4 text-green-600" />}
+          {status === 'failed' && <CircleX className="size-4 text-destructive" />}
+          {status === 'planned' && <Circle className="size-4 text-muted-foreground hover:text-foreground" />}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuLabel>{course.code}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={status}
+            onValueChange={(next) => changePlan(plan.setStatus(quarter, course.code, next as CourseStatus))}
+          >
+            {(['planned', 'completed', 'failed'] as const).map((s) => (
+              <DropdownMenuRadioItem key={s} value={s}>
+                {LABEL[s]}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <div className="min-w-0 flex-1">
+        <CourseLink code={course.code} /> <span className="text-xs text-muted-foreground">{course.units}u</span>
+        <div className={`truncate text-xs text-muted-foreground ${failed ? 'line-through' : ''}`} title={course.title}>
+          {course.title}
+        </div>
+        {failed && (
+          <div className="mt-1 flex items-center gap-1 text-xs text-destructive">
+            {retake ? (
+              `Failed, retaken in ${quarterLabel(retake.quarter)}`
+            ) : (
+              <>
+                Failed
+                <AddToPlan code={course.code} after={quarter} />
+              </>
+            )}
+          </div>
+        )}
+        {warning && (
+          <p className="mt-1 flex gap-1 text-xs text-amber-700 dark:text-amber-500">
+            <TriangleAlert className="size-3.5 shrink-0" />
+            Take {warning.missing.map((group) => group.join(' or ')).join(', and ')} in an earlier quarter first
+          </p>
+        )}
+      </div>
+      {!locked && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className={`${TOUCH_TARGET} size-5`}
+          // A planned course is quick to add back, but a result isn't, so that asks first.
+          onClick={() => (status === 'planned' ? remove() : setConfirmingRemove(true))}
+          aria-label={`Remove ${course.code} from ${quarterLabel(quarter)}`}
+        >
+          <X />
+        </Button>
+      )}
+      <AlertDialog open={confirmingRemove} onOpenChange={setConfirmingRemove}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Remove {course.code} from {quarterLabel(quarter)}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>It's marked {status}. Removing it clears that too.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={remove}>
+              Remove course
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </li>
+  );
+}

@@ -19,7 +19,7 @@ json readJsonFile(const std::string& path) {
   return json::parse(in);
 }
 
-// Same limit and quarter names as the frontend (src/DegreePlan.ts).
+// Same limit and quarter names as the frontend (src/domain/DegreePlan.ts).
 constexpr int kMaxUnitsPerQuarter = 18;
 
 // Plenty for "what if" plans; stops someone filling the database with them.

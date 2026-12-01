@@ -3,13 +3,13 @@ import type { ReactNode } from 'react';
 import { QueryErrorResetBoundary } from '@tanstack/react-query';
 import { ErrorBoundary } from 'react-error-boundary';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router';
-import type { Student } from '@/api';
-import AccountMenu from '@/components/AccountMenu';
-import LoadError from '@/components/LoadError';
-import Logo from '@/components/Logo';
-import NavItem from '@/components/NavItem';
-import PageSkeleton from '@/components/PageSkeleton';
-import PlansProvider from '@/components/PlansProvider';
+import type { Student } from '@/api/client';
+import AccountMenu from '@/components/layout/AccountMenu';
+import LoadError from '@/components/layout/LoadError';
+import Logo from '@/components/layout/Logo';
+import NavItem from '@/components/layout/NavItem';
+import PageSkeleton from '@/components/layout/PageSkeleton';
+import PlansProvider from '@/state/PlansProvider';
 import CoursePage from '@/pages/CoursePage';
 import CoursesPage from '@/pages/CoursesPage';
 import LogInPage from '@/pages/LogInPage';
@@ -17,7 +17,7 @@ import PlanPage from '@/pages/PlanPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import SharedPlanPage, { NotShared } from '@/pages/SharedPlanPage';
 import SignUpPage from '@/pages/SignUpPage';
-import { useMe, useSessionEnd } from '@/queries';
+import { useMe, useSessionEnd } from '@/api/queries';
 
 export default function App() {
   return (

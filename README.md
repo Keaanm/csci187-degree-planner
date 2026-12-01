@@ -101,7 +101,7 @@ A second plan, "Study abroad, Fall 2026", leaves that quarter free for a quarter
 | --- | --- |
 | README: long, dense paragraphs; key details hard to find | Short sections, tables and lists, with every deliverable linked from [Documentation](#documentation) |
 | Units "out of 175" assumed University Core credit that wasn't built yet | The Core and other credit are built now, so 175 is the real total (specs F137, F155, F178) |
-| The 18-unit error stayed after removing a course | Removing a course clears it (tested in `tests/planPage.test.tsx`) |
+| The 18-unit error stayed after removing a course | Removing a course clears it (tested in `tests/ui/planPage.test.tsx`) |
 | "Save plan" sat in the top bar and looked like it applied to every page | The plan saves itself; its status sits next to the plan's name (specs F53, F60) |
 | Requirements weren't visible while filling in the plan | The requirements panel sits beside the plan and stays in view while the plan scrolls |
 | Students don't always pass, so don't mark a year completed by date alone | Once a quarter ends, the student confirms what they passed; they can retake a failed course (specs F102, F114) |
@@ -115,7 +115,7 @@ A second plan, "Study abroad, Fall 2026", leaves that quarter free for a quarter
 
 ![CRC diagram](docs/crc-diagram-v6.png)
 
-The CRC diagram ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fcrc-diagram-v6.drawio)) shows the domain classes, their responsibilities and what each one knows. In the code, `DegreePlan`, `Catalog`, `DegreeRequirement` and `Course` are classes in `src/`. PlannedCourse and OtherCredit are `Attempt` and `Credit` in `src/DegreePlan.ts`, and Student and Program come from the backend (`src/api.ts`).
+The CRC diagram ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fcrc-diagram-v6.drawio)) shows the domain classes, their responsibilities and what each one knows. In the code, `DegreePlan`, `Catalog`, `DegreeRequirement` and `Course` are classes in `src/domain/`. PlannedCourse and OtherCredit are `Attempt` and `Credit` in `src/domain/DegreePlan.ts`, and Student and Program come from the backend (`src/api/client.ts`).
 
 ![ER diagram](docs/er-diagram-v4.png)
 
@@ -127,15 +127,17 @@ The `.drawio` files in `docs/` are the sources; we export the PNGs from them. Ea
 
 | Path | Contents |
 | --- | --- |
-| `src/DegreePlan.ts`, `src/Catalog.ts`, `src/DegreeRequirement.ts`, `src/Course.ts` | Domain logic in plain TypeScript, kept apart from React so we can unit test it. `Catalog` holds the courses and requirements and does the course lookups |
-| `src/api.ts` | The only file that calls the backend |
-| `src/queries.ts` | TanStack Query hooks around `api.ts` |
-| `src/pages/`, `src/components/` | Pages and components, one per file. `src/components/ui/` holds the shadcn/ui components |
+| `src/domain/` | Domain logic in plain TypeScript, kept apart from React so we can unit test it: the CRC diagram's classes (`DegreePlan`, `Catalog`, `DegreeRequirement`, `Course`), the prerequisite graph, and graduation and plan-name rules. `Catalog` holds the courses and requirements and does the course lookups |
+| `src/api/` | `client.ts` is the only file that calls the backend; `queries.ts` wraps it in TanStack Query hooks |
+| `src/state/` | React contexts for the open plan (`PlanProvider`, which autosaves) and the student's list of plans (`PlansProvider`) |
+| `src/pages/` | One file per route |
+| `src/components/` | UI components, one per file, in a folder per feature: `plan/` (quarters and courses), `plans/` (making, switching, sharing plans), `requirements/`, `credits/`, `courses/`, `auth/` and `layout/` (header, menus, loading and error states). `ui/` holds the shadcn/ui components |
+| `src/hooks/`, `src/lib/` | Shared React hooks and small helpers |
 | `src/App.tsx` | Routes: `/login` and `/signup` (the only pages when logged out), `/` (the plan and progress), `/courses` (course lookup), `/courses/:code` (one course), and `/shared/:token` (a shared plan, read-only, with no login) |
 | `src/data/` | Preloaded course and requirement data (see [Course data](#course-data)) |
 | `server/src/` | C++ backend. `Database.cpp` seeds and queries the SQLite tables, `DatabaseSchema.cpp` creates them and migrates older databases, `Dates.cpp` has the quarter and Santa Clara date maths, `Routes.cpp` has the HTTP routes, `Auth.cpp` hashes passwords and makes session tokens, `main.cpp` starts the server |
 | `server/tests/api_test.cpp` | One named test per route or feature, each with its own server and in-memory database; also the migrations. `ctest` runs each test on its own, or `api_test <testName>` runs one |
-| `tests/` | Frontend unit tests. Files ending in `.test.ts` or `.test.tsx` run automatically, and `npm run build` type-checks them along with `src/`. `tests/fakeBackend.ts` stands in for the API |
+| `tests/` | Frontend unit tests. Files ending in `.test.ts` or `.test.tsx` run automatically, and `npm run build` type-checks them along with `src/`. Tests are grouped into `domain/` (the plain TypeScript classes), `api/` (the backend client) and `ui/` (pages and components rendered with Testing Library); `helpers/fakeBackend.ts` stands in for the API |
 | `scripts/demo-account.mjs` | Makes the demo student (`npm run demo`) |
 | `docs/` | The final project's documents and diagrams (see [Documentation](#documentation)) |
 | `.github/workflows/ci.yml` | CI: builds and tests the frontend and the backend on every push and pull request |

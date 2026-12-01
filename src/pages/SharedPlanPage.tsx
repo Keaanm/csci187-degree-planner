@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react';
 import { useParams } from 'react-router';
-import type { SharedPlan as SharedPlanData } from '@/api';
+import type { SharedPlan as SharedPlanData } from '@/api/client';
 import { Circle, CircleCheck, CircleDashed, CircleX } from 'lucide-react';
 import { cn } from 'cn';
-import GraduationStatus from '@/components/GraduationStatus';
-import { afterGraduationText, graduationQuarter } from '@/components/graduation';
-import Logo from '@/components/Logo';
+import GraduationStatus from '@/components/plan/GraduationStatus';
+import { afterGraduationText, graduationQuarter } from '@/domain/graduation';
+import Logo from '@/components/layout/Logo';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { CREDIT_KIND_LABELS, TERMS, YEARS, calendarTerm } from '@/DegreePlan';
-import type { CourseStatus } from '@/DegreePlan';
-import { requirementsFor, usePrograms, useRequirements, useSharedPlan } from '@/queries';
+import { CREDIT_KIND_LABELS, TERMS, YEARS, calendarTerm } from '@/domain/DegreePlan';
+import type { CourseStatus } from '@/domain/DegreePlan';
+import { requirementsFor, usePrograms, useRequirements, useSharedPlan } from '@/api/queries';
 
 const STATUS: Record<CourseStatus, { label: string; icon: ReactNode }> = {
   planned: { label: 'Planned', icon: <Circle className="size-3.5 shrink-0 text-muted-foreground" /> },

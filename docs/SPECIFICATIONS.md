@@ -370,15 +370,15 @@ Each of these names the requirements it serves and how it is checked: an automat
 
 ### Usability
 
-- **N1.** Saving takes 0 clicks: the plan saves itself, and the page has no Save button (F53). (requirement 8; tested in tests/saving.test.tsx: "has no save button", "saves the whole plan, with completed courses, shortly after an edit")
-- **N2.** Closing the tab with unsaved changes asks first, so edits are never lost without a warning (F58). (requirement 8; tested in tests/saving.test.tsx: "asks before closing the tab while there are unsaved changes")
-- **N3.** Deleting a plan asks first, and "Keep it" deletes nothing (F198). (requirement 31; tested in tests/planSwitcher.test.tsx: "asks before deleting, then opens the oldest plan left")
-- **N4.** Removing a completed or failed course asks first, and "Keep it" keeps it (F50). (requirements 6, 14, 15; tested in tests/planPage.test.tsx: "asks before removing a %s course, since its result goes too")
-- **N5.** Removing a credit asks first, and "Keep it" keeps it (F144). (requirement 19; tested in tests/creditsPage.test.tsx: "adds a credit for a Core area, counts it, saves it, and removes it")
-- **N6.** Turning off a shared link asks first, and the link can be kept on (F218). (requirement 33; tested in tests/sharing.test.tsx: "asks before turning the link off, and can keep it on")
-- **N7.** Unlocking past quarters asks first, and "Keep them locked" changes nothing (F134). (requirement 18; tested in tests/finishedQuarters.test.tsx: "unlocks past quarters after asking, so a missed course can be added, then confirmed again")
-- **N8.** Logging out while changes are saving asks first (F24). (requirement 3; tested in tests/accounts.test.tsx: "asks before logging out while changes are saving, then logs out once they save")
-- **N24.** An unknown address says "Page not found" and is 1 click from the student's plan, with "Go to My Plan". (requirement 8; tested in tests/routes.test.tsx: "says the page was not found, with a link back to My Plan")
+- **N1.** Saving takes 0 clicks: the plan saves itself, and the page has no Save button (F53). (requirement 8; tested in tests/ui/saving.test.tsx: "has no save button", "saves the whole plan, with completed courses, shortly after an edit")
+- **N2.** Closing the tab with unsaved changes asks first, so edits are never lost without a warning (F58). (requirement 8; tested in tests/ui/saving.test.tsx: "asks before closing the tab while there are unsaved changes")
+- **N3.** Deleting a plan asks first, and "Keep it" deletes nothing (F198). (requirement 31; tested in tests/ui/planSwitcher.test.tsx: "asks before deleting, then opens the oldest plan left")
+- **N4.** Removing a completed or failed course asks first, and "Keep it" keeps it (F50). (requirements 6, 14, 15; tested in tests/ui/planPage.test.tsx: "asks before removing a %s course, since its result goes too")
+- **N5.** Removing a credit asks first, and "Keep it" keeps it (F144). (requirement 19; tested in tests/ui/creditsPage.test.tsx: "adds a credit for a Core area, counts it, saves it, and removes it")
+- **N6.** Turning off a shared link asks first, and the link can be kept on (F218). (requirement 33; tested in tests/ui/sharing.test.tsx: "asks before turning the link off, and can keep it on")
+- **N7.** Unlocking past quarters asks first, and "Keep them locked" changes nothing (F134). (requirement 18; tested in tests/ui/finishedQuarters.test.tsx: "unlocks past quarters after asking, so a missed course can be added, then confirmed again")
+- **N8.** Logging out while changes are saving asks first (F24). (requirement 3; tested in tests/ui/accounts.test.tsx: "asks before logging out while changes are saving, then logs out once they save")
+- **N24.** An unknown address says "Page not found" and is 1 click from the student's plan, with "Go to My Plan". (requirement 8; tested in tests/ui/routes.test.tsx: "says the page was not found, with a link back to My Plan")
 - **N25.** A student can add a course to a quarter in 2 clicks or less: the quarter's "Add a course to <quarter>" button, then the course. Typing a search is optional. (requirement 5; checked in the usability tests, tasks 2 and 6)
 - **N26.** A student can add a course listed under a requirement in 2 clicks or less: the course's "Add <code> to the plan" button, then the quarter. (requirements 5, 23; checked in the usability tests, task 6)
 - **N27.** A student can mark a course completed or failed in 2 clicks or less: the course's status button, then "Completed" or "Failed". (requirements 14, 15; checked in the usability tests, task 2)
@@ -388,7 +388,7 @@ Each of these names the requirements it serves and how it is checked: an automat
 
 ### Reliability
 
-- **N9.** A failed save never loses the student's edits (F62). (requirement 8; tested in tests/saving.test.tsx: "keeps the edits, shows the server's message, and doesn't retry in a loop when saving fails")
+- **N9.** A failed save never loses the student's edits (F62). (requirement 8; tested in tests/ui/saving.test.tsx: "keeps the edits, shows the server's message, and doesn't retry in a loop when saving fails")
 - **N10.** An account, its session, its plan, its other credit and its share link are all still there after the server restarts. (requirements 2, 8; tested in server/tests/api_test.cpp: testPersistence)
 
 ### Security
@@ -405,7 +405,7 @@ Each of these names the requirements it serves and how it is checked: an automat
 
 ### Accessibility
 
-- **N20.** When a sign-up or login form has a problem, focus moves to the first field with a problem (F13). (requirements 1, 2; tested in tests/accounts.test.tsx: "moves focus to the first field with a problem")
-- **N21.** After a course is removed, keyboard focus stays in that quarter, on its "Add a course to <quarter>" button (F52). (requirement 6; tested in tests/planPage.test.tsx: "removes a planned course straight away")
-- **N22.** Each course's status button has a name that includes the course and its status, for example "CHEM 11 status: Completed". (requirements 14, 15; tested in tests/retakesPage.test.tsx: "sets a course planned, completed or failed from its status menu")
-- **N23.** Each course's remove button has a name that includes the course and quarter, for example "Remove CSCI 10 from Year 1 Fall". (requirement 6; tested in tests/planPage.test.tsx: "removes a planned course straight away")
+- **N20.** When a sign-up or login form has a problem, focus moves to the first field with a problem (F13). (requirements 1, 2; tested in tests/ui/accounts.test.tsx: "moves focus to the first field with a problem")
+- **N21.** After a course is removed, keyboard focus stays in that quarter, on its "Add a course to <quarter>" button (F52). (requirement 6; tested in tests/ui/planPage.test.tsx: "removes a planned course straight away")
+- **N22.** Each course's status button has a name that includes the course and its status, for example "CHEM 11 status: Completed". (requirements 14, 15; tested in tests/ui/retakesPage.test.tsx: "sets a course planned, completed or failed from its status menu")
+- **N23.** Each course's remove button has a name that includes the course and quarter, for example "Remove CSCI 10 from Year 1 Fall". (requirement 6; tested in tests/ui/planPage.test.tsx: "removes a planned course straight away")

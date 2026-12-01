@@ -1,9 +1,9 @@
 import { Link, useLocation, useSearchParams } from 'react-router';
-import StatusBadge from '@/components/StatusBadge';
+import StatusBadge from '@/components/plan/StatusBadge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { usePlan } from '@/PlanContext';
-import { useCatalog } from '@/queries';
+import { usePlan } from '@/state/PlanContext';
+import { useCatalog } from '@/api/queries';
 
 export default function CoursesPage() {
   const catalog = useCatalog();

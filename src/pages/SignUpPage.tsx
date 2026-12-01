@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import AuthCard from '@/components/AuthCard';
-import Field from '@/components/Field';
+import AuthCard from '@/components/auth/AuthCard';
+import Field from '@/components/auth/Field';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { useSignUp } from '@/queries';
+import { useSignUp } from '@/api/queries';
 
 // Fall quarters a student could have started in: the coming fall, for incoming students,
 // and the 8 before it. Fall starts in September, so until then the coming fall is this

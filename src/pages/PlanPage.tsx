@@ -1,10 +1,10 @@
-import OtherCredit from '@/components/OtherCredit';
-import PlanSummary from '@/components/PlanSummary';
-import PlanSwitcher from '@/components/PlanSwitcher';
-import RequirementsPanel from '@/components/RequirementsPanel';
-import SaveStatus from '@/components/SaveStatus';
-import YearRow from '@/components/YearRow';
-import { YEARS } from '@/DegreePlan';
+import OtherCredit from '@/components/credits/OtherCredit';
+import PlanSummary from '@/components/plan/PlanSummary';
+import PlanSwitcher from '@/components/plans/PlanSwitcher';
+import RequirementsPanel from '@/components/requirements/RequirementsPanel';
+import SaveStatus from '@/components/plan/SaveStatus';
+import YearRow from '@/components/plan/YearRow';
+import { YEARS } from '@/domain/DegreePlan';
 
 export default function PlanPage() {
   return (
