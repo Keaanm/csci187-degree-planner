@@ -2,7 +2,7 @@
 
 CSCI 187 Group 6: Darren Hu, Keaan Mirchandani, William Tran-Nguyen
 
-The frontend (`src/api.ts`) calls these routes. The backend runs on **port 3001**. In development, Vite forwards every `/api/...` request to `http://localhost:3001`, so the frontend uses plain `/api/...` URLs.
+The frontend (`src/api/client.ts`) calls these routes. The backend runs on **port 3001**. In development, Vite forwards every `/api/...` request to `http://localhost:3001`, so the frontend uses plain `/api/...` URLs.
 
 All bodies are JSON. Errors have the body `{ "error": "<message>" }`, with one of these status codes:
 
