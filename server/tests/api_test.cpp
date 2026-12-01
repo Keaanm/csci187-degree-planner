@@ -4,6 +4,7 @@
 // Run with no arguments for every test, or with one test's name (as ctest does) for just it.
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <filesystem>
 #include <iostream>
 #include <memory>
@@ -1096,6 +1097,9 @@ static void testConfirmRejectsBadBodies() {
 // into "Abroad", which keeps its own later courses. The main plan is unchanged.
 static void testConfirmCopiesPastQuarters() {
   QuinnWithTwoPlans setup;
+  // lastSaved has millisecond precision, and on a fast machine this confirm can land in the
+  // same millisecond as the setup's last save, which would hide the change checked below.
+  std::this_thread::sleep_for(std::chrono::milliseconds(2));
   auto confirmed = patchMe(*setup.quinn, {{"confirmedThrough", 1}, {"planId", setup.mainId}});
   CHECK(status(confirmed) == 200);
   CHECK(body(confirmed) == json({{"email", "quinn@scu.edu"}, {"startYear", 2024}, {"confirmedThrough", 1}}));
