@@ -45,7 +45,8 @@ add_library(planner_core
   src/Database.cpp
   src/DatabaseSchema.cpp
   src/Dates.cpp
-  src/Routes.cpp)
+  src/Routes.cpp
+  src/Validation.cpp)
 target_include_directories(planner_core PUBLIC src ${sqlite_SOURCE_DIR})
 target_link_libraries(planner_core PUBLIC httplib::httplib nlohmann_json::nlohmann_json SQLite3 sodium)
 # Seed data shared with the frontend.
