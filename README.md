@@ -148,8 +148,8 @@ The `.drawio` files in `docs/` are the sources; we export the PNGs from them. Ea
 | `src/domain/` | Domain logic in plain TypeScript, kept apart from React so we can unit test it: the CRC diagram's classes (`DegreePlan`, `Catalog`, `DegreeRequirement`, `Course`), the prerequisite graph, and graduation and plan-name rules. `Catalog` holds the courses and requirements and does the course lookups |
 | `src/api/` | `client.ts` is the only file that calls the backend; `queries.ts` wraps it in TanStack Query hooks |
 | `src/state/` | React contexts for the open plan (`PlanProvider`, which autosaves) and the student's list of plans (`PlansProvider`) |
-| `src/pages/` | One file per route |
-| `src/components/` | UI components, one per file, in a folder per feature: `plan/` (quarters and courses), `plans/` (making, switching, sharing plans), `requirements/`, `credits/`, `courses/`, `auth/` and `layout/` (header, menus, loading and error states). `ui/` holds the shadcn/ui components |
+| `src/pages/` | One file per route, following the same rule |
+| `src/components/` | UI components in a folder per feature: `plan/` (quarters and courses), `plans/` (making, switching, sharing plans), `requirements/`, `credits/`, `courses/`, `auth/` and `layout/` (header, menus, error states, and `skeletons/` for loading). Each file's default export is one component named after the file; small parts used only by it stay in the same file. A few files also export a close variant, such as `SharedGraduationStatus`. The one exception is `plan/PlanGrid.tsx`, which has no main component: it holds the year and quarter grid pieces that the plan page and the shared page both use. `ui/` holds the shadcn/ui components |
 | `src/hooks/`, `src/lib/` | Shared React hooks and small helpers |
 | `src/App.tsx` | Routes: `/login` and `/signup` (the only pages when logged out), `/` (the plan and progress), `/courses` (course lookup), `/courses/:code` (one course), and `/shared/:token` (a shared plan, read-only, with no login) |
 | `src/data/` | Preloaded course and requirement data (see [Course data](#course-data)) |
