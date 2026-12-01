@@ -98,7 +98,6 @@ function SharedPlan({ plan, name, programId, startYear, lastSaved }: SharedPlanD
   );
 }
 
-// One year: its heading, and a card for each quarter.
 function Year({ plan, year, afterGraduation }: {
   plan: DegreePlan;
   year: number;
@@ -185,7 +184,6 @@ function Credits({ credits }: { credits: readonly Credit[] }) {
   );
 }
 
-// Every requirement in one list, each with its state.
 function Requirements({ progress }: { progress: RequirementProgress[] }) {
   return (
     <Card className="gap-3">

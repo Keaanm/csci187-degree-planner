@@ -2,7 +2,6 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import HeaderSkeleton from '@/components/layout/skeletons/HeaderSkeleton';
 
-// One course's page while it loads.
 export default function CourseSkeleton() {
   return (
     <>

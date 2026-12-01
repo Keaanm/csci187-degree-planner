@@ -20,7 +20,6 @@ export function YearDetail({ children }: { children: ReactNode }) {
   return <span className="ml-auto text-sm font-normal text-muted-foreground">{children}</span>;
 }
 
-// A year's quarters, side by side on wider screens.
 export function QuarterGrid({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">{children}</div>;
 }

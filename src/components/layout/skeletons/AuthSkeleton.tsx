@@ -1,7 +1,6 @@
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 
-// The log-in and sign-up card while it loads.
 export default function AuthSkeleton() {
   return (
     <div className="mx-auto flex min-h-svh max-w-sm flex-col justify-center gap-6 px-4 py-10">

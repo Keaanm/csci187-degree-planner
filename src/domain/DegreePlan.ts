@@ -220,12 +220,10 @@ export class DegreePlan {
     return new DegreePlan(this.offered, this.quarters, this.statuses, [...this.credits, added]);
   }
 
-  // The credit that stands in for the course, if any.
   creditFor(code: string): Credit | undefined {
     return this.credits.find((c) => c.courseCode === code);
   }
 
-  // Removes the credit at that position in `credits`.
   removeCredit(index: number): DegreePlan {
     return new DegreePlan(this.offered, this.quarters, this.statuses, this.credits.filter((_, i) => i !== index));
   }

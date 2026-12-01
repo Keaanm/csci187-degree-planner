@@ -23,7 +23,6 @@ void sendError(httplib::Response& res, int status, const std::string& message) {
   sendJson(res, {{"error", message}}, status);
 }
 
-// How long a login lasts: 30 days.
 constexpr int kSessionSeconds = 30 * 24 * 60 * 60;
 constexpr const char* kCookieName = "session";
 
@@ -354,7 +353,6 @@ void registerCatalogRoutes(httplib::Server& server, Database& db) {
   });
 }
 
-// Sign-up, login and logout.
 void registerAuthRoutes(httplib::Server& server, Database& db) {
   // Creates an account and logs it in.
   server.Post("/api/signup", [&db](const httplib::Request& req, httplib::Response& res) {
@@ -459,7 +457,6 @@ void registerMeRoutes(httplib::Server& server, Database& db) {
   });
 }
 
-// Several plans: list, create, rename, delete, load and save (courses and credits).
 // Every route needs a login. A plan id that isn't one of the student's plans is a 404,
 // so a student can't find out which plan ids exist.
 void registerPlanRoutes(httplib::Server& server, Database& db) {
@@ -527,7 +524,6 @@ void registerPlanRoutes(httplib::Server& server, Database& db) {
     }
   });
 
-  // Load and save one plan.
   server.Get(R"(/api/me/plans/(\d+))", [&db](const httplib::Request& req, httplib::Response& res) {
     int studentId;
     if (!currentStudent(db, req, res, studentId)) return;
@@ -557,7 +553,6 @@ void registerPlanRoutes(httplib::Server& server, Database& db) {
   });
 }
 
-// A plan's read-only share link.
 void registerShareRoutes(httplib::Server& server, Database& db) {
   // Turns on the plan's read-only link. Sharing again returns the same token. It has no body,
   // so unlike the other POSTs it doesn't need a JSON Content-Type (logout doesn't either).

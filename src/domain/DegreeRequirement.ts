@@ -34,7 +34,7 @@ export class DegreeRequirement {
     return this.courses.length === 0;
   }
 
-  // How many more of the listed courses are needed. Each credit toward it counts as one.
+  // Each credit toward it counts as one of the listed courses.
   stillNeeded(codes: Iterable<string>, credits = 0): number {
     const have = new Set(codes);
     const taken = this.courses.filter((c) => have.has(c)).length;

@@ -26,9 +26,9 @@ import { usePlans } from '@/state/PlansContext';
 import { useConfirmedThrough, useMe, useUnlockQuarters } from '@/api/queries';
 import { useConfirmResults } from '@/hooks/useConfirmResults';
 
-// Finished quarters, shown in the plan's summary: once quarters have ended, asks the student which courses in them they
-// passed. Confirming saves the results, copies those quarters into every plan, and locks
-// them. `today` is for the tests; otherwise it's today, kept up to date (see useToday).
+// Shown in the plan's summary: once quarters have ended, asks the student which courses in
+// them they passed. Confirming saves the results, copies those quarters into every plan,
+// and locks them. `today` is for the tests; otherwise it's today, kept up to date (see useToday).
 export default function FinishedQuarters({ today: todayProp }: { today?: Date }) {
   const student = useMe();
   const confirmed = useConfirmedThrough();

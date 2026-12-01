@@ -4,11 +4,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { TERMS } from '@/domain/DegreePlan';
 import HeaderSkeleton, { SharedHeaderSkeleton } from '@/components/layout/skeletons/HeaderSkeleton';
 
-// How many placeholder years and requirements to show: enough to fill the first screen.
+// Enough to fill the first screen.
 const SKELETON_YEARS = 2;
 const SKELETON_REQUIREMENTS = 5;
 
-// The plan page while it loads.
 export default function PlanSkeleton() {
   return (
     <>

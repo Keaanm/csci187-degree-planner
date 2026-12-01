@@ -111,7 +111,6 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-// The link in a box, with a button to copy it.
 function ShareLink({ link }: { link: string }) {
   const [copy, setCopy] = useState<'copied' | 'byHand' | null>(null);
   const linkBox = useRef<HTMLInputElement>(null);

@@ -1,8 +1,8 @@
 // Keaan Mirchandani
 // Makes a demo student with a realistic plan, for the demo video and for trying the app:
-// a CS student in the Software emphasis who started in Fall 2024, with results for its first two years
-// confirmed results (one failed course, retaken), AP and University Core credit, and a
-// "what if" copy for a study abroad quarter. Uses only the public API (see API.md).
+// a CS student in the Software emphasis who started in Fall 2024, with confirmed results
+// (one failed course, retaken), AP and University Core credit, and a "what if" copy for a
+// study abroad quarter. Uses only the public API (see API.md).
 //
 // Start the app (npm run dev), then: npm run demo
 // API_URL picks another backend (default http://localhost:3001).

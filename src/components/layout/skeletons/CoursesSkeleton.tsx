@@ -2,10 +2,9 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import HeaderSkeleton from '@/components/layout/skeletons/HeaderSkeleton';
 
-// How many placeholder course cards to show: enough to fill the first screen.
+// Enough to fill the first screen.
 const SKELETON_COURSES = 9;
 
-// The course list while it loads.
 export default function CoursesSkeleton() {
   return (
     <>

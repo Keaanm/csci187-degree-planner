@@ -54,7 +54,6 @@ export default function CoursePage() {
   );
 }
 
-// The course's code and title, its units, and where it is in the open plan.
 function CourseHeading({ course }: { course: Course }) {
   const { plan } = usePlan();
   // AP or transfer credit that stands in for this course, which counts as completed.
@@ -127,7 +126,6 @@ function SatisfiesCard({ requirements }: { requirements: readonly DegreeRequirem
   );
 }
 
-// The courses this one is a prerequisite for, if any.
 function RequiredBy({ courses }: { courses: readonly Course[] }) {
   if (courses.length === 0) return null;
   return (

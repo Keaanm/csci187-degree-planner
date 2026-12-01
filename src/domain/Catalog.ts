@@ -25,7 +25,6 @@ export class Catalog {
     return this.requirements.filter((r) => r.courses.includes(code));
   }
 
-  // Courses that list `code` as a prerequisite, in any group.
   coursesRequiring(code: string): Course[] {
     return this.courses.filter((c) => c.prerequisites.some((group) => group.includes(code)));
   }

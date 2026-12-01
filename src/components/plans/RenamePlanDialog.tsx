@@ -15,7 +15,6 @@ import { Input } from '@/components/ui/input';
 import { useUpdatePlan } from '@/api/queries';
 import { useFocusFirstInvalid } from '@/hooks/useFocusFirstInvalid';
 
-// Renames a plan. Its courses stay the same.
 export default function RenamePlanDialog({ planId, name: oldName, onClose }: { planId: number; name: string; onClose: () => void }) {
   const rename = useUpdatePlan();
   const [name, setName] = useState(oldName);

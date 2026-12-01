@@ -1,6 +1,5 @@
 import { Skeleton } from '@/components/ui/skeleton';
 
-// The app's header: the logo, the navigation and the account menu.
 export default function HeaderSkeleton() {
   return (
     <div className="border-b">
