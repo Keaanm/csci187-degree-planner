@@ -1,8 +1,34 @@
 # SCU CS Degree Planner
 
-CSCI 187 Group 6: Darren Hu, Henry Packer, Keaan Mirchandani, William Tran-Nguyen
+CSCI 187 Group 6: Darren Hu, Keaan Mirchandani, William Tran-Nguyen (Henry Packer was in the group until after the proposal)
 
-Plan your 4-year schedule and track your progress toward the SCU Computer Science degree, with any of its four emphases. The app replaces PDF requirement sheets and hand-made spreadsheets: it checks prerequisites and checks off requirements for you.
+Plan your 4-year schedule and track your progress toward the SCU Computer Science degree, with any one of its four emphases: (1) Software, (2) Algorithms and Complexity, (3) Data Science, (4) Security. The app replaces PDF requirement sheets and hand-made spreadsheets: it checks prerequisites and checks off requirements for you.
+
+## What the app does
+
+- The B.S. in Computer Science with one of its four emphases, chosen per plan. Our team preloads the courses and requirements, including the University Core's areas.
+- Student accounts. A student signs up with their email, a password and the fall they started at SCU, and their plans are saved to their account in the backend's SQLite database.
+- Several plans per student: make, copy, rename, delete and switch between them, for example to try a "what if".
+- Confirming which courses were passed once quarters end, which locks those quarters in every plan, and marking a course failed and retaking it later.
+- Other credit (AP, transfer, study abroad and other units) that can stand in for a course, like AP Calculus for MATH 11, and counts toward the University Core and the 175 units.
+- When the plan finishes, and whether it meets everything to graduate.
+- A course's chain of prerequisites as a graph.
+- A read-only link to a plan, for example for an advisor, that needs no login.
+
+## Documentation
+
+Everything for the final project is in [`docs/`](docs):
+
+| Document | Contents |
+| --- | --- |
+| [Proposal and interviews](docs/proposal-and-interviews.md) | The proposal, what we built against it, the two interviews we ran before building, and the personas and scenarios that came from them |
+| [User requirements](docs/REQUIREMENTS.md) | What a student can do, as built, and what we left for later |
+| [Specifications](docs/SPECIFICATIONS.md) | Exactly how each feature behaves, including its error messages |
+| [CRC diagram](docs/crc-diagram-v6.png) | The domain classes ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fcrc-diagram-v6.drawio)) |
+| [ER diagram](docs/er-diagram-v4.png) | The database ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fer-diagram-v4.drawio)) |
+| [Usability tests](docs/usability-tests.md) | Our two usability tests: questions, notes, consent and what we learned |
+| [Demo video](docs/demo-video.md) | A walkthrough of under 5 minutes |
+| [API.md](API.md) | Every backend route, its errors, and the database tables |
 
 ## Quick start
 
@@ -23,7 +49,7 @@ Plan your 4-year schedule and track your progress toward the SCU Computer Scienc
 
 4. Open http://localhost:5173 and create an account. Each account has its own plans.
 
-The first run takes about a minute while CMake downloads and builds the C++ dependencies. If the page says "Couldn't load data from the server", wait for the API to start, then click **Try again**.
+The first run takes about a minute while CMake downloads and builds the C++ dependencies. If the page says "Couldn't load this page", wait for the API to start, then click **Try again**.
 
 ## Prerequisites
 
@@ -46,8 +72,20 @@ The first run takes about a minute while CMake downloads and builds the C++ depe
 | `npm run server:test` | Build the backend and run its API tests |
 | `npm run build` | Type-check and build for production |
 | `npm run lint` | Lint with oxlint |
+| `npm run demo` | Make a demo student with a realistic plan (see [Demo account](#demo-account)) |
 
 To start over with no accounts or plans, stop the server and delete `server/degree_planner.db`.
+
+### Demo account
+
+With the app running, `npm run demo` makes `demo.student@scu.edu` (password `planner-demo-2026`), a Computer Science student in the Software emphasis who started in Fall 2024. Their main plan has:
+
+- two years of confirmed results, including MATH 13 failed and retaken
+- AP Calculus credit standing in for MATH 11
+- the University Core met with credit
+- the rest of the major planned in Year 3, so the plan finishes a year early
+
+A second plan, "Study abroad, Fall 2026", leaves that quarter free for a quarter abroad in Barcelona. The script only uses the API, so it works on any database; run it once per database.
 
 ### Windows
 
@@ -57,36 +95,33 @@ To start over with no accounts or plans, stop the server and delete `server/degr
 2. Start the API: `server\build\Release\degree_planner_server.exe --db server\degree_planner.db` (or `server\build\Debug\...`).
 3. In a second terminal, run `npm run dev:web`.
 
-## What the app covers so far
+## Feedback we acted on
 
-- The B.S. in Computer Science with the Software, Algorithms and Complexity, Data Science or Security emphasis, chosen per plan. Our team preloads the courses and requirements, including the University Core's areas.
-- Student accounts. A student signs up with their email, a password and the fall they started at SCU, and their plans are saved to their account in the backend's SQLite database.
-- Several plans per student: make, copy, rename, delete and switch between them, for example to try a "what if".
-- Confirming which courses were passed once quarters end, which locks those quarters in every plan, and marking a course failed and retaking it later.
-- Other credit (AP, transfer, study abroad and other units) that counts toward the University Core and the 175 units.
-- When the plan finishes, and whether it meets everything to graduate.
-- A course's chain of prerequisites as a graph.
-- A read-only link to a plan, for example for an advisor, that needs no login.
-
-The user requirements are in [REQUIREMENTS.md](REQUIREMENTS.md). The functional specifications are in [SPECIFICATIONS.md](SPECIFICATIONS.md). The API routes are in [API.md](API.md).
+| Feedback | What we changed |
+| --- | --- |
+| README: long, dense paragraphs; key details hard to find | Short sections, tables and lists, with every deliverable linked from [Documentation](#documentation) |
+| Units "out of 175" assumed University Core credit that wasn't built yet | The Core and other credit are built now, so 175 is the real total (specs F137, F155, F178) |
+| The 18-unit error stayed after removing a course | Removing a course clears it (tested in `tests/planPage.test.tsx`) |
+| "Save plan" sat in the top bar and looked like it applied to every page | The plan saves itself; its status sits next to the plan's name (specs F53, F60) |
+| Requirements weren't visible while filling in the plan | The requirements panel sits beside the plan and stays in view while the plan scrolls |
+| Students don't always pass, so don't mark a year completed by date alone | Once a quarter ends, the student confirms what they passed; a failed course can be retaken (specs F102, F114) |
+| CRC: add looking up courses, which requirements a course satisfies, saving the plan, and a class for course data | `Catalog` holds the course data and does the lookups; `DegreePlan` saves and loads the plan |
+| Peer review: keep "what if" plans clearly separate | Several named plans, made, copied, renamed and switched from one plan menu (specs F183, F188) |
+| Peer review: progress was on one page and adding courses on another, so it was hard to see what still needed to change | One My Plan page: the summary on top, the 4-year plan, and the requirements panel beside it, where each missing course has a button that adds it to a quarter |
+| Peer review: how does the plan handle graduating early? | The summary says which quarter the plan finishes, and the quarters after it say "After graduation" (specs F172, F181) |
+| MVP: use a SQL database, not the browser's storage | Everything is saved in SQLite by the C++ backend |
 
 ## Design
 
-Final project design:
+![CRC diagram](docs/crc-diagram-v6.png)
 
-- [ER diagram V3](docs/er-diagram-v3.drawio): the database for the final project. Adds students, sessions, programs (major, emphases, University Core), other credit, and retakes.
-- [CRC diagram V5](docs/crc-diagram-v5.drawio): the domain classes for the final project. Adds Student, Program, PlannedCourse and OtherCredit.
+The CRC diagram ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fcrc-diagram-v6.drawio)) shows the domain classes, their responsibilities and what each one knows. In the code, `DegreePlan`, `Catalog`, `DegreeRequirement` and `Course` are classes in `src/`. PlannedCourse and OtherCredit are `Attempt` and `Credit` in `src/DegreePlan.ts`, and Student and Program come from the backend (`src/api.ts`).
 
-Every table in ER V3 is built. `API.md` lists the tables exactly as they are in `server/src/DatabaseSchema.cpp`.
+![ER diagram](docs/er-diagram-v4.png)
 
-The MVP diagrams:
+The ER diagram ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fer-diagram-v4.drawio)) matches the SQLite tables in `server/src/DatabaseSchema.cpp`. [API.md](API.md) lists every table and column.
 
-- [ER diagram V2](docs/er-diagram-v2.drawio): the MVP database tables.
-- [CRC diagram V4](docs/crc-diagram-v4.drawio): the domain classes, their responsibilities, and what each one knows.
-
-Once the final project is built, the V2 and V4 diagrams will be removed.
-
-To view a diagram, open [app.diagrams.net](https://app.diagrams.net) and choose **File → Open from → Device**.
+The `.drawio` files in `docs/` are the sources; the PNGs are exported from them. Earlier versions are in the git history.
 
 ## Project layout
 
@@ -96,11 +131,13 @@ To view a diagram, open [app.diagrams.net](https://app.diagrams.net) and choose 
 | `src/api.ts` | The only file that calls the backend |
 | `src/queries.ts` | TanStack Query hooks around `api.ts` |
 | `src/pages/`, `src/components/` | Pages and components, one per file. `src/components/ui/` holds the shadcn/ui components |
-| `src/App.tsx` | Routes: `/login` and `/signup` (the only pages when logged out), `/` (the plan and progress), `/courses` (course lookup), `/courses/:code` (one course) |
+| `src/App.tsx` | Routes: `/login` and `/signup` (the only pages when logged out), `/` (the plan and progress), `/courses` (course lookup), `/courses/:code` (one course), and `/shared/:token` (a shared plan, read-only, with no login) |
 | `src/data/` | Preloaded course and requirement data (see [Course data](#course-data)) |
 | `server/src/` | C++ backend. `Database.cpp` seeds and queries the SQLite tables, `DatabaseSchema.cpp` creates them and migrates older databases, `Dates.cpp` has the quarter and Santa Clara date maths, `Routes.cpp` has the HTTP routes, `Auth.cpp` hashes passwords and makes session tokens, `main.cpp` starts the server |
 | `server/tests/api_test.cpp` | One named test per route or feature, each with its own server and in-memory database; also the migrations. `ctest` runs each test on its own, or `api_test <testName>` runs one |
-| `tests/` | Frontend unit tests. Files ending in `.test.ts` or `.test.tsx` run automatically |
+| `tests/` | Frontend unit tests. Files ending in `.test.ts` or `.test.tsx` run automatically, and `npm run build` type-checks them along with `src/`. `tests/fakeBackend.ts` stands in for the API |
+| `scripts/demo-account.mjs` | Makes the demo student (`npm run demo`) |
+| `docs/` | The final project's documents and diagrams (see [Documentation](#documentation)) |
 | `.github/workflows/ci.yml` | CI: builds and tests the frontend and the backend on every push and pull request |
 
 ## Course data
