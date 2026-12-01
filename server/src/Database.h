@@ -11,25 +11,24 @@
 #include <nlohmann/json.hpp>
 
 #include "Dates.h"
+#include "PlanRules.h"
 
 struct sqlite3;
 
-// Thrown when a request has bad data (the routes turn it into a 400).
-struct BadRequest : std::runtime_error {
+// The planner's own errors, besides RuleViolation (PlanRules.h). The Model only says what
+// went wrong; whoever calls it decides how to report it. what() is a message a student can read.
+
+// The student has no plan with that id: it doesn't exist, or it's someone else's.
+struct PlanNotFound : std::runtime_error {
   using std::runtime_error::runtime_error;
 };
 
-// Thrown by createStudent when the email already has an account (the routes send a 409).
+// createStudent: the email already has an account.
 struct EmailTaken : std::runtime_error {
   using std::runtime_error::runtime_error;
 };
 
-// Thrown when a plan id isn't one of the logged-in student's plans (the routes send a 404).
-struct NotFound : std::runtime_error {
-  using std::runtime_error::runtime_error;
-};
-
-// What PATCH /api/me/plans/:planId changes. A field left empty stays as it is.
+// What updatePlan changes. A field left empty stays as it is.
 struct PlanChanges {
   std::optional<std::string> name;
   bool changeProgram = false;
@@ -47,24 +46,8 @@ struct SavedPlan {
   std::string lastSaved;
 };
 
-// One unit of other credit on a plan: AP, transfer, study abroad, or Core/elective units
-// that aren't courses in our catalog.
-struct PlanCredit {
-  std::string kind;  // "core", "elective", "ap", "transfer" or "abroad"
-  std::string description;
-  int units;  // 1 to 60
-  std::optional<int> requirementId;  // the University Core requirement it counts toward, if any
-  std::optional<std::string> courseCode;  // the catalog course it stands in for, if any
-};
-
-struct PlanRow {
-  std::string code;
-  int quarter;
-  std::string status;  // "planned", "completed" or "failed"
-};
-
-// Owns the SQLite connection. Every public method locks a mutex, because
-// httplib handles requests on several threads.
+// Owns the SQLite connection. Every public method locks a mutex, because it can be called
+// from several threads at once.
 class Database {
  public:
   // path can be ":memory:" for tests.
@@ -81,25 +64,25 @@ class Database {
   nlohmann::json requirements();
   // Every program (the major, its emphases, the University Core), by id.
   nlohmann::json programs();
-  // Replaces every course in one of the student's plans. Throws NotFound if it isn't theirs.
-  // With credits, also replaces all of the plan's other credit; without, leaves it as it is.
-  // Throws BadRequest for a credit whose requirementId isn't a Core requirement, a credit whose
+  // Replaces every course in one of the student's plans. Throws PlanNotFound if it isn't
+  // theirs. With credits, also replaces all of the plan's other credit; without, leaves it as
+  // it is. Throws RuleViolation for a credit whose requirementId isn't a Core requirement, a credit whose
   // courseCode isn't a course, is another credit's too, or is also one of the plan's courses,
   // or for a change to a confirmed quarter's courses (only their results can change).
   SavedPlan savePlan(int studentId, int planId, const std::vector<PlanRow>& rows,
                      const std::optional<std::vector<PlanCredit>>& credits = std::nullopt);
 
-  // Several plans. Every method throws NotFound for a plan id that isn't the student's,
-  // and BadRequest for a program id that isn't an emphasis.
+  // Several plans. Every method throws PlanNotFound for a plan id that isn't the student's,
+  // and RuleViolation for a program id that isn't an emphasis.
   // The student's plans, oldest first: { planId, name, programId, lastSaved, shared }.
   // shared is true while the plan has a share link.
   nlohmann::json plans(int studentId);
   // A new plan, empty or with copyFrom's courses and other credit. Returns it in the same
-  // shape as plans(). Throws BadRequest if the student already has 20 plans.
+  // shape as plans(). Throws RuleViolation if the student already has 20 plans.
   nlohmann::json createPlan(int studentId, const std::string& name, std::optional<int> programId,
                             std::optional<int> copyFrom);
   nlohmann::json updatePlan(int studentId, int planId, const PlanChanges& changes);
-  // Throws BadRequest for the student's only plan.
+  // Throws RuleViolation for the student's only plan.
   void deletePlan(int studentId, int planId);
   // { planId, lastSaved, courses, credits }, or std::nullopt if it isn't the student's.
   std::optional<nlohmann::json> planById(int studentId, int planId);
@@ -116,7 +99,7 @@ class Database {
   std::optional<int> confirmedThrough(int studentId);
   // Records that the student confirmed every quarter up to and including `quarter`, using
   // planId's courses and results, and copies those quarters into the student's other plans.
-  // All or nothing. Throws NotFound if planId isn't the student's, and BadRequest if the
+  // All or nothing. Throws PlanNotFound if planId isn't the student's, and RuleViolation if the
   // quarter hasn't ended by `today`, a course in a confirmed quarter is still "planned", or
   // another plan would then have a course again after passing it, or both a course and a
   // credit standing in for it.
@@ -126,9 +109,11 @@ class Database {
   void clearConfirmedQuarters(int studentId);
 
   // Share link. Turns on planId's read-only link and returns its token: newToken if the plan
-  // wasn't shared yet, or the token it already has. Throws NotFound if it isn't the student's.
+  // wasn't shared yet, or the token it already has. Throws PlanNotFound if it isn't the
+  // student's.
   std::string sharePlan(int studentId, int planId, const std::string& newToken);
-  // Turns the link off, so its token stops working. Throws NotFound if it isn't the student's.
+  // Turns the link off, so its token stops working. Throws PlanNotFound if it isn't the
+  // student's.
   void unsharePlan(int studentId, int planId);
   // The plan a token links to: { name, programId, startYear, lastSaved, courses, credits },
   // with no plan id or email. std::nullopt for an unknown token or one that was turned off.
@@ -162,13 +147,26 @@ class Database {
   // The codes of the courses planId's credits stand in for.
   std::set<std::string> creditCourses(int planId);
   bool ownsPlan(int studentId, int planId);
+  int planCount(int studentId);
   nlohmann::json planSummary(int planId);
   nlohmann::json planWithCourses(int planId);
-  // Throws BadRequest if rows add, remove or move a course in a quarter the student has
+  // Throws RuleViolation if rows add, remove or move a course in a quarter the student has
   // confirmed, or leave one there "planned".
-  void checkConfirmedQuarters(int studentId, int planId, const std::vector<PlanRow>& rows,
-                              const std::vector<int>& courseIds);
+  void checkConfirmedQuarters(int studentId, int planId, const std::vector<PlanRow>& rows);
   void checkEmphasis(std::optional<int> programId);
+
+  // confirmQuarters()'s steps.
+  // Throws RuleViolation if `quarter` hasn't ended by `today` for this student.
+  void checkQuarterHasEnded(int studentId, int quarter, const Date& today);
+  // planId's courses in the quarters before or through `quarter` ("<=") or after it (">"),
+  // in plan order.
+  std::vector<PlanRow> quarterRows(int planId, const char* comparison, int quarter);
+  // The student's other plans, after checking each can take `past` in place of its own
+  // quarters through `quarter`.
+  std::vector<int> otherPlansAccepting(int studentId, int planId, int quarter, const std::vector<PlanRow>& past);
+  // Replaces each of others' quarters through `quarter` with planId's.
+  void copyPastInto(const std::vector<int>& others, int planId, int quarter);
+  void saveConfirmedThrough(int studentId, int quarter);
 
   // seed()'s steps, each inside its transaction. Return name -> id maps for the later steps.
   std::map<std::string, int> seedCourses(const nlohmann::json& courseData);
@@ -178,12 +176,12 @@ class Database {
                         const std::map<std::string, int>& programIds);
 
   // savePlan()'s steps.
-  // rows[i]'s course_id. Throws BadRequest for a course that isn't offered or a quarter over
+  // rows[i]'s course_id. Throws RuleViolation for a course that isn't offered or a quarter over
   // the unit limit.
   std::vector<int> courseIdsFor(const std::vector<PlanRow>& rows);
-  // Throws BadRequest for a requirementId that isn't a University Core requirement.
+  // Throws RuleViolation for a requirementId that isn't a University Core requirement.
   void checkCreditRequirements(const std::vector<PlanCredit>& credits);
-  // The course_id each credit stands in for, if any. Throws BadRequest for a course that isn't
+  // The course_id each credit stands in for, if any. Throws RuleViolation for a course that isn't
   // offered, is named by two credits, or is also one of rows' courses.
   std::vector<std::optional<int>> creditCourseIdsFor(const std::vector<PlanCredit>& credits,
                                                      const std::vector<PlanRow>& rows);

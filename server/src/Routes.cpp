@@ -22,15 +22,20 @@ void sendError(httplib::Response& res, int status, const std::string& message) {
 }
 
 // Turns the exceptions the parsers and Database throw on purpose into their status codes,
-// so each route only has to handle success. Anything else still reaches the exception
-// handler in registerErrorHandlers, which logs it before sending a 500.
+// so each route only has to handle success. The status codes are decided only here: the
+// Database's errors say what went wrong, not how to report it. Anything else still reaches
+// the exception handler in registerErrorHandlers, which logs it before sending a 500.
 httplib::Server::Handler withErrors(httplib::Server::Handler handler) {
   return [handler = std::move(handler)](const httplib::Request& req, httplib::Response& res) {
     try {
       handler(req, res);
     } catch (const BadRequest& e) {
       sendError(res, 400, e.what());
+    } catch (const RuleViolation& e) {
+      sendError(res, 400, e.what());
     } catch (const NotFound& e) {
+      sendError(res, 404, e.what());
+    } catch (const PlanNotFound& e) {
       sendError(res, 404, e.what());
     } catch (const EmailTaken& e) {
       sendError(res, 409, e.what());

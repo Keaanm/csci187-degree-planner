@@ -1,0 +1,85 @@
+// William Tran-Nguyen
+#pragma once
+
+// The rules a degree plan has to follow. Pure functions: they don't touch the database.
+// Database loads what a rule needs, calls it, and saves only if nothing was thrown.
+
+#include <optional>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "Dates.h"
+
+// A plan, credit or confirmation breaks one of the planner's rules. what() is a message a
+// student can read; whoever called the Model decides how to report it.
+struct RuleViolation : std::runtime_error {
+  using std::runtime_error::runtime_error;
+};
+
+struct PlanRow {
+  std::string code;
+  int quarter;
+  std::string status;  // "planned", "completed" or "failed"
+};
+
+// One unit of other credit on a plan: AP, transfer, study abroad, or Core/elective units
+// that aren't courses in our catalog.
+struct PlanCredit {
+  std::string kind;  // "core", "elective", "ap", "transfer" or "abroad"
+  std::string description;
+  int units;  // 1 to 60
+  std::optional<int> requirementId;  // the University Core requirement it counts toward, if any
+  std::optional<std::string> courseCode;  // the catalog course it stands in for, if any
+};
+
+namespace rules {
+
+// Plenty for "what if" plans; stops someone filling the database with them.
+constexpr int kMaxPlans = 20;
+
+// "Year 2 Winter" for quarter 4.
+std::string quarterLabel(int quarter);
+
+// A student with `planCount` plans can make one more only below kMaxPlans.
+void checkCanAddPlan(int planCount);
+// A student always keeps at least one plan.
+void checkCanDeletePlan(int planCount);
+// programKind is the kind of the program a plan picked, or std::nullopt if there is no such
+// program. Only an emphasis can be picked.
+void checkIsEmphasis(const std::optional<std::string>& programKind);
+
+// unitsOf[i] is rows[i]'s course units, or std::nullopt if it isn't an offered course.
+// Reports the first problem in row order: a course that isn't offered, or a quarter over
+// the unit limit.
+void checkCourses(const std::vector<PlanRow>& rows, const std::vector<std::optional<int>>& unitsOf);
+// The retake rule: a course can be in a plan more than once only if every attempt but the
+// last is failed, each in a later quarter. errorPrefix names the plan when it isn't the
+// one being saved.
+void checkAttempts(const std::vector<PlanRow>& rows, const std::string& errorPrefix = "");
+
+// requirementKinds[i] is the program kind of credits[i]'s requirement: std::nullopt if the
+// credit names no requirement or one that doesn't exist (credits[i].requirementId says which).
+void checkCreditRequirements(const std::vector<PlanCredit>& credits,
+                             const std::vector<std::optional<std::string>>& requirementKinds);
+// offered[i] says whether credits[i].courseCode is a course (ignored when it has none).
+// Returns the codes the credits stand in for, after checking that each is offered, named by
+// one credit only, and not also one of rows' courses.
+std::set<std::string> checkCreditCourses(const std::vector<PlanCredit>& credits, const std::vector<bool>& offered,
+                                         const std::vector<PlanRow>& rows);
+// A plan can't have both a course and a credit standing in for it, whatever its status.
+void checkNoCourseHasCredit(const std::vector<PlanRow>& rows, const std::set<std::string>& creditCourses,
+                            const std::string& errorPrefix = "");
+
+// Confirmed quarters (0 to confirmedThrough) are the same in every plan. A save can change
+// their results, but not which courses they have: stored is the plan's saved rows in those
+// quarters. Every course in a confirmed quarter needs a result.
+void checkConfirmedQuarters(const std::vector<PlanRow>& rows, const std::vector<PlanRow>& stored,
+                            int confirmedThrough);
+// Each of rows needs a result: completed or failed.
+void checkHasResults(const std::vector<PlanRow>& rows);
+// A quarter can be confirmed from its last day on.
+void checkQuarterEnded(int startYear, int quarter, const Date& today);
+
+}  // namespace rules

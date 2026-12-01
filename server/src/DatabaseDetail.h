@@ -61,5 +61,5 @@ class Statement {
 };
 
 // A plan nobody has saved yet stores "" in last_saved (the column is NOT NULL in older
-// databases), and the API sends it as null, so a new plan doesn't claim to have been saved.
+// databases), and plans report it as null, so a new plan doesn't claim to have been saved.
 const char* const NEVER_SAVED = "";
