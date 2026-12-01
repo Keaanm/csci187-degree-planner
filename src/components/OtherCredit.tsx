@@ -14,16 +14,21 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { CREDIT_KINDS, CREDIT_KIND_LABELS, MAX_CREDITS, creditProblem } from '@/DegreePlan';
-import type { CreditKind } from '@/DegreePlan';
+import { CREDIT_KINDS, CREDIT_KIND_LABELS, MAX_CREDITS } from '@/DegreePlan';
+import type { Credit, CreditKind } from '@/DegreePlan';
 import { usePlan } from '@/PlanContext';
-import { usePlanRequirements, useRequirements } from '@/queries';
+import { useCourses, usePlanRequirements } from '@/queries';
 
-// Other credit: units that aren't a course in our catalog, like AP, transfer or study
-// abroad credit, or a Core class. Each is saved with the plan and counts as completed.
+// The open plan's requirements that credit can count toward by id: the University Core's.
+function useCoreRequirements() {
+  return usePlanRequirements().filter((r) => r.takesCredit && r.requirementId !== null);
+}
+
+// Other credit: units that aren't a course in the plan, like AP, transfer or study abroad
+// credit, or a Core class. Each is saved with the plan and counts as completed.
 export default function OtherCredit() {
   const { plan, changePlan } = usePlan();
-  const requirements = useRequirements();
+  const core = useCoreRequirements();
   const [adding, setAdding] = useState(false);
   const full = plan.credits.length >= MAX_CREDITS;
 
@@ -53,7 +58,8 @@ export default function OtherCredit() {
         ) : (
           <ul className="grid gap-1.5 sm:grid-cols-2">
             {plan.credits.map((credit, i) => {
-              const toward = requirements.find((r) => r.requirementId === credit.requirementId);
+              // Looked up in the open plan's requirements, so it never names one the plan doesn't check.
+              const toward = core.find((r) => r.requirementId === credit.requirementId);
               return (
                 <li key={i} className="flex items-start gap-2 rounded-md border p-2 text-sm">
                   <div className="min-w-0 flex-1">
@@ -61,9 +67,7 @@ export default function OtherCredit() {
                     <span className="text-xs text-muted-foreground">
                       {CREDIT_KIND_LABELS[credit.kind]} · {credit.units}u
                     </span>
-                    <div className="text-xs text-muted-foreground">
-                      {toward ? `Counts toward ${toward.description}` : "Doesn't count toward a requirement"}
-                    </div>
+                    <div className="text-xs text-muted-foreground">{countsAs(credit, toward?.description)}</div>
                   </div>
                   <Button
                     variant="ghost"
@@ -85,27 +89,40 @@ export default function OtherCredit() {
   );
 }
 
-// Adds a credit to the open plan. `requirementId` picks the requirement it counts toward.
+// What a credit counts as, for its card: "Counts as MATH 11 and toward Core: Ethics".
+function countsAs(credit: Credit, toward: string | undefined): string {
+  if (credit.courseCode && toward) return `Counts as ${credit.courseCode} and toward ${toward}`;
+  if (credit.courseCode) return `Counts as ${credit.courseCode}`;
+  if (toward) return `Counts toward ${toward}`;
+  return "Doesn't count toward a requirement";
+}
+
+// Adds a credit to the open plan. `requirementId` picks the Core requirement it counts toward.
 export function CreditDialog({ requirementId = null, onClose }: { requirementId?: number | null; onClose: () => void }) {
   const { plan, changePlan } = usePlan();
-  const requirements = usePlanRequirements().filter((r) => r.requirementId !== null);
+  const core = useCoreRequirements();
+  const courses = useCourses();
   const [kind, setKind] = useState<CreditKind>(requirementId === null ? 'ap' : 'core');
   const [description, setDescription] = useState('');
   const [units, setUnits] = useState('4');
+  const [courseCode, setCourseCode] = useState('');
   const [toward, setToward] = useState(requirementId === null ? '' : String(requirementId));
-  const [touched, setTouched] = useState(false);
-  const credit = {
+  // Problems show once the student tries to add it, each under its own field.
+  const [submitted, setSubmitted] = useState(false);
+  const credit: Credit = {
     kind,
     description,
     units: units.trim() === '' ? NaN : Number(units),
     requirementId: toward === '' ? null : Number(toward),
+    courseCode: courseCode === '' ? null : courseCode,
   };
-  const problem = creditProblem(credit) ?? (plan.credits.length >= MAX_CREDITS ? `A plan can have at most ${MAX_CREDITS} credits` : null);
+  const problems = plan.creditProblems(credit);
+  const shown = submitted ? problems : {};
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    setTouched(true);
-    if (problem) return;
+    setSubmitted(true);
+    if (Object.keys(problems).length > 0) return;
     changePlan(plan.addCredit(credit));
     onClose();
   };
@@ -116,7 +133,10 @@ export function CreditDialog({ requirementId = null, onClose }: { requirementId?
         <form onSubmit={submit} className="space-y-4" noValidate>
           <DialogHeader>
             <DialogTitle>Add credit</DialogTitle>
-            <DialogDescription>It counts as completed, and as one course toward the requirement you pick.</DialogDescription>
+            <DialogDescription>
+              It counts as completed. If it replaces a course, pick the course, and it meets that course's
+              prerequisites and requirements.
+            </DialogDescription>
           </DialogHeader>
           <Field label="Kind">
             <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as CreditKind)}>
@@ -127,31 +147,35 @@ export function CreditDialog({ requirementId = null, onClose }: { requirementId?
               ))}
             </NativeSelect>
           </Field>
-          <Field label="Description">
-            <Input
-              value={description}
-              placeholder="AP Calculus BC"
-              aria-invalid={touched && !!problem}
-              onChange={(e) => setDescription(e.target.value)}
-              autoFocus
-            />
+          <Field label="Description" error={shown.description}>
+            <Input value={description} placeholder="AP Calculus BC" onChange={(e) => setDescription(e.target.value)} autoFocus />
           </Field>
-          <Field label="Units">
+          <Field label="Units" error={shown.units}>
             <Input type="number" min={1} max={60} step={1} value={units} onChange={(e) => setUnits(e.target.value)} />
           </Field>
-          <Field label="Counts toward">
+          <Field label="Counts as course" hint="Like MATH 11 for AP Calculus AB" error={shown.courseCode}>
+            <NativeSelect value={courseCode} onChange={(e) => setCourseCode(e.target.value)}>
+              <NativeSelectOption value="">No course</NativeSelectOption>
+              {courses.map((c) => (
+                <NativeSelectOption key={c.code} value={c.code}>
+                  {c.code}: {c.title}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field label="Counts toward a Core requirement">
             <NativeSelect value={toward} onChange={(e) => setToward(e.target.value)}>
-              <NativeSelectOption value="">No requirement</NativeSelectOption>
-              {requirements.map((r) => (
+              <NativeSelectOption value="">None</NativeSelectOption>
+              {core.map((r) => (
                 <NativeSelectOption key={r.requirementId} value={String(r.requirementId)}>
                   {r.description}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
           </Field>
-          {touched && problem && (
+          {shown.count && (
             <p className="text-sm text-destructive" role="alert">
-              {problem}
+              {shown.count}
             </p>
           )}
           <DialogFooter>

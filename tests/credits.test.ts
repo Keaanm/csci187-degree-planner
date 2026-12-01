@@ -16,6 +16,7 @@ const credit = (overrides: Partial<Credit> = {}): Credit => ({
   description: 'PHIL 6',
   units: 4,
   requirementId: 27,
+  courseCode: null,
   ...overrides,
 });
 const empty = () => DegreePlan.empty(catalog);
@@ -53,6 +54,15 @@ describe('adding other credit', () => {
     // A credit that isn't valid any more is skipped, like a course that isn't offered.
     expect(DegreePlan.fromRows([], catalog, [credit({ units: 0 }), credit()]).credits).toHaveLength(1);
   });
+
+  it("compares credits by their fields, whatever order the server sends the fields in", () => {
+    const plan = empty().addCredit(credit());
+    const reordered = empty().addCredit({ courseCode: null, requirementId: 27, units: 4, description: 'PHIL 6', kind: 'core' });
+    expect(plan.sameAs(reordered)).toBe(true);
+    expect(plan.sameAs(empty().addCredit(credit({ units: 5 })))).toBe(false);
+    expect(plan.sameAs(empty().addCredit(credit({ requirementId: null })))).toBe(false);
+    expect(plan.sameAs(empty().addCredit(credit({ courseCode: 'MATH 11' })))).toBe(false);
+  });
 });
 
 describe('counting other credit toward requirements', () => {
@@ -65,11 +75,14 @@ describe('counting other credit toward requirements', () => {
     expect(after.credits.map((c) => c.description)).toEqual(['PHIL 6']);
   });
 
-  it('counts each credit as one course toward a course requirement', () => {
+  it("ignores an old credit linked to a requirement that lists courses, since it doesn't say which one", () => {
     const plan = empty().addCourse(0, 'MATH 12').addCredit(credit({ kind: 'ap', requirementId: 2 }));
     const [status] = plan.requirementStatus([math]);
-    expect(status.stillNeeded).toBe(1);
+    expect(status.stillNeeded).toBe(2);
     expect(status.missing).toEqual(['MATH 11', 'MATH 13']);
+    expect(status.credits).toEqual([]);
+    // Its units still count.
+    expect(plan.graduationUnits()).toBe(8);
   });
 
   it('needs the Pathway credits to add up to 16 units', () => {
@@ -90,5 +103,113 @@ describe('counting other credit toward requirements', () => {
     // A requirement without an id (made without the API) never matches a credit.
     const noId = new DegreeRequirement('Core: Ethics', [], 1, 6);
     expect(empty().addCredit(credit()).requirementProgress([noId])[0].state).toBe('missing');
+  });
+});
+
+describe('credit that counts as a course', () => {
+  const apCalc = credit({ kind: 'ap', description: 'AP Calculus AB', units: 8, requirementId: null, courseCode: 'MATH 11' });
+
+  it('meets prerequisites, as a course completed before Year 1 Fall', () => {
+    const plan = empty().addCourse(0, 'MATH 12');
+    expect(plan.prerequisiteWarnings().map((w) => w.missing)).toEqual([[['MATH 11']]]);
+    expect(plan.addCredit(apCalc).prerequisiteWarnings()).toEqual([]);
+  });
+
+  it('counts as that course toward requirements, as completed, and names the credit', () => {
+    const plan = empty().addCredit(apCalc).addCourse(0, 'MATH 12').addCourse(1, 'MATH 13');
+    const [progress] = plan.requirementProgress([math]);
+    expect(progress.satisfied).toBe(true);
+    expect(progress.state).toBe('planned');
+    expect(progress.missing).toEqual([]);
+    expect(progress.credits.map((c) => c.description)).toEqual(['AP Calculus AB']);
+    const done = plan.setStatus(0, 'MATH 12', 'completed').setStatus(1, 'MATH 13', 'completed');
+    expect(done.requirementProgress([math])[0].state).toBe('completed');
+  });
+
+  it('counts as completed wherever the plan is asked about the course', () => {
+    const plan = empty().addCredit(apCalc);
+    expect(plan.hasCourse('MATH 11')).toBe(true);
+    expect(plan.isCompleted('MATH 11')).toBe(true);
+    expect(plan.courseCodes()).toEqual(['MATH 11']);
+    expect(plan.completedCodes()).toEqual(['MATH 11']);
+    expect(plan.creditFor('MATH 11')).toBe(plan.credits[0]);
+    expect(plan.creditFor('MATH 12')).toBeUndefined();
+  });
+
+  it("counts the credit's units once, not the course's as well", () => {
+    const plan = empty().addCredit(apCalc);
+    expect(plan.graduationUnits()).toBe(8);
+    expect(plan.graduationUnits(true)).toBe(8);
+    expect(plan.totalUnits()).toBe(0);
+  });
+
+  it('only names a course in the list, and only once', () => {
+    expect(() => empty().addCredit(credit({ courseCode: 'MATH 99' }))).toThrow("MATH 99 isn't in the course list");
+    expect(() => empty().addCredit(apCalc).addCredit(credit({ courseCode: 'MATH 11' }))).toThrow(
+      'Another credit already counts as MATH 11',
+    );
+  });
+
+  it("can't name a course that's in the plan, and the course can't be added once a credit names it", () => {
+    expect(() => empty().addCourse(3, 'MATH 11').addCredit(apCalc)).toThrow(
+      'MATH 11 is already in your plan. Remove it from the plan first.',
+    );
+    // Even an attempt that was failed: the plan keeps one record of the course.
+    const failed = empty().addCourse(0, 'MATH 11').setStatus(0, 'MATH 11', 'failed');
+    expect(() => failed.addCredit(apCalc)).toThrow('MATH 11 is already in your plan');
+    expect(() => empty().addCredit(apCalc).addCourse(0, 'MATH 11')).toThrow('You already have credit for MATH 11');
+    // Removing the credit frees the course again.
+    expect(empty().addCredit(apCalc).removeCredit(0).addCourse(0, 'MATH 11').hasCourse('MATH 11')).toBe(true);
+  });
+
+  it('gives each field its own problem, so the form can show each under its field', () => {
+    const plan = empty().addCredit(apCalc);
+    expect(plan.creditProblems(credit({ description: ' ', units: 0, courseCode: 'MATH 11' }))).toEqual({
+      description: 'Describe the credit, like "AP Calculus BC"',
+      units: 'Units must be a whole number from 1 to 60',
+      courseCode: 'Another credit already counts as MATH 11',
+    });
+    expect(plan.creditProblems(credit())).toEqual({});
+  });
+});
+
+describe('loading saved credit', () => {
+  const apCalc = credit({ kind: 'ap', description: 'AP Calculus AB', units: 8, requirementId: null, courseCode: 'MATH 11' });
+
+  it('loads the course a credit counts as', () => {
+    const plan = DegreePlan.fromRows([{ code: 'MATH 12', quarter: 0, status: 'planned' }], catalog, [apCalc]);
+    expect(plan.credits).toEqual([apCalc]);
+    expect(plan.prerequisiteWarnings()).toEqual([]);
+  });
+
+  it("keeps a credit whose course isn't in the list any more, without the course, so its units aren't lost", () => {
+    const plan = DegreePlan.fromRows([], catalog, [credit({ courseCode: 'MATH 99' })]);
+    expect(plan.credits).toEqual([credit({ courseCode: null })]);
+  });
+
+  it('drops an old link to a requirement that lists courses, so the next save is one the server accepts', () => {
+    const plan = DegreePlan.fromRows([], catalog, [credit({ requirementId: 2 }), credit({ description: 'PHIL 6' })], [math, ethics]);
+    expect(plan.credits.map((c) => c.requirementId)).toEqual([null, 27]);
+    // Without the requirements to check against, links are kept as saved.
+    expect(DegreePlan.fromRows([], catalog, [credit({ requirementId: 2 })]).credits[0].requirementId).toBe(2);
+  });
+
+  it('skips a credit the server would reject, and a course that would put its quarter over 18 units', () => {
+    // These can only be saved if the rules or the course list changed since. Keeping them
+    // would make every later save fail, so they're left out, like a course no longer offered.
+    const plan = DegreePlan.fromRows(
+      ['CSCI 10', 'CSCI 60', 'MATH 11', 'MATH 12', 'CHEM 11'].map((code) => ({ code, quarter: 0, status: 'planned' as const })),
+      catalog,
+      [credit({ units: 0 }), credit({ description: 'Kept' })],
+    );
+    expect(plan.toRows().map((r) => r.code)).toEqual(['CSCI 10', 'CSCI 60', 'MATH 11', 'MATH 12']);
+    expect(plan.unitsIn(0)).toBe(18);
+    expect(plan.credits.map((c) => c.description)).toEqual(['Kept']);
+  });
+
+  it('skips a saved course that a credit already counts as', () => {
+    const plan = DegreePlan.fromRows([{ code: 'MATH 11', quarter: 0, status: 'planned' }], catalog, [apCalc]);
+    expect(plan.toRows()).toEqual([]);
+    expect(plan.credits).toEqual([apCalc]);
   });
 });

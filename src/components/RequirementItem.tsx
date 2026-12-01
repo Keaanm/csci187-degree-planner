@@ -12,14 +12,14 @@ const icons = {
   missing: <Circle className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-label="Not covered" />,
 };
 
-// One requirement: a single line once it's met; otherwise what would meet it. Other credit
-// for any requirement is added from the Other credit card; a Core requirement, which only
-// credit meets, also has its own "+".
+// One requirement: a single line once it's met; otherwise what would meet it. Credit that
+// replaces one of a requirement's courses is added from the Other credit card, naming the
+// course; a Core requirement, which only credit meets, also has its own "+".
 export default function RequirementItem({ progress }: { progress: RequirementProgress }) {
   const { requirement, state, stillNeeded, missing, unitsShort, credits } = progress;
   const [adding, setAdding] = useState(false);
   // A University Core requirement lists no courses, so only other credit meets it.
-  const creditOnly = requirement.courses.length === 0;
+  const creditOnly = requirement.takesCredit;
   const addCredit = state === 'missing' && requirement.requirementId !== null && creditOnly;
 
   return (

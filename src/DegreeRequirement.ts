@@ -27,8 +27,11 @@ export class DegreeRequirement {
     this.units = units;
   }
 
-  isSatisfiedBy(codes: Iterable<string>): boolean {
-    return this.stillNeeded(codes) === 0;
+  // Whether a credit can count toward it by its id. Only a University Core requirement can:
+  // Core classes aren't in our catalog, so it lists no courses. Credit toward any other
+  // requirement names one of its courses instead (Credit.courseCode), so it's clear which.
+  get takesCredit(): boolean {
+    return this.courses.length === 0;
   }
 
   // How many more of the listed courses are needed. Each credit toward it counts as one.
