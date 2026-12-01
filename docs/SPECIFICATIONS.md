@@ -400,8 +400,8 @@ Each of these names the requirements it serves and how it is checked: an automat
 - **N15.** A share link's token is 64 hex characters, and each shared plan gets its own. (requirements 4, 32; tested in server/tests/api_test.cpp: testShareLinks)
 - **N16.** The data sent to the shared page never includes the student's email, so it isn't in the page's source either (F217). (requirements 4, 32; tested in server/tests/api_test.cpp: testShareLinks)
 - **N17.** A request over 1 MB is refused before it is read, so one oversized request can't stop the server from saving other students' plans. (requirement 8; tested in server/tests/api_test.cpp: testBodyTooLarge)
-- **N18.** Sign-up, login and every save accept only JSON requests, so a form on another site can't act as a logged-in visitor. (requirements 2, 4; tested in server/tests/api_test.cpp: testAuthNeedsJson, testSavePlan, testPlans)
-- **N19.** A student can't read or change another student's plans; they are refused the same as plans that don't exist. (requirement 4; tested in server/tests/api_test.cpp: testSavePlan, testPlans)
+- **N18.** Sign-up, login and every save accept only JSON requests, so a form on another site can't act as a logged-in visitor. (requirements 2, 4; tested in server/tests/api_test.cpp: testAuthNeedsJson, testSavePlanRejectsBadBodies, testCreatePlanRejectsBadBodies, testPatchPlan, testPutSavesOnePlan)
+- **N19.** A student can't read or change another student's plans; they are refused the same as plans that don't exist. (requirement 4; tested in server/tests/api_test.cpp: testSavePlanOnlyOwnPlan, testOtherStudentsPlansNotFound)
 
 ### Accessibility
 

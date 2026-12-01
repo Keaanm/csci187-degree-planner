@@ -4,6 +4,7 @@
 // Run with no arguments for every test, or with one test's name (as ctest does) for just it.
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <filesystem>
 #include <iostream>
 #include <memory>
@@ -14,6 +15,7 @@
 #include "Auth.h"
 #include "Database.h"
 #include "Routes.h"
+#include "Validation.h"
 
 using nlohmann::json;
 
@@ -118,6 +120,97 @@ static std::unique_ptr<httplib::Client> aliceWithFiveCourses(TestServer& api) {
   CHECK(status(res) == 200);
   return alice;
 }
+
+static std::string planUrl(int id) { return "/api/me/plans/" + std::to_string(id); }
+
+static httplib::Result postPlan(httplib::Client& c, const json& b) {
+  return c.Post("/api/me/plans", b.dump(), "application/json");
+}
+
+static httplib::Result patchPlan(httplib::Client& c, int id, const json& b) {
+  return c.Patch(planUrl(id), b.dump(), "application/json");
+}
+
+static httplib::Result putPlan(httplib::Client& c, const std::string& url, const std::string& b) {
+  return c.Put(url, b, "application/json");
+}
+
+static httplib::Result patchMe(httplib::Client& c, const json& b) {
+  return c.Patch("/api/me", b.dump(), "application/json");
+}
+
+// Alice with three plans, oldest first: her "Main plan" with five courses, a "What if I study
+// abroad" copy of it with emphasis 2, and an empty "Blank" plan. The plan tests share this so
+// each can check one thing.
+class AliceWithThreePlans {
+ public:
+  AliceWithThreePlans() : alice(aliceWithFiveCourses(api)) {
+    mainPlan = body(alice->Get(mainPlanUrl(*alice)));
+    mainId = mainPlan.value("planId", 0);
+    auto created = postPlan(*alice, {{"name", "  What if I study abroad "}, {"programId", 2}, {"copyFrom", mainId}});
+    CHECK(status(created) == 201);
+    copy = body(created);
+    copyId = copy.value("planId", 0);
+    auto blank = postPlan(*alice, {{"name", "Blank"}});
+    CHECK(status(blank) == 201);
+    empty = body(blank);
+    emptyId = empty.value("planId", 0);
+  }
+
+  TestServer api;
+  std::unique_ptr<httplib::Client> alice;
+  json mainPlan;
+  json copy;
+  json empty;
+  int mainId = 0;
+  int copyId = 0;
+  int emptyId = 0;
+};
+
+// Quinn started in Fall 2024, so Year 1 and Year 2 (quarters 0 to 5) have ended. Her main
+// plan has results in Year 1 and CSCI 61 still planned in Year 2 Winter. "Abroad" is a
+// "what if" plan with a different past and a later course of its own. Alice is another
+// student, there to show confirming doesn't touch anyone else.
+class QuinnWithTwoPlans {
+ public:
+  QuinnWithTwoPlans() : alice(aliceWithFiveCourses(api)), quinn(api.newStudent("quinn@scu.edu")) {
+    alicePlan = mainPlanUrl(*alice);
+    CHECK(body(quinn->Get("/api/me"))["confirmedThrough"].is_null());
+    mainUrl = mainPlanUrl(*quinn);
+    mainId = body(quinn->Get(mainUrl)).value("planId", 0);
+    CHECK(status(putPlan(*quinn, mainUrl, R"({"courses": [
+      {"code": "CSCI 10", "quarter": 0, "status": "completed"},
+      {"code": "MATH 11", "quarter": 0, "status": "failed"},
+      {"code": "CSCI 60", "quarter": 1, "status": "completed"},
+      {"code": "MATH 11", "quarter": 1, "status": "completed"},
+      {"code": "CSCI 61", "quarter": 4, "status": "planned"}
+    ]})")) == 200);
+    mainBefore = body(quinn->Get(mainUrl));
+
+    abroadId = body(postPlan(*quinn, {{"name", "Abroad"}})).value("planId", 0);
+    abroadUrl = planUrl(abroadId);
+    CHECK(status(putPlan(*quinn, abroadUrl, R"({"courses": [
+      {"code": "CHEM 11", "quarter": 0, "status": "planned"},
+      {"code": "CSCI 60", "quarter": 1, "status": "planned"},
+      {"code": "CSCI 62", "quarter": 6, "status": "planned"}
+    ]})")) == 200);
+    abroadSaved = body(quinn->Get(abroadUrl))["lastSaved"];
+  }
+
+  // Confirms through Year 1 Winter, for tests that start from there.
+  void confirmYearOneWinter() { CHECK(status(patchMe(*quinn, {{"confirmedThrough", 1}, {"planId", mainId}})) == 200); }
+
+  TestServer api;
+  std::unique_ptr<httplib::Client> alice;
+  std::unique_ptr<httplib::Client> quinn;
+  std::string alicePlan;
+  std::string mainUrl;
+  std::string abroadUrl;
+  std::string abroadSaved;
+  json mainBefore;
+  int mainId = 0;
+  int abroadId = 0;
+};
 
 
 static void testCourses() {
@@ -328,13 +421,13 @@ static void testSessions() {
   // An expired session is a 401, even though the token exists.
   {
     int studentId = api.db.findStudentByEmail("ana@scu.edu")->studentId;
-    std::string token = auth::newSessionToken();
+    std::string token = auth::newRandomToken();
     api.db.createSession(token, studentId, -1);
     CHECK(status(api.client.Get("/api/me", {{"Cookie", "session=" + token}})) == 401);
     CHECK(status(api.client.Get("/api/me/plans", {{"Cookie", "session=" + token}})) == 401);
 
     // The cookie is found among other cookies.
-    std::string fresh = auth::newSessionToken();
+    std::string fresh = auth::newRandomToken();
     api.db.createSession(fresh, studentId, 60);
     CHECK(status(api.client.Get("/api/me", {{"Cookie", "theme=dark; session=" + fresh + "; other=1"}})) == 200);
   }
@@ -356,336 +449,374 @@ static void testSessions() {
   }
 }
 
-static void testSavePlan() {
+// Sign-up makes an empty "Main plan" with no emphasis, so there's always a plan.
+static void testSignUpMakesMainPlan() {
   TestServer api;
   auto alice = api.newStudent("alice@scu.edu");
-
-  const std::string alicePlan = mainPlanUrl(*alice);
-  auto put = [&](const std::string& path, const std::string& body) {
-    return alice->Put(path, body, "application/json");
-  };
-
-  // Sign-up makes an empty "Main plan" with no emphasis, so there's always a plan.
-  {
-    json plans = body(alice->Get("/api/me/plans"));
-    CHECK(plans.size() == 1);
-    CHECK(plans[0]["name"] == "Main plan");
-    CHECK(plans[0]["programId"].is_null());
-    json plan = body(alice->Get(alicePlan));
-    CHECK(plan["courses"].empty());
-    CHECK(plans[0]["planId"] == plan["planId"]);
-  }
-
-  // The old route without a plan id is gone; the frontend uses /api/me/plans/:planId.
-  {
-    CHECK(status(alice->Get("/api/me/plan")) == 404);
-    CHECK(status(put("/api/me/plan", R"({"courses": []})")) == 404);
-  }
-
-  // PUT then GET returns the courses in the order they were added within each quarter.
-  {
-    auto res = put(alicePlan, R"({"courses": [
-      {"code": "CSCI 60", "quarter": 1, "status": "planned"},
-      {"code": "CSCI 10", "quarter": 0, "status": "completed"},
-      {"code": "MATH 11", "quarter": 0, "status": "planned"}
-    ]})");
-    CHECK(status(res) == 200);
-    json saved = body(res);
-    CHECK(saved["planId"].is_number_integer());
-    CHECK(saved["lastSaved"].is_string());
-
-    auto got = alice->Get(alicePlan);
-    CHECK(status(got) == 200);
-    json plan = body(got);
-    CHECK(plan["lastSaved"] == saved["lastSaved"]);
-    CHECK(plan["courses"] == json::parse(R"([
-      {"code": "CSCI 10", "quarter": 0, "status": "completed"},
-      {"code": "MATH 11", "quarter": 0, "status": "planned"},
-      {"code": "CSCI 60", "quarter": 1, "status": "planned"}
-    ])"));
-  }
-
-  // PUT replaces everything saved before.
-  {
-    put(alicePlan, R"({"courses": [{"code": "CSCI 61", "quarter": 3, "status": "planned"}]})");
-    json plan = body(alice->Get(alicePlan));
-    CHECK(plan["courses"].size() == 1);
-    CHECK(plan["courses"][0]["code"] == "CSCI 61");
-
-    CHECK(status(put(alicePlan, R"({"courses": []})")) == 200);
-    CHECK(body(alice->Get(alicePlan))["courses"].empty());
-  }
-
-  // Bad bodies are 400s, and a rejected save doesn't change the plan.
-  {
-    put(alicePlan, R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "planned"}]})");
-    const char* bad[] = {
-        "not json",
-        R"([])",
-        R"({})",
-        R"({"courses": "CSCI 10"})",
-        R"({"courses": [{"code": "CSCI 10", "quarter": 12, "status": "planned"}]})",
-        R"({"courses": [{"code": "CSCI 10", "quarter": -1, "status": "planned"}]})",
-        R"({"courses": [{"code": "CSCI 10", "quarter": 4294967296, "status": "planned"}]})",
-        R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "done"}]})",
-        R"({"courses": [{"code": "CSCI 10", "quarter": "0", "status": "planned"}]})",
-        R"({"courses": [{"code": "FAKE 1", "quarter": 0, "status": "planned"}]})",
-        R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "planned"},
-                        {"code": "CSCI 10", "quarter": 1, "status": "planned"}]})",
-        // Retakes: only after a failed attempt, and only in a later quarter.
-        R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "completed"},
-                        {"code": "CSCI 10", "quarter": 1, "status": "planned"}]})",
-        R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "failed"},
-                        {"code": "CSCI 10", "quarter": 0, "status": "planned"}]})",
-        R"({"courses": [{"code": "CSCI 10", "quarter": 1, "status": "failed"},
-                        {"code": "CSCI 10", "quarter": 0, "status": "planned"}]})",
-        R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "planned"},
-                        {"code": "CSCI 10", "quarter": 1, "status": "failed"}]})",
-        // A failed course still counts toward its quarter's 18 units (5 + 5 + 4 + 4 + 4).
-        R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "failed"},
-                        {"code": "CSCI 60", "quarter": 0, "status": "planned"},
-                        {"code": "MATH 11", "quarter": 0, "status": "planned"},
-                        {"code": "MATH 12", "quarter": 0, "status": "planned"},
-                        {"code": "MATH 13", "quarter": 0, "status": "planned"}]})",
-    };
-    for (const char* bad_body : bad) {
-      auto res = put(alicePlan, bad_body);
-      if (status(res) != 400) std::cerr << "Expected 400 for: " << bad_body << "\n";
-      CHECK(status(res) == 400);
-    }
-    // A valid body that isn't sent as JSON.
-    CHECK(status(alice->Put(alicePlan, R"({"courses": []})", "text/plain")) == 400);
-    json plan = body(alice->Get(alicePlan));
-    CHECK(plan["courses"].size() == 1);
-  }
-
-  // A failed course can be retaken in a later quarter, more than once, and every attempt is
-  // saved with its status. Rows can come in any order.
-  {
-    auto res = put(alicePlan, R"({"courses": [
-      {"code": "CSCI 10", "quarter": 2, "status": "planned"},
-      {"code": "CSCI 10", "quarter": 0, "status": "failed"},
-      {"code": "CSCI 10", "quarter": 1, "status": "failed"}
-    ]})");
-    CHECK(status(res) == 200);
-    json retakes = json::parse(R"([
-      {"code": "CSCI 10", "quarter": 0, "status": "failed"},
-      {"code": "CSCI 10", "quarter": 1, "status": "failed"},
-      {"code": "CSCI 10", "quarter": 2, "status": "planned"}
-    ])");
-    CHECK(body(alice->Get(alicePlan))["courses"] == retakes);
-
-    // Copying the plan copies every attempt, and deleting the copy leaves the original.
-    int mainId = body(alice->Get(alicePlan))["planId"];
-    auto copy = alice->Post("/api/me/plans", json{{"name", "Copy"}, {"copyFrom", mainId}}.dump(), "application/json");
-    CHECK(status(copy) == 201);
-    int copyId = body(copy)["planId"];
-    CHECK(body(alice->Get("/api/me/plans/" + std::to_string(copyId)))["courses"] == retakes);
-    CHECK(status(alice->Delete("/api/me/plans/" + std::to_string(copyId))) == 204);
-    CHECK(body(alice->Get(alicePlan))["courses"] == retakes);
-  }
-
-  // A quarter can have at most 18 units, the same limit as the app.
-  {
-    auto res = put(alicePlan, R"({"courses": [
-      {"code": "CSCI 10", "quarter": 0, "status": "planned"},
-      {"code": "CSCI 60", "quarter": 0, "status": "planned"},
-      {"code": "MATH 11", "quarter": 0, "status": "planned"},
-      {"code": "MATH 12", "quarter": 0, "status": "planned"},
-      {"code": "MATH 13", "quarter": 1, "status": "planned"}
-    ]})");
-    CHECK(status(res) == 200);  // exactly 18 units in Year 1 Fall
-
-    res = put(alicePlan, R"({"courses": [
-      {"code": "CSCI 10", "quarter": 0, "status": "planned"},
-      {"code": "CSCI 60", "quarter": 0, "status": "planned"},
-      {"code": "MATH 11", "quarter": 0, "status": "planned"},
-      {"code": "MATH 12", "quarter": 0, "status": "planned"},
-      {"code": "MATH 13", "quarter": 0, "status": "planned"}
-    ]})");
-    CHECK(status(res) == 400);
-    CHECK(body(res)["error"] == "Year 1 Fall can't have more than 18 units");
-    CHECK(body(alice->Get(alicePlan))["courses"].size() == 5);  // unchanged
-  }
-
-  // One student can't see or change another's plan.
-  {
-    auto bob = api.newStudent("bob@scu.edu");
-    const std::string bobPlan = mainPlanUrl(*bob);
-    CHECK(bobPlan != alicePlan);
-    CHECK(body(bob->Get(bobPlan))["courses"].empty());  // Bob gets his own empty plan, not Alice's
-    CHECK(status(bob->Get(alicePlan)) == 404);
-
-    auto res = bob->Put(bobPlan, R"({"courses": [{"code": "CHEM 11", "quarter": 5, "status": "planned"}]})",
-                        "application/json");
-    CHECK(status(res) == 200);
-    CHECK(body(res)["planId"] != body(alice->Get(alicePlan))["planId"]);
-    CHECK(body(bob->Get(bobPlan))["courses"].size() == 1);
-    CHECK(body(alice->Get(alicePlan))["courses"].size() == 5);  // Alice's plan is unchanged
-
-    // The old routes that took a plan id from the URL are gone.
-    CHECK(status(bob->Get("/api/plans/1")) == 404);
-    CHECK(status(bob->Put("/api/plans/1", R"({"courses": []})", "application/json")) == 404);
-  }
+  json plans = body(alice->Get("/api/me/plans"));
+  CHECK(plans.size() == 1);
+  CHECK(plans[0]["name"] == "Main plan");
+  CHECK(plans[0]["programId"].is_null());
+  json plan = body(alice->Get(mainPlanUrl(*alice)));
+  CHECK(plan["courses"].empty());
+  CHECK(plans[0]["planId"] == plan["planId"]);
 }
 
-static void testPlans() {
+// The old routes are gone: the frontend uses /api/me/plans/:planId.
+static void testOldPlanRoutesGone() {
+  TestServer api;
+  auto alice = api.newStudent("alice@scu.edu");
+  CHECK(status(alice->Get("/api/me/plan")) == 404);
+  CHECK(status(putPlan(*alice, "/api/me/plan", R"({"courses": []})")) == 404);
+  CHECK(status(alice->Get("/api/plans/1")) == 404);
+  CHECK(status(putPlan(*alice, "/api/plans/1", R"({"courses": []})")) == 404);
+}
+
+// PUT then GET returns the courses in the order they were added within each quarter.
+static void testSavePlanRoundTrip() {
+  TestServer api;
+  auto alice = api.newStudent("alice@scu.edu");
+  const std::string alicePlan = mainPlanUrl(*alice);
+  auto res = putPlan(*alice, alicePlan, R"({"courses": [
+    {"code": "CSCI 60", "quarter": 1, "status": "planned"},
+    {"code": "CSCI 10", "quarter": 0, "status": "completed"},
+    {"code": "MATH 11", "quarter": 0, "status": "planned"}
+  ]})");
+  CHECK(status(res) == 200);
+  json saved = body(res);
+  CHECK(saved["planId"].is_number_integer());
+  CHECK(saved["lastSaved"].is_string());
+
+  auto got = alice->Get(alicePlan);
+  CHECK(status(got) == 200);
+  json plan = body(got);
+  CHECK(plan["lastSaved"] == saved["lastSaved"]);
+  CHECK(plan["courses"] == json::parse(R"([
+    {"code": "CSCI 10", "quarter": 0, "status": "completed"},
+    {"code": "MATH 11", "quarter": 0, "status": "planned"},
+    {"code": "CSCI 60", "quarter": 1, "status": "planned"}
+  ])"));
+}
+
+static void testSavePlanReplaces() {
+  TestServer api;
+  auto alice = api.newStudent("alice@scu.edu");
+  const std::string alicePlan = mainPlanUrl(*alice);
+  putPlan(*alice, alicePlan, R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "planned"}]})");
+  putPlan(*alice, alicePlan, R"({"courses": [{"code": "CSCI 61", "quarter": 3, "status": "planned"}]})");
+  json plan = body(alice->Get(alicePlan));
+  CHECK(plan["courses"].size() == 1);
+  CHECK(plan["courses"][0]["code"] == "CSCI 61");
+
+  CHECK(status(putPlan(*alice, alicePlan, R"({"courses": []})")) == 200);
+  CHECK(body(alice->Get(alicePlan))["courses"].empty());
+}
+
+// Bad bodies are 400s, and a rejected save doesn't change the plan.
+static void testSavePlanRejectsBadBodies() {
+  TestServer api;
+  auto alice = api.newStudent("alice@scu.edu");
+  const std::string alicePlan = mainPlanUrl(*alice);
+  putPlan(*alice, alicePlan, R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "planned"}]})");
+  const char* bad[] = {
+      "not json",
+      R"([])",
+      R"({})",
+      R"({"courses": "CSCI 10"})",
+      R"({"courses": [{"code": "CSCI 10", "quarter": 12, "status": "planned"}]})",
+      R"({"courses": [{"code": "CSCI 10", "quarter": -1, "status": "planned"}]})",
+      R"({"courses": [{"code": "CSCI 10", "quarter": 4294967296, "status": "planned"}]})",
+      R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "done"}]})",
+      R"({"courses": [{"code": "CSCI 10", "quarter": "0", "status": "planned"}]})",
+      R"({"courses": [{"code": "FAKE 1", "quarter": 0, "status": "planned"}]})",
+      R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "planned"},
+                      {"code": "CSCI 10", "quarter": 1, "status": "planned"}]})",
+      // Retakes: only after a failed attempt, and only in a later quarter.
+      R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "completed"},
+                      {"code": "CSCI 10", "quarter": 1, "status": "planned"}]})",
+      R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "failed"},
+                      {"code": "CSCI 10", "quarter": 0, "status": "planned"}]})",
+      R"({"courses": [{"code": "CSCI 10", "quarter": 1, "status": "failed"},
+                      {"code": "CSCI 10", "quarter": 0, "status": "planned"}]})",
+      R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "planned"},
+                      {"code": "CSCI 10", "quarter": 1, "status": "failed"}]})",
+      // A failed course still counts toward its quarter's 18 units (5 + 5 + 4 + 4 + 4).
+      R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "failed"},
+                      {"code": "CSCI 60", "quarter": 0, "status": "planned"},
+                      {"code": "MATH 11", "quarter": 0, "status": "planned"},
+                      {"code": "MATH 12", "quarter": 0, "status": "planned"},
+                      {"code": "MATH 13", "quarter": 0, "status": "planned"}]})",
+  };
+  for (const char* bad_body : bad) {
+    auto res = putPlan(*alice, alicePlan, bad_body);
+    if (status(res) != 400) std::cerr << "Expected 400 for: " << bad_body << "\n";
+    CHECK(status(res) == 400);
+  }
+  // A valid body that isn't sent as JSON.
+  CHECK(status(alice->Put(alicePlan, R"({"courses": []})", "text/plain")) == 400);
+  json plan = body(alice->Get(alicePlan));
+  CHECK(plan["courses"].size() == 1);
+}
+
+// A failed course can be retaken in a later quarter, more than once, and every attempt is
+// saved with its status. Rows can come in any order.
+static void testSavePlanRetakes() {
+  TestServer api;
+  auto alice = api.newStudent("alice@scu.edu");
+  const std::string alicePlan = mainPlanUrl(*alice);
+  auto res = putPlan(*alice, alicePlan, R"({"courses": [
+    {"code": "CSCI 10", "quarter": 2, "status": "planned"},
+    {"code": "CSCI 10", "quarter": 0, "status": "failed"},
+    {"code": "CSCI 10", "quarter": 1, "status": "failed"}
+  ]})");
+  CHECK(status(res) == 200);
+  json retakes = json::parse(R"([
+    {"code": "CSCI 10", "quarter": 0, "status": "failed"},
+    {"code": "CSCI 10", "quarter": 1, "status": "failed"},
+    {"code": "CSCI 10", "quarter": 2, "status": "planned"}
+  ])");
+  CHECK(body(alice->Get(alicePlan))["courses"] == retakes);
+
+  // Copying the plan copies every attempt, and deleting the copy leaves the original.
+  int mainId = body(alice->Get(alicePlan))["planId"];
+  auto copy = postPlan(*alice, {{"name", "Copy"}, {"copyFrom", mainId}});
+  CHECK(status(copy) == 201);
+  int copyId = body(copy)["planId"];
+  CHECK(body(alice->Get(planUrl(copyId)))["courses"] == retakes);
+  CHECK(status(alice->Delete(planUrl(copyId))) == 204);
+  CHECK(body(alice->Get(alicePlan))["courses"] == retakes);
+}
+
+// A quarter can have at most 18 units, the same limit as the app.
+static void testSavePlanUnitLimit() {
+  TestServer api;
+  auto alice = api.newStudent("alice@scu.edu");
+  const std::string alicePlan = mainPlanUrl(*alice);
+  auto res = putPlan(*alice, alicePlan, R"({"courses": [
+    {"code": "CSCI 10", "quarter": 0, "status": "planned"},
+    {"code": "CSCI 60", "quarter": 0, "status": "planned"},
+    {"code": "MATH 11", "quarter": 0, "status": "planned"},
+    {"code": "MATH 12", "quarter": 0, "status": "planned"},
+    {"code": "MATH 13", "quarter": 1, "status": "planned"}
+  ]})");
+  CHECK(status(res) == 200);  // exactly 18 units in Year 1 Fall
+
+  res = putPlan(*alice, alicePlan, R"({"courses": [
+    {"code": "CSCI 10", "quarter": 0, "status": "planned"},
+    {"code": "CSCI 60", "quarter": 0, "status": "planned"},
+    {"code": "MATH 11", "quarter": 0, "status": "planned"},
+    {"code": "MATH 12", "quarter": 0, "status": "planned"},
+    {"code": "MATH 13", "quarter": 0, "status": "planned"}
+  ]})");
+  CHECK(status(res) == 400);
+  CHECK(body(res)["error"] == "Year 1 Fall can't have more than 18 units");
+  CHECK(body(alice->Get(alicePlan))["courses"].size() == 5);  // unchanged
+}
+
+// One student can't see or change another's plan.
+static void testSavePlanOnlyOwnPlan() {
   TestServer api;
   auto alice = aliceWithFiveCourses(api);
   const std::string alicePlan = mainPlanUrl(*alice);
+  auto bob = api.newStudent("bob@scu.edu");
+  const std::string bobPlan = mainPlanUrl(*bob);
+  CHECK(bobPlan != alicePlan);
+  CHECK(body(bob->Get(bobPlan))["courses"].empty());  // Bob gets his own empty plan, not Alice's
+  CHECK(status(bob->Get(alicePlan)) == 404);
 
-  // Every plans route needs a login.
-  {
-    CHECK(status(api.client.Get("/api/me/plans")) == 401);
-    CHECK(status(api.client.Post("/api/me/plans", R"({"name": "x"})", "application/json")) == 401);
-    CHECK(status(api.client.Get("/api/me/plans/1")) == 401);
-    CHECK(status(api.client.Put("/api/me/plans/1", R"({"courses": []})", "application/json")) == 401);
-    CHECK(status(api.client.Patch("/api/me/plans/1", R"({"name": "x"})", "application/json")) == 401);
-    CHECK(status(api.client.Delete("/api/me/plans/1")) == 401);
+  auto res = putPlan(*bob, bobPlan, R"({"courses": [{"code": "CHEM 11", "quarter": 5, "status": "planned"}]})");
+  CHECK(status(res) == 200);
+  CHECK(body(res)["planId"] != body(alice->Get(alicePlan))["planId"]);
+  CHECK(body(bob->Get(bobPlan))["courses"].size() == 1);
+  CHECK(body(alice->Get(alicePlan))["courses"].size() == 5);  // Alice's plan is unchanged
+}
+
+static void testPlansNeedLogin() {
+  TestServer api;
+  CHECK(status(api.client.Get("/api/me/plans")) == 401);
+  CHECK(status(api.client.Post("/api/me/plans", R"({"name": "x"})", "application/json")) == 401);
+  CHECK(status(api.client.Get("/api/me/plans/1")) == 401);
+  CHECK(status(api.client.Put("/api/me/plans/1", R"({"courses": []})", "application/json")) == 401);
+  CHECK(status(api.client.Patch("/api/me/plans/1", R"({"name": "x"})", "application/json")) == 401);
+  CHECK(status(api.client.Delete("/api/me/plans/1")) == 401);
+}
+
+// Alice's first plan is named "Main plan", with no emphasis.
+static void testPlanList() {
+  TestServer api;
+  auto alice = aliceWithFiveCourses(api);
+  json mainPlan = body(alice->Get(mainPlanUrl(*alice)));
+  int mainId = mainPlan["planId"];
+  auto list = alice->Get("/api/me/plans");
+  CHECK(status(list) == 200);
+  CHECK(body(list).size() == 1);
+  CHECK(body(list)[0] == json({{"planId", mainId}, {"name", "Main plan"}, {"programId", nullptr},
+                               {"lastSaved", mainPlan["lastSaved"]}, {"shared", false}}));
+  CHECK(mainPlan["courses"].size() == 5);
+}
+
+// A "what if" copy: trimmed name, an emphasis, and the same courses as the plan it copies.
+static void testCreatePlanCopy() {
+  TestServer api;
+  auto alice = aliceWithFiveCourses(api);
+  json mainPlan = body(alice->Get(mainPlanUrl(*alice)));
+  int mainId = mainPlan["planId"];
+  auto created = postPlan(*alice, {{"name", "  What if I study abroad "}, {"programId", 2}, {"copyFrom", mainId}});
+  CHECK(status(created) == 201);
+  json copy = body(created);
+  int copyId = copy.value("planId", 0);
+  CHECK(copyId != mainId);
+  CHECK(copy["name"] == "What if I study abroad");
+  CHECK(copy["programId"] == 2);
+  CHECK(copy["shared"] == false);
+  CHECK(body(alice->Get(planUrl(copyId)))["courses"] == mainPlan["courses"]);
+  CHECK(body(alice->Get("/api/me/plans")).size() == 2);
+}
+
+// Without copyFrom or programId: an empty plan with no emphasis. Oldest plan first in the list.
+static void testCreateEmptyPlan() {
+  AliceWithThreePlans plans;
+  CHECK(plans.empty["programId"] == nullptr);
+  CHECK(body(plans.alice->Get(planUrl(plans.emptyId)))["courses"].empty());
+  json all = body(plans.alice->Get("/api/me/plans"));
+  CHECK(all.size() == 3 && all[0]["planId"] == plans.mainId && all[2]["planId"] == plans.emptyId);
+}
+
+// A 60-character name is fine, counting each UTF-8 character once.
+static void testPlanNameLength() {
+  TestServer api;
+  auto alice = api.newStudent("alice@scu.edu");
+  std::string sixty;
+  for (int i = 0; i < 60; ++i) sixty += "\xC3\xA9";  // é
+  auto longName = postPlan(*alice, {{"name", sixty}});
+  CHECK(status(longName) == 201);
+  CHECK(status(alice->Delete(planUrl(body(longName).value("planId", 0)))) == 204);
+}
+
+// Bad bodies are 400s and create nothing.
+static void testCreatePlanRejectsBadBodies() {
+  AliceWithThreePlans plans;
+  auto& alice = *plans.alice;
+  const json badPlans[] = {
+      json::object(),
+      {{"name", ""}},
+      {{"name", "   "}},
+      {{"name", 5}},
+      {{"name", std::string(61, 'x')}},
+      {{"name", "x"}, {"programId", 1}},    // the major, not an emphasis
+      {{"name", "x"}, {"programId", 999}},  // no such program
+      {{"name", "x"}, {"programId", "2"}},
+      {{"name", "x"}, {"programId", 4294967298LL}},
+      {{"name", "x"}, {"copyFrom", "1"}},
+      // Control characters, even inside an otherwise fine name.
+      {{"name", std::string("a\0b", 3)}},
+      {{"name", "Tab\there"}},
+      {{"name", "Line\nbreak"}},
+      {{"name", "Delete\x7f"}},
+  };
+  for (const auto& bad : badPlans) {
+    auto res = postPlan(alice, bad);
+    if (status(res) != 400) std::cerr << "Expected 400 for POST /api/me/plans: " << bad.dump() << "\n";
+    CHECK(status(res) == 400);
   }
+  CHECK(body(postPlan(alice, {{"name", "Tab\there"}}))["error"] == "Plan name can't contain control characters");
+  CHECK(status(alice.Post("/api/me/plans", R"({"name": "x"})", "text/plain")) == 400);
+  CHECK(body(alice.Get("/api/me/plans")).size() == 3);
+}
 
-  {
-    auto planUrl = [](int id) { return "/api/me/plans/" + std::to_string(id); };
-    auto postPlan = [&](httplib::Client& c, const json& b) { return c.Post("/api/me/plans", b.dump(), "application/json"); };
-    auto patchPlan = [&](httplib::Client& c, int id, const json& b) {
-      return c.Patch(planUrl(id), b.dump(), "application/json");
-    };
-
-    // Alice's first plan is named "Main plan", with no emphasis.
-    json mainPlan = body(alice->Get(alicePlan));
-    int mainId = mainPlan["planId"];
-    auto list = alice->Get("/api/me/plans");
-    CHECK(status(list) == 200);
-    CHECK(body(list).size() == 1);
-    CHECK(body(list)[0] == json({{"planId", mainId}, {"name", "Main plan"}, {"programId", nullptr},
-                                 {"lastSaved", mainPlan["lastSaved"]}, {"shared", false}}));
-
-    CHECK(mainPlan["courses"].size() == 5);
-
-    // A "what if" copy: trimmed name, an emphasis, and the same courses as the plan it copies.
-    auto created = postPlan(*alice, {{"name", "  What if I study abroad "}, {"programId", 2}, {"copyFrom", mainId}});
-    CHECK(status(created) == 201);
-    json copy = body(created);
-    int copyId = copy.value("planId", 0);
-    CHECK(copyId != mainId);
-    CHECK(copy["name"] == "What if I study abroad");
-    CHECK(copy["programId"] == 2);
-    CHECK(copy["shared"] == false);
-    CHECK(body(alice->Get(planUrl(copyId)))["courses"] == mainPlan["courses"]);
-    CHECK(body(alice->Get("/api/me/plans")).size() == 2);
-
-    // Without copyFrom or programId: an empty plan with no emphasis. Oldest plan first in the list.
-    auto empty = postPlan(*alice, {{"name", "Blank"}});
-    CHECK(status(empty) == 201);
-    int emptyId = body(empty).value("planId", 0);
-    CHECK(body(empty)["programId"] == nullptr);
-    CHECK(body(alice->Get(planUrl(emptyId)))["courses"].empty());
-    json all = body(alice->Get("/api/me/plans"));
-    CHECK(all.size() == 3 && all[0]["planId"] == mainId && all[2]["planId"] == emptyId);
-
-    // A 60-character name is fine, counting each UTF-8 character once.
-    std::string sixty;
-    for (int i = 0; i < 60; ++i) sixty += "\xC3\xA9";  // é
-    auto longName = postPlan(*alice, {{"name", sixty}});
-    CHECK(status(longName) == 201);
-    CHECK(status(alice->Delete(planUrl(body(longName).value("planId", 0)))) == 204);
-
-    // Bad bodies are 400s and create nothing.
-    const json badPlans[] = {
-        json::object(),
-        {{"name", ""}},
-        {{"name", "   "}},
-        {{"name", 5}},
-        {{"name", std::string(61, 'x')}},
-        {{"name", "x"}, {"programId", 1}},    // the major, not an emphasis
-        {{"name", "x"}, {"programId", 999}},  // no such program
-        {{"name", "x"}, {"programId", "2"}},
-        {{"name", "x"}, {"programId", 4294967298LL}},
-        {{"name", "x"}, {"copyFrom", "1"}},
-        // Control characters, even inside an otherwise fine name.
-        {{"name", std::string("a\0b", 3)}},
-        {{"name", "Tab\there"}},
-        {{"name", "Line\nbreak"}},
-        {{"name", "Delete\x7f"}},
-    };
-    for (const auto& bad : badPlans) {
-      auto res = postPlan(*alice, bad);
-      if (status(res) != 400) std::cerr << "Expected 400 for POST /api/me/plans: " << bad.dump() << "\n";
-      CHECK(status(res) == 400);
-    }
-    CHECK(body(postPlan(*alice, {{"name", "Tab\there"}}))["error"] == "Plan name can't contain control characters");
-    // Trimmed like JavaScript's trim(), which the frontend uses: a name of only Unicode
-    // spaces (no-break space, ideographic space, ...) is empty, and they're trimmed off the ends.
-    for (const char* blank : {"\xC2\xA0", "\xE3\x80\x80", "\xC2\xA0 \xE2\x80\x83\xE2\x80\xA8\xEF\xBB\xBF"}) {
-      auto res = postPlan(*alice, {{"name", blank}});
-      CHECK(status(res) == 400);
-      CHECK(body(res)["error"] == "Plan name can't be empty");
-      CHECK(status(patchPlan(*alice, copyId, {{"name", blank}})) == 400);
-    }
-    CHECK(status(patchPlan(*alice, copyId, {{"name", std::string("a\0b", 3)}})) == 400);
-    CHECK(status(alice->Post("/api/me/plans", R"({"name": "x"})", "text/plain")) == 400);
-    CHECK(body(alice->Get("/api/me/plans")).size() == 3);
-    auto spaced = postPlan(*alice, {{"name", "\xE3\x80\x80Spaced\xC2\xA0\xE2\x80\xAF"}});
-    CHECK(status(spaced) == 201);
-    CHECK(body(spaced)["name"] == "Spaced");
-    CHECK(status(alice->Delete(planUrl(body(spaced).value("planId", 0)))) == 204);
-
-    // PATCH renames and changes the emphasis, each on its own; null clears the emphasis.
-    auto renamed = patchPlan(*alice, copyId, {{"name", "Abroad in spring"}});
-    CHECK(status(renamed) == 200);
-    CHECK(body(renamed)["name"] == "Abroad in spring");
-    CHECK(body(renamed)["programId"] == 2);
-    auto cleared = patchPlan(*alice, copyId, {{"programId", nullptr}});
-    CHECK(body(cleared)["programId"] == nullptr);
-    CHECK(body(cleared)["name"] == "Abroad in spring");
-    CHECK(body(patchPlan(*alice, copyId, {{"programId", 2}}))["programId"] == 2);
-    CHECK(status(patchPlan(*alice, copyId, json::object())) == 200);
-    CHECK(status(patchPlan(*alice, copyId, {{"name", ""}})) == 400);
-    CHECK(status(patchPlan(*alice, copyId, {{"programId", 1}})) == 400);
-    CHECK(status(alice->Patch(planUrl(copyId), R"({"name": "Plain text"})", "text/plain")) == 400);
-    CHECK(body(alice->Get("/api/me/plans"))[1]["name"] == "Abroad in spring");  // unchanged by the 400s
-
-    // PUT saves one plan and leaves the others alone.
-    auto saved = alice->Put(planUrl(copyId), R"({"courses": [{"code": "CHEM 11", "quarter": 2, "status": "planned"}]})",
-                            "application/json");
-    CHECK(status(saved) == 200);
-    CHECK(body(saved)["planId"] == copyId);
-    CHECK(body(alice->Get(planUrl(copyId)))["courses"].size() == 1);
-    CHECK(body(alice->Get(planUrl(mainId)))["courses"] == mainPlan["courses"]);
-    CHECK(status(alice->Put(planUrl(copyId), R"({"courses": "nope"})", "application/json")) == 400);
-    CHECK(status(alice->Put(planUrl(copyId), R"({"courses": []})", "text/plain")) == 400);
-
-    // Another student's plans are 404s, the same as plans that don't exist.
-    auto carol = api.newStudent("carol@scu.edu");
-    json carolsPlans = body(carol->Get("/api/me/plans"));  // only her own "Main plan"
-    CHECK(carolsPlans.size() == 1);
-    CHECK(carolsPlans[0]["planId"] != mainId);
-    CHECK(status(carol->Get(planUrl(mainId))) == 404);
-    CHECK(status(carol->Put(planUrl(mainId), R"({"courses": []})", "application/json")) == 404);
-    CHECK(status(patchPlan(*carol, mainId, {{"name", "Mine now"}})) == 404);
-    CHECK(status(carol->Delete(planUrl(mainId))) == 404);
-    CHECK(status(postPlan(*carol, {{"name", "Copy"}, {"copyFrom", mainId}})) == 404);
-    CHECK(status(postPlan(*carol, {{"name", "Copy"}, {"copyFrom", 2147483648LL}})) == 404);
-    CHECK(body(alice->Get(planUrl(mainId))) == mainPlan);  // untouched
-    CHECK(status(alice->Get("/api/me/plans/99999")) == 404);
-    CHECK(status(alice->Get("/api/me/plans/99999999999999999999")) == 404);
-    CHECK(status(alice->Get("/api/me/plans/abc")) == 404);
-    CHECK(status(alice->Get("/api/me/plans/0")) == 404);
-    // Leading zeros are the same number.
-    CHECK(body(alice->Get("/api/me/plans/0000000" + std::to_string(mainId))) == mainPlan);
-    CHECK(status(alice->Get("/api/me/plans/" + std::string(30, '0') + std::to_string(mainId))) == 200);
-    CHECK(status(alice->Get("/api/me/plans/2147483648")) == 404);
-
-    // DELETE removes a plan and its courses, but never the student's last plan.
-    CHECK(status(alice->Delete(planUrl(copyId))) == 204);
-    CHECK(status(alice->Get(planUrl(copyId))) == 404);
-    CHECK(status(alice->Delete(planUrl(copyId))) == 404);
-    CHECK(status(alice->Delete(planUrl(emptyId))) == 204);
-    auto last = alice->Delete(planUrl(mainId));
-    CHECK(status(last) == 400);
-    CHECK(body(last)["error"] == "You need at least one plan");
-    CHECK(body(alice->Get("/api/me/plans")).size() == 1);
+// Trimmed like JavaScript's trim(), which the frontend uses: a name of only Unicode spaces
+// (no-break space, ideographic space, ...) is empty, and they're trimmed off the ends.
+static void testPlanNameTrimsUnicodeSpaces() {
+  AliceWithThreePlans plans;
+  auto& alice = *plans.alice;
+  for (const char* blank : {"\xC2\xA0", "\xE3\x80\x80", "\xC2\xA0 \xE2\x80\x83\xE2\x80\xA8\xEF\xBB\xBF"}) {
+    auto res = postPlan(alice, {{"name", blank}});
+    CHECK(status(res) == 400);
+    CHECK(body(res)["error"] == "Plan name can't be empty");
+    CHECK(status(patchPlan(alice, plans.copyId, {{"name", blank}})) == 400);
   }
+  auto spaced = postPlan(alice, {{"name", "\xE3\x80\x80Spaced\xC2\xA0\xE2\x80\xAF"}});
+  CHECK(status(spaced) == 201);
+  CHECK(body(spaced)["name"] == "Spaced");
+  CHECK(status(alice.Delete(planUrl(body(spaced).value("planId", 0)))) == 204);
+}
+
+// PATCH renames and changes the emphasis, each on its own; null clears the emphasis.
+static void testPatchPlan() {
+  AliceWithThreePlans plans;
+  auto& alice = *plans.alice;
+  const int copyId = plans.copyId;
+  auto renamed = patchPlan(alice, copyId, {{"name", "Abroad in spring"}});
+  CHECK(status(renamed) == 200);
+  CHECK(body(renamed)["name"] == "Abroad in spring");
+  CHECK(body(renamed)["programId"] == 2);
+  auto cleared = patchPlan(alice, copyId, {{"programId", nullptr}});
+  CHECK(body(cleared)["programId"] == nullptr);
+  CHECK(body(cleared)["name"] == "Abroad in spring");
+  CHECK(body(patchPlan(alice, copyId, {{"programId", 2}}))["programId"] == 2);
+  CHECK(status(patchPlan(alice, copyId, json::object())) == 200);
+  CHECK(status(patchPlan(alice, copyId, {{"name", ""}})) == 400);
+  CHECK(status(patchPlan(alice, copyId, {{"name", std::string("a\0b", 3)}})) == 400);
+  CHECK(status(patchPlan(alice, copyId, {{"programId", 1}})) == 400);
+  CHECK(status(alice.Patch(planUrl(copyId), R"({"name": "Plain text"})", "text/plain")) == 400);
+  CHECK(body(alice.Get("/api/me/plans"))[1]["name"] == "Abroad in spring");  // unchanged by the 400s
+}
+
+// PUT saves one plan and leaves the others alone.
+static void testPutSavesOnePlan() {
+  AliceWithThreePlans plans;
+  auto& alice = *plans.alice;
+  auto saved = putPlan(alice, planUrl(plans.copyId), R"({"courses": [{"code": "CHEM 11", "quarter": 2, "status": "planned"}]})");
+  CHECK(status(saved) == 200);
+  CHECK(body(saved)["planId"] == plans.copyId);
+  CHECK(body(alice.Get(planUrl(plans.copyId)))["courses"].size() == 1);
+  CHECK(body(alice.Get(planUrl(plans.mainId)))["courses"] == plans.mainPlan["courses"]);
+  CHECK(status(putPlan(alice, planUrl(plans.copyId), R"({"courses": "nope"})")) == 400);
+  CHECK(status(alice.Put(planUrl(plans.copyId), R"({"courses": []})", "text/plain")) == 400);
+}
+
+// Another student's plans are 404s, the same as plans that don't exist.
+static void testOtherStudentsPlansNotFound() {
+  AliceWithThreePlans plans;
+  const int mainId = plans.mainId;
+  auto carol = plans.api.newStudent("carol@scu.edu");
+  json carolsPlans = body(carol->Get("/api/me/plans"));  // only her own "Main plan"
+  CHECK(carolsPlans.size() == 1);
+  CHECK(carolsPlans[0]["planId"] != mainId);
+  CHECK(status(carol->Get(planUrl(mainId))) == 404);
+  CHECK(status(putPlan(*carol, planUrl(mainId), R"({"courses": []})")) == 404);
+  CHECK(status(patchPlan(*carol, mainId, {{"name", "Mine now"}})) == 404);
+  CHECK(status(carol->Delete(planUrl(mainId))) == 404);
+  CHECK(status(postPlan(*carol, {{"name", "Copy"}, {"copyFrom", mainId}})) == 404);
+  CHECK(status(postPlan(*carol, {{"name", "Copy"}, {"copyFrom", 2147483648LL}})) == 404);
+  CHECK(body(plans.alice->Get(planUrl(mainId))) == plans.mainPlan);  // untouched
+}
+
+// Ids that can't be a plan are 404s; leading zeros are the same number.
+static void testPlanIdsInUrl() {
+  AliceWithThreePlans plans;
+  auto& alice = *plans.alice;
+  CHECK(status(alice.Get("/api/me/plans/99999")) == 404);
+  CHECK(status(alice.Get("/api/me/plans/99999999999999999999")) == 404);
+  CHECK(status(alice.Get("/api/me/plans/abc")) == 404);
+  CHECK(status(alice.Get("/api/me/plans/0")) == 404);
+  CHECK(body(alice.Get("/api/me/plans/0000000" + std::to_string(plans.mainId))) == plans.mainPlan);
+  CHECK(status(alice.Get("/api/me/plans/" + std::string(30, '0') + std::to_string(plans.mainId))) == 200);
+  CHECK(status(alice.Get("/api/me/plans/2147483648")) == 404);
+}
+
+// DELETE removes a plan and its courses, but never the student's last plan.
+static void testDeletePlan() {
+  AliceWithThreePlans plans;
+  auto& alice = *plans.alice;
+  CHECK(status(alice.Delete(planUrl(plans.copyId))) == 204);
+  CHECK(status(alice.Get(planUrl(plans.copyId))) == 404);
+  CHECK(status(alice.Delete(planUrl(plans.copyId))) == 404);
+  CHECK(status(alice.Delete(planUrl(plans.emptyId))) == 204);
+  auto last = alice.Delete(planUrl(plans.mainId));
+  CHECK(status(last) == 400);
+  CHECK(body(last)["error"] == "You need at least one plan");
+  CHECK(body(alice.Get("/api/me/plans")).size() == 1);
 }
 
 static void testPlanLimit() {
@@ -927,71 +1058,53 @@ static void testCreditTextWithNul() {
   CHECK(plan && (*plan)["credits"][0]["description"] == withNul);
 }
 
-static void testConfirmQuarters() {
+// PATCH /api/me confirms every quarter through confirmedThrough, using one plan's courses
+// and results, and copies those quarters into the student's other plans.
+static void testConfirmNeedsLogin() {
   TestServer api;
-  auto alice = aliceWithFiveCourses(api);
-  const std::string alicePlan = mainPlanUrl(*alice);
-
-  // PATCH /api/me confirms every quarter through confirmedThrough, using one plan's courses
-  // and results, and copies those quarters into the student's other plans.
-  auto patchMe = [&](httplib::Client& c, const json& b) { return c.Patch("/api/me", b.dump(), "application/json"); };
   CHECK(status(api.client.Patch("/api/me", R"({"confirmedThrough": 0, "planId": 1})", "application/json")) == 401);
+}
 
-  // Quinn started in Fall 2024, so Year 1 and Year 2 (quarters 0 to 5) have ended.
-  auto quinn = api.newStudent("quinn@scu.edu");
-  CHECK(body(quinn->Get("/api/me"))["confirmedThrough"].is_null());
-  const std::string mainUrl = mainPlanUrl(*quinn);
-  int mainId = body(quinn->Get(mainUrl))["planId"];
-  CHECK(status(quinn->Put(mainUrl, R"({"courses": [
-    {"code": "CSCI 10", "quarter": 0, "status": "completed"},
-    {"code": "MATH 11", "quarter": 0, "status": "failed"},
-    {"code": "CSCI 60", "quarter": 1, "status": "completed"},
-    {"code": "MATH 11", "quarter": 1, "status": "completed"},
-    {"code": "CSCI 61", "quarter": 4, "status": "planned"}
-  ]})", "application/json")) == 200);
-  json mainBefore = body(quinn->Get(mainUrl));
-
-  // A "what if" plan with a different past, and a later course of its own.
-  int abroadId = body(quinn->Post("/api/me/plans", R"({"name": "Abroad"})", "application/json")).value("planId", 0);
-  const std::string abroadUrl = "/api/me/plans/" + std::to_string(abroadId);
-  CHECK(status(quinn->Put(abroadUrl, R"({"courses": [
-    {"code": "CHEM 11", "quarter": 0, "status": "planned"},
-    {"code": "CSCI 60", "quarter": 1, "status": "planned"},
-    {"code": "CSCI 62", "quarter": 6, "status": "planned"}
-  ]})", "application/json")) == 200);
-  std::string abroadSaved = body(quinn->Get(abroadUrl))["lastSaved"];
-
-  // Bad bodies are 400s, and plans that aren't Quinn's are 404s. Nothing changes.
+// Bad bodies are 400s, and plans that aren't Quinn's are 404s. Nothing changes.
+static void testConfirmRejectsBadBodies() {
+  QuinnWithTwoPlans setup;
   const json badBodies[] = {
       json::object(),
-      {{"planId", mainId}},
-      {{"confirmedThrough", "1"}, {"planId", mainId}},
-      {{"confirmedThrough", 12}, {"planId", mainId}},
-      {{"confirmedThrough", -1}, {"planId", mainId}},
-      {{"confirmedThrough", 4294967296LL}, {"planId", mainId}},
+      {{"planId", setup.mainId}},
+      {{"confirmedThrough", "1"}, {"planId", setup.mainId}},
+      {{"confirmedThrough", 12}, {"planId", setup.mainId}},
+      {{"confirmedThrough", -1}, {"planId", setup.mainId}},
+      {{"confirmedThrough", 4294967296LL}, {"planId", setup.mainId}},
       {{"confirmedThrough", 1}},
-      {{"confirmedThrough", 1}, {"planId", std::to_string(mainId)}},
+      {{"confirmedThrough", 1}, {"planId", std::to_string(setup.mainId)}},
   };
   for (const auto& bad : badBodies) {
-    auto res = patchMe(*quinn, bad);
+    auto res = patchMe(*setup.quinn, bad);
     if (status(res) != 400) std::cerr << "Expected 400 for PATCH /api/me: " << bad.dump() << "\n";
     CHECK(status(res) == 400);
   }
-  CHECK(status(quinn->Patch("/api/me", json{{"confirmedThrough", 1}, {"planId", mainId}}.dump(), "text/plain")) == 400);
-  int alicesId = body(alice->Get("/api/me/plans"))[0]["planId"];
-  CHECK(status(patchMe(*quinn, {{"confirmedThrough", 1}, {"planId", alicesId}})) == 404);
-  CHECK(status(patchMe(*quinn, {{"confirmedThrough", 1}, {"planId", 99999}})) == 404);
-  CHECK(status(patchMe(*quinn, {{"confirmedThrough", 1}, {"planId", 2147483648LL}})) == 404);
-  CHECK(body(quinn->Get("/api/me"))["confirmedThrough"].is_null());
-  CHECK(body(quinn->Get(abroadUrl))["lastSaved"] == abroadSaved);
+  CHECK(status(setup.quinn->Patch("/api/me", json{{"confirmedThrough", 1}, {"planId", setup.mainId}}.dump(), "text/plain")) ==
+        400);
+  int alicesId = body(setup.alice->Get("/api/me/plans"))[0]["planId"];
+  CHECK(status(patchMe(*setup.quinn, {{"confirmedThrough", 1}, {"planId", alicesId}})) == 404);
+  CHECK(status(patchMe(*setup.quinn, {{"confirmedThrough", 1}, {"planId", 99999}})) == 404);
+  CHECK(status(patchMe(*setup.quinn, {{"confirmedThrough", 1}, {"planId", 2147483648LL}})) == 404);
+  CHECK(body(setup.quinn->Get("/api/me"))["confirmedThrough"].is_null());
+  CHECK(body(setup.quinn->Get(setup.abroadUrl))["lastSaved"] == setup.abroadSaved);
+}
 
-  // Confirming through Year 1 Winter copies quarters 0 and 1, results and retakes included,
-  // into "Abroad", which keeps its own later courses. The main plan is unchanged.
-  auto confirmed = patchMe(*quinn, {{"confirmedThrough", 1}, {"planId", mainId}});
+// Confirming through Year 1 Winter copies quarters 0 and 1, results and retakes included,
+// into "Abroad", which keeps its own later courses. The main plan is unchanged.
+static void testConfirmCopiesPastQuarters() {
+  QuinnWithTwoPlans setup;
+  // lastSaved has millisecond precision, and on a fast machine this confirm can land in the
+  // same millisecond as the setup's last save, which would hide the change checked below.
+  std::this_thread::sleep_for(std::chrono::milliseconds(2));
+  auto confirmed = patchMe(*setup.quinn, {{"confirmedThrough", 1}, {"planId", setup.mainId}});
   CHECK(status(confirmed) == 200);
   CHECK(body(confirmed) == json({{"email", "quinn@scu.edu"}, {"startYear", 2024}, {"confirmedThrough", 1}}));
-  CHECK(body(quinn->Get("/api/me"))["confirmedThrough"] == 1);
-  json abroad = body(quinn->Get(abroadUrl));
+  CHECK(body(setup.quinn->Get("/api/me"))["confirmedThrough"] == 1);
+  json abroad = body(setup.quinn->Get(setup.abroadUrl));
   CHECK(abroad["courses"] == json::parse(R"([
     {"code": "CSCI 10", "quarter": 0, "status": "completed"},
     {"code": "MATH 11", "quarter": 0, "status": "failed"},
@@ -999,43 +1112,63 @@ static void testConfirmQuarters() {
     {"code": "MATH 11", "quarter": 1, "status": "completed"},
     {"code": "CSCI 62", "quarter": 6, "status": "planned"}
   ])"));
-  CHECK(abroad["lastSaved"] != abroadSaved);
-  CHECK(body(quinn->Get(mainUrl)) == mainBefore);
+  CHECK(abroad["lastSaved"] != setup.abroadSaved);
+  CHECK(body(setup.quinn->Get(setup.mainUrl)) == setup.mainBefore);
   // Other students' plans and confirmations aren't touched.
-  CHECK(body(alice->Get("/api/me"))["confirmedThrough"].is_null());
-  CHECK(body(alice->Get(alicePlan))["courses"].size() == 5);
+  CHECK(body(setup.alice->Get("/api/me"))["confirmedThrough"].is_null());
+  CHECK(body(setup.alice->Get(setup.alicePlan))["courses"].size() == 5);
+}
 
-  // Every course in a confirmed quarter needs a result: CSCI 61 in quarter 4 is still planned.
-  auto planned = patchMe(*quinn, {{"confirmedThrough", 4}, {"planId", mainId}});
+// Every course in a confirmed quarter needs a result: CSCI 61 in quarter 4 is still planned.
+static void testConfirmNeedsResults() {
+  QuinnWithTwoPlans setup;
+  setup.confirmYearOneWinter();
+  auto planned = patchMe(*setup.quinn, {{"confirmedThrough", 4}, {"planId", setup.mainId}});
   CHECK(status(planned) == 400);
   CHECK(body(planned)["error"] == "CSCI 61 in Year 2 Winter needs a result: completed or failed");
-  CHECK(body(quinn->Get("/api/me"))["confirmedThrough"] == 1);
+  CHECK(body(setup.quinn->Get("/api/me"))["confirmedThrough"] == 1);
+}
 
-  // Passing CSCI 62 in Year 1 Spring would leave "Abroad" taking it again in Year 3 Fall,
-  // so nothing is confirmed or copied until that plan is changed.
-  json courses = mainBefore["courses"];
+// Passing CSCI 62 in Year 1 Spring would leave "Abroad" taking it again in Year 3 Fall, so
+// nothing is confirmed or copied until that plan is changed. Once "Abroad" drops it (keeping
+// its confirmed quarters, which can't change), the confirmation goes through.
+static void testConfirmRetakeConflict() {
+  QuinnWithTwoPlans setup;
+  setup.confirmYearOneWinter();
+  json abroad = body(setup.quinn->Get(setup.abroadUrl));
+  json courses = setup.mainBefore["courses"];
   courses.push_back({{"code", "CSCI 62"}, {"quarter", 2}, {"status", "completed"}});
-  CHECK(status(quinn->Put(mainUrl, json{{"courses", courses}}.dump(), "application/json")) == 200);
-  auto conflict = patchMe(*quinn, {{"confirmedThrough", 2}, {"planId", mainId}});
+  CHECK(status(putPlan(*setup.quinn, setup.mainUrl, json{{"courses", courses}}.dump())) == 200);
+  auto conflict = patchMe(*setup.quinn, {{"confirmedThrough", 2}, {"planId", setup.mainId}});
   CHECK(status(conflict) == 400);
   CHECK(body(conflict)["error"] ==
         "In \"Abroad\": CSCI 62 is in the plan more than once; only a failed attempt can be retaken");
-  CHECK(body(quinn->Get("/api/me"))["confirmedThrough"] == 1);
-  CHECK(body(quinn->Get(abroadUrl)) == abroad);
+  CHECK(body(setup.quinn->Get("/api/me"))["confirmedThrough"] == 1);
+  CHECK(body(setup.quinn->Get(setup.abroadUrl)) == abroad);
 
-  // Once "Abroad" drops it (keeping its confirmed quarters, which can't change), the
-  // confirmation goes through.
   json abroadPast = abroad["courses"];
   abroadPast.erase(abroadPast.end() - 1);  // CSCI 62 in Year 3 Fall
-  CHECK(status(quinn->Put(abroadUrl, json{{"courses", abroadPast}}.dump(), "application/json")) == 200);
-  CHECK(status(patchMe(*quinn, {{"confirmedThrough", 2}, {"planId", mainId}})) == 200);
-  CHECK(body(quinn->Get(abroadUrl))["courses"].size() == 5);
+  CHECK(status(putPlan(*setup.quinn, setup.abroadUrl, json{{"courses", abroadPast}}.dump())) == 200);
+  CHECK(status(patchMe(*setup.quinn, {{"confirmedThrough", 2}, {"planId", setup.mainId}})) == 200);
+  CHECK(body(setup.quinn->Get(setup.abroadUrl))["courses"].size() == 5);
+}
 
-  // A new plan with no courses still starts with the confirmed quarters, results included,
-  // and nothing after them.
-  json fresh = body(quinn->Post("/api/me/plans", R"({"name": "Fresh"})", "application/json"));
-  json freshCourses = body(quinn->Get("/api/me/plans/" + std::to_string(fresh.value("planId", 0))))["courses"];
-  json mainNow = body(quinn->Get(mainUrl));
+// A new plan with no courses still starts with the confirmed quarters, results included,
+// and nothing after them.
+static void testNewPlanStartsWithConfirmedQuarters() {
+  QuinnWithTwoPlans setup;
+  // Quinn passes CSCI 62 in Year 1 Spring, "Abroad" no longer plans it later, and she
+  // confirms through Year 1 Spring.
+  json courses = setup.mainBefore["courses"];
+  courses.push_back({{"code", "CSCI 62"}, {"quarter", 2}, {"status", "completed"}});
+  CHECK(status(putPlan(*setup.quinn, setup.mainUrl, json{{"courses", courses}}.dump())) == 200);
+  CHECK(status(putPlan(*setup.quinn, setup.abroadUrl, R"({"courses": [{"code": "CHEM 11", "quarter": 0, "status": "planned"}]})")) ==
+        200);
+  CHECK(status(patchMe(*setup.quinn, {{"confirmedThrough", 2}, {"planId", setup.mainId}})) == 200);
+
+  json fresh = body(postPlan(*setup.quinn, {{"name", "Fresh"}}));
+  json freshCourses = body(setup.quinn->Get(planUrl(fresh.value("planId", 0))))["courses"];
+  json mainNow = body(setup.quinn->Get(setup.mainUrl));
   json mainPast = json::array();
   for (const auto& row : mainNow["courses"]) {
     if (row["quarter"] <= 2) mainPast.push_back(row);
@@ -1043,28 +1176,35 @@ static void testConfirmQuarters() {
   CHECK(mainPast.size() == 5);
   CHECK(freshCourses == mainPast);
   // Another student's new plan starts empty, since they haven't confirmed anything.
-  json alicesNew = body(alice->Post("/api/me/plans", R"({"name": "Fresh"})", "application/json"));
-  CHECK(body(alice->Get("/api/me/plans/" + std::to_string(alicesNew.value("planId", 0))))["courses"] == json::array());
+  json alicesNew = body(postPlan(*setup.alice, {{"name", "Fresh"}}));
+  CHECK(body(setup.alice->Get(planUrl(alicesNew.value("planId", 0))))["courses"] == json::array());
+}
 
-  // "confirmedThrough": null unlocks every quarter, with or without planId, so the student
-  // can fix a past quarter and then confirm again. It copies nothing.
-  json abroadNow = body(quinn->Get(abroadUrl));
-  auto unlocked = patchMe(*quinn, {{"confirmedThrough", nullptr}, {"planId", mainId}});
+// "confirmedThrough": null unlocks every quarter, with or without planId, so the student
+// can fix a past quarter and then confirm again. It copies nothing.
+static void testUnlockConfirmedQuarters() {
+  QuinnWithTwoPlans setup;
+  setup.confirmYearOneWinter();
+  json abroadNow = body(setup.quinn->Get(setup.abroadUrl));
+  auto unlocked = patchMe(*setup.quinn, {{"confirmedThrough", nullptr}, {"planId", setup.mainId}});
   CHECK(status(unlocked) == 200);
   CHECK(body(unlocked) == json({{"email", "quinn@scu.edu"}, {"startYear", 2024}, {"confirmedThrough", nullptr}}));
-  CHECK(body(quinn->Get("/api/me"))["confirmedThrough"].is_null());
-  CHECK(body(quinn->Get(abroadUrl)) == abroadNow);
+  CHECK(body(setup.quinn->Get("/api/me"))["confirmedThrough"].is_null());
+  CHECK(body(setup.quinn->Get(setup.abroadUrl)) == abroadNow);
   // A PUT may now change courses in quarters that were confirmed.
-  CHECK(status(quinn->Put(mainUrl, R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "completed"}]})",
-                          "application/json")) == 200);
-  CHECK(body(quinn->Get(mainUrl))["courses"].size() == 1);
-  CHECK(status(patchMe(*quinn, {{"confirmedThrough", 0}, {"planId", mainId}})) == 200);
-  CHECK(body(quinn->Get("/api/me"))["confirmedThrough"] == 0);
-  auto unlockedAgain = patchMe(*quinn, {{"confirmedThrough", nullptr}});
+  CHECK(status(putPlan(*setup.quinn, setup.mainUrl, R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "completed"}]})")) ==
+        200);
+  CHECK(body(setup.quinn->Get(setup.mainUrl))["courses"].size() == 1);
+  CHECK(status(patchMe(*setup.quinn, {{"confirmedThrough", 0}, {"planId", setup.mainId}})) == 200);
+  CHECK(body(setup.quinn->Get("/api/me"))["confirmedThrough"] == 0);
+  auto unlockedAgain = patchMe(*setup.quinn, {{"confirmedThrough", nullptr}});
   CHECK(status(unlockedAgain) == 200);
   CHECK(body(unlockedAgain)["confirmedThrough"].is_null());
+}
 
-  // A quarter that hasn't ended yet is a 400. Rex starts in 2100.
+// A quarter that hasn't ended yet is a 400. Rex starts in 2100.
+static void testConfirmQuarterNotEnded() {
+  TestServer api;
   auto rex = std::make_unique<httplib::Client>("127.0.0.1", api.port);
   auto signup = post(*rex, "/api/signup", {{"email", "rex@scu.edu"}, {"password", "correct horse"}, {"startYear", 2100}});
   rex->set_default_headers({{"Cookie", sessionCookie(signup)}});
@@ -1304,7 +1444,6 @@ static void testNeverSavedPlans() {
   // gives it one, and a copy has one because its courses are saved.
   auto nora = api.newStudent("nora@scu.edu");
   auto plans = [&] { return body(nora->Get("/api/me/plans")); };
-  auto planUrl = [](int id) { return "/api/me/plans/" + std::to_string(id); };
   int mainId = plans()[0].value("planId", 0);
   CHECK(plans()[0]["lastSaved"].is_null());
   CHECK(body(nora->Get(planUrl(mainId)))["lastSaved"].is_null());
@@ -1773,6 +1912,127 @@ static void testQuarterEnds() {
   CHECK(dates.confirmedThrough(studentId) == 2);
 }
 
+// The input checks on their own, without a server, so a failure points at the check itself.
+static void testIsValidEmail() {
+  CHECK(isValidEmail("ana@scu.edu"));
+  CHECK(isValidEmail("a.b+tag@mail.scu.edu"));
+  CHECK(!isValidEmail(""));
+  CHECK(!isValidEmail("ana"));
+  CHECK(!isValidEmail("@scu.edu"));
+  CHECK(!isValidEmail("ana@scu"));
+  CHECK(!isValidEmail("ana@.scu.edu"));
+  CHECK(!isValidEmail("ana@scu.edu."));
+  CHECK(!isValidEmail("ana@scu..edu"));
+  CHECK(!isValidEmail("ana@b@scu.edu"));
+  CHECK(!isValidEmail("ana b@scu.edu"));
+  CHECK(!isValidEmail("ana\t@scu.edu"));
+  CHECK(!isValidEmail("\"ana\"@scu.edu"));
+  CHECK(!isValidEmail("\xC3\xA9@scu.edu"));  // é: not ASCII
+  // 254 characters is the most allowed.
+  const std::string domain = "@scu.edu";
+  CHECK(isValidEmail(std::string(254 - domain.size(), 'a') + domain));
+  CHECK(!isValidEmail(std::string(255 - domain.size(), 'a') + domain));
+}
+
+static void testNormalizeEmail() {
+  CHECK(normalizeEmail("  Ana@SCU.edu ") == "ana@scu.edu");
+  CHECK(normalizeEmail("\xC2\xA0" "ana@scu.edu") == "ana@scu.edu");  // no-break space
+}
+
+static void testTrimmed() {
+  CHECK(trimmed("") == "");
+  CHECK(trimmed("   ") == "");
+  CHECK(trimmed(" \t\nplan\r ") == "plan");
+  CHECK(trimmed("two words") == "two words");
+  CHECK(trimmed("a b ") == "a b");
+  // The Unicode spaces JavaScript's trim() removes, at either end but not in the middle.
+  CHECK(trimmed("\xE3\x80\x80Spaced\xC2\xA0\xE2\x80\xAF") == "Spaced");
+  CHECK(trimmed("\xEF\xBB\xBF" "a" "\xE2\x80\xA8") == "a");
+  CHECK(trimmed("a\xC2\xA0" "b") == "a\xC2\xA0" "b");
+  CHECK(trimmed("\xC2\xA0 \xE2\x80\x83\xE2\x80\xA8\xEF\xBB\xBF").empty());
+  // A non-space character that shares a first byte with a space is kept.
+  CHECK(trimmed("\xE2\x80\x8B") == "\xE2\x80\x8B");  // zero-width space: trim() keeps it too
+}
+
+static void testCharacterCount() {
+  CHECK(utf8Length("") == 0);
+  CHECK(utf8Length("plan") == 4);
+  CHECK(utf8Length("\xC3\xA9") == 1);          // é, 2 bytes
+  CHECK(utf8Length("\xE3\x80\x80") == 1);      // ideographic space, 3 bytes
+  CHECK(utf8Length("\xF0\x9F\x93\x9A") == 1);  // an emoji, 4 bytes
+  CHECK(utf8Length("caf\xC3\xA9") == 4);
+}
+
+static void testControlCharacters() {
+  CHECK(!hasControlCharacter("Plan A"));
+  CHECK(!hasControlCharacter("caf\xC3\xA9"));
+  CHECK(hasControlCharacter(std::string("a\0b", 3)));
+  CHECK(hasControlCharacter("Tab\there"));
+  CHECK(hasControlCharacter("Delete\x7f"));
+}
+
+static void testParseId() {
+  CHECK(parseId(json(1)) == 1);
+  CHECK(parseId(json(2147483647)) == 2147483647);
+  CHECK(!parseId(json(0)));
+  CHECK(!parseId(json(-1)));
+  CHECK(!parseId(json(2147483648LL)));
+  CHECK(!parseId(json::parse("18446744073709551615")));  // 2^64 - 1, unsigned in nlohmann
+  CHECK(integerOf(json::parse("18446744073709551615")) == INT64_MAX);
+}
+
+// The error a credit gets, or "" if it parses.
+static std::string creditError(const json& credit) {
+  try {
+    parseCredit(credit);
+    return "";
+  } catch (const BadRequest& e) {
+    return e.what();
+  }
+}
+
+static void testParseCredit() {
+  PlanCredit credit = parseCredit(
+      {{"kind", "ap"}, {"description", "  AP Calculus BC "}, {"units", 8}, {"requirementId", 3}, {"courseCode", "MATH 11"}});
+  CHECK(credit.kind == "ap");
+  CHECK(credit.description == "AP Calculus BC");
+  CHECK(credit.units == 8);
+  CHECK(credit.requirementId == 3);
+  CHECK(credit.courseCode == std::optional<std::string>("MATH 11"));
+
+  PlanCredit bare = parseCredit({{"kind", "core"}, {"description", "x"}, {"units", 1}, {"requirementId", nullptr}});
+  CHECK(!bare.requirementId);
+  CHECK(!bare.courseCode);
+
+  const json ok = {{"kind", "elective"}, {"description", "Units"}, {"units", 4}};
+  auto with = [&](const std::string& key, const json& value) {
+    json changed = ok;
+    changed[key] = value;
+    return changed;
+  };
+  CHECK(creditError(ok) == "");
+  CHECK(creditError(json::array()) == "Each credit must be an object");
+  CHECK(creditError(with("kind", "minor")) ==
+        "\"kind\" must be \"core\", \"elective\", \"ap\", \"transfer\" or \"abroad\"");
+  CHECK(creditError(with("description", "\xC2\xA0 ")) == "A credit's \"description\" can't be empty");
+  CHECK(creditError(with("description", "a\nb")) == "A credit's \"description\" can't contain control characters");
+  CHECK(creditError(with("description", std::string(100, 'x'))) == "");
+  CHECK(creditError(with("description", std::string(101, 'x'))) ==
+        "A credit's \"description\" must be at most 100 characters");
+  CHECK(creditError(with("units", 0)) == "A credit's \"units\" must be 1 to 60");
+  CHECK(creditError(with("units", 60)) == "");
+  CHECK(creditError(with("units", 61)) == "A credit's \"units\" must be 1 to 60");
+  CHECK(creditError(with("units", 4294967297LL)) == "A credit's \"units\" must be 1 to 60");
+  CHECK(creditError(with("units", "4")) == "Each credit needs an integer \"units\"");
+  CHECK(creditError(with("requirementId", "3")) == "\"requirementId\" must be an integer or null");
+  CHECK(creditError(with("requirementId", 0)) == "Requirement 0 doesn't exist");
+  CHECK(creditError(with("courseCode", 11)) == "\"courseCode\" must be a course code or null");
+  // The first problem wins, in field order.
+  json twoMistakes = with("units", 0);
+  twoMistakes["kind"] = "minor";
+  CHECK(creditError(twoMistakes) == "\"kind\" must be \"core\", \"elective\", \"ap\", \"transfer\" or \"abroad\"");
+}
+
 struct Test {
   const char* name;
   void (*run)();
@@ -1787,13 +2047,38 @@ const Test kTests[] = {
     NAMED(testAuthNeedsJson),
     NAMED(testLogin),
     NAMED(testSessions),
-    NAMED(testSavePlan),
-    NAMED(testPlans),
+    NAMED(testSignUpMakesMainPlan),
+    NAMED(testOldPlanRoutesGone),
+    NAMED(testSavePlanRoundTrip),
+    NAMED(testSavePlanReplaces),
+    NAMED(testSavePlanRejectsBadBodies),
+    NAMED(testSavePlanRetakes),
+    NAMED(testSavePlanUnitLimit),
+    NAMED(testSavePlanOnlyOwnPlan),
+    NAMED(testPlansNeedLogin),
+    NAMED(testPlanList),
+    NAMED(testCreatePlanCopy),
+    NAMED(testCreateEmptyPlan),
+    NAMED(testPlanNameLength),
+    NAMED(testCreatePlanRejectsBadBodies),
+    NAMED(testPlanNameTrimsUnicodeSpaces),
+    NAMED(testPatchPlan),
+    NAMED(testPutSavesOnePlan),
+    NAMED(testOtherStudentsPlansNotFound),
+    NAMED(testPlanIdsInUrl),
+    NAMED(testDeletePlan),
     NAMED(testPlanLimit),
     NAMED(testCredits),
     NAMED(testCreditCourseCodes),
     NAMED(testCreditTextWithNul),
-    NAMED(testConfirmQuarters),
+    NAMED(testConfirmNeedsLogin),
+    NAMED(testConfirmRejectsBadBodies),
+    NAMED(testConfirmCopiesPastQuarters),
+    NAMED(testConfirmNeedsResults),
+    NAMED(testConfirmRetakeConflict),
+    NAMED(testNewPlanStartsWithConfirmedQuarters),
+    NAMED(testUnlockConfirmedQuarters),
+    NAMED(testConfirmQuarterNotEnded),
     NAMED(testConfirmedQuartersKeepCourses),
     NAMED(testPrograms),
     NAMED(testNotFound),
@@ -1813,6 +2098,13 @@ const Test kTests[] = {
     NAMED(testServerError),
     NAMED(testSantaClaraDate),
     NAMED(testQuarterEnds),
+    NAMED(testIsValidEmail),
+    NAMED(testNormalizeEmail),
+    NAMED(testTrimmed),
+    NAMED(testCharacterCount),
+    NAMED(testControlCharacters),
+    NAMED(testParseId),
+    NAMED(testParseCredit),
 };
 
 int main(int argc, char** argv) {

@@ -1,0 +1,167 @@
+// Darren Hu
+#include "Validation.h"
+
+#include <algorithm>
+#include <cctype>
+#include <climits>
+
+using nlohmann::json;
+
+namespace {
+
+// The UTF-8 of the non-ASCII characters JavaScript's trim() removes: U+00A0, U+1680,
+// U+2000 to U+200A, U+2028, U+2029, U+202F, U+205F, U+3000 and U+FEFF.
+const std::string kUnicodeSpaces[] = {
+    "\xC2\xA0",     "\xE1\x9A\x80", "\xE2\x80\x80", "\xE2\x80\x81", "\xE2\x80\x82", "\xE2\x80\x83",
+    "\xE2\x80\x84", "\xE2\x80\x85", "\xE2\x80\x86", "\xE2\x80\x87", "\xE2\x80\x88", "\xE2\x80\x89",
+    "\xE2\x80\x8A", "\xE2\x80\xA8", "\xE2\x80\xA9", "\xE2\x80\xAF", "\xE2\x81\x9F", "\xE3\x80\x80",
+    "\xEF\xBB\xBF"};
+
+// The longest address SMTP can deliver to (RFC 5321).
+constexpr size_t kMaxEmailLength = 254;
+
+constexpr size_t kMaxCreditDescriptionLength = 100;
+// Far more than any one credit is worth, so a bigger number is a typo.
+constexpr int kMaxCreditUnits = 60;
+
+// The length in bytes of the space at text[start, end) that starts (atStart) or ends there,
+// or 0 if there isn't one.
+size_t spaceLength(const std::string& text, size_t start, size_t end, bool atStart) {
+  unsigned char edge = atStart ? text[start] : text[end - 1];
+  if (std::isspace(edge)) return 1;
+  for (const std::string& space : kUnicodeSpaces) {
+    if (end - start < space.size()) continue;
+    size_t at = atStart ? start : end - space.size();
+    if (text.compare(at, space.size(), space) == 0) return space.size();
+  }
+  return 0;
+}
+
+}  // namespace
+
+std::string trimmed(const std::string& text) {
+  size_t start = 0;
+  size_t end = text.size();
+  while (start < end) {
+    size_t n = spaceLength(text, start, end, true);
+    if (n == 0) break;
+    start += n;
+  }
+  while (start < end) {
+    size_t n = spaceLength(text, start, end, false);
+    if (n == 0) break;
+    end -= n;
+  }
+  return text.substr(start, end - start);
+}
+
+size_t utf8Length(const std::string& text) {
+  // Continuation bytes (10xxxxxx) belong to the character before them, so they aren't counted.
+  return std::count_if(text.begin(), text.end(), [](unsigned char c) { return (c & 0xC0) != 0x80; });
+}
+
+std::string lowercased(std::string text) {
+  std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return std::tolower(c); });
+  return text;
+}
+
+bool hasControlCharacter(const std::string& text) {
+  return std::any_of(text.begin(), text.end(), [](unsigned char c) { return c < 0x20 || c == 0x7f; });
+}
+
+std::string normalizeEmail(const std::string& email) { return lowercased(trimmed(email)); }
+
+bool isValidEmail(const std::string& email) {
+  static const std::string kNotAllowed = "\",;:<>()[]\\";
+  if (email.size() > kMaxEmailLength) return false;
+  for (unsigned char c : email) {
+    if (c <= ' ' || c >= 0x7f || kNotAllowed.find(static_cast<char>(c)) != std::string::npos) return false;
+  }
+  size_t at = email.find('@');
+  if (at == std::string::npos || at == 0 || email.find('@', at + 1) != std::string::npos) return false;
+  std::string domain = email.substr(at + 1);
+  size_t dot = domain.find('.');
+  return dot != std::string::npos && domain.front() != '.' && domain.back() != '.' &&
+         domain.find("..") == std::string::npos;
+}
+
+std::int64_t integerOf(const json& value) {
+  if (value.is_number_unsigned() && value.get<std::uint64_t>() > static_cast<std::uint64_t>(INT64_MAX)) {
+    return INT64_MAX;
+  }
+  return value.get<std::int64_t>();
+}
+
+std::optional<int> parseId(const json& value) {
+  auto id = integerOf(value);
+  if (id < 1 || id > INT32_MAX) return std::nullopt;
+  return static_cast<int>(id);
+}
+
+namespace {
+
+// "kind" is one of the credit kinds the frontend offers.
+std::string parseCreditKind(const json& c) {
+  if (!c.contains("kind") || !c["kind"].is_string()) throw BadRequest("Each credit needs a string \"kind\"");
+  std::string kind = c["kind"];
+  if (kind != "core" && kind != "elective" && kind != "ap" && kind != "transfer" && kind != "abroad") {
+    throw BadRequest("\"kind\" must be \"core\", \"elective\", \"ap\", \"transfer\" or \"abroad\"");
+  }
+  return kind;
+}
+
+// "description" trimmed, 1 to kMaxCreditDescriptionLength characters, with no control characters.
+std::string parseCreditDescription(const json& c) {
+  if (!c.contains("description") || !c["description"].is_string()) {
+    throw BadRequest("Each credit needs a string \"description\"");
+  }
+  std::string description = trimmed(c["description"]);
+  if (description.empty()) throw BadRequest("A credit's \"description\" can't be empty");
+  if (hasControlCharacter(description)) {
+    throw BadRequest("A credit's \"description\" can't contain control characters");
+  }
+  if (utf8Length(description) > kMaxCreditDescriptionLength) {
+    throw BadRequest("A credit's \"description\" must be at most " + std::to_string(kMaxCreditDescriptionLength) +
+                     " characters");
+  }
+  return description;
+}
+
+int parseCreditUnits(const json& c) {
+  if (!c.contains("units") || !c["units"].is_number_integer()) throw BadRequest("Each credit needs an integer \"units\"");
+  // Check the range before narrowing to int, so 4294967297 isn't read as 1.
+  auto units = integerOf(c["units"]);
+  if (units < 1 || units > kMaxCreditUnits) {
+    throw BadRequest("A credit's \"units\" must be 1 to " + std::to_string(kMaxCreditUnits));
+  }
+  return static_cast<int>(units);
+}
+
+std::optional<int> parseCreditRequirementId(const json& c) {
+  if (!c.contains("requirementId") || c["requirementId"].is_null()) return std::nullopt;
+  if (!c["requirementId"].is_number_integer()) throw BadRequest("\"requirementId\" must be an integer or null");
+  auto id = parseId(c["requirementId"]);
+  // dump() shows the number as it was sent, even one too big for 64 bits.
+  if (!id) throw BadRequest("Requirement " + c["requirementId"].dump() + " doesn't exist");
+  return id;
+}
+
+std::optional<std::string> parseCreditCourseCode(const json& c) {
+  if (!c.contains("courseCode") || c["courseCode"].is_null()) return std::nullopt;
+  if (!c["courseCode"].is_string()) throw BadRequest("\"courseCode\" must be a course code or null");
+  return c["courseCode"].get<std::string>();
+}
+
+}  // namespace
+
+PlanCredit parseCredit(const json& c) {
+  if (!c.is_object()) throw BadRequest("Each credit must be an object");
+  // One statement per field, in this order, so a credit with several mistakes always gets
+  // the same error.
+  std::string kind = parseCreditKind(c);
+  std::string description = parseCreditDescription(c);
+  int units = parseCreditUnits(c);
+  std::optional<int> requirementId = parseCreditRequirementId(c);
+  std::optional<std::string> courseCode = parseCreditCourseCode(c);
+  return {kind, description, units, requirementId, courseCode};
+}
