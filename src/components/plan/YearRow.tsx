@@ -20,7 +20,7 @@ export default function YearRow({ year }: { year: number }) {
   const warnings = plan.prerequisiteWarnings();
   const units = quarters.reduce((sum, q) => sum + plan.unitsIn(q), 0);
   // Once the plan meets everything to graduate, the quarters after it say so.
-  const afterGraduation = afterGraduationIn(plan, usePlanRequirements(), usePlans().openPlan.programId !== null);
+  const afterGraduation = afterGraduationIn(plan, usePlanRequirements(), usePlans().openPlan.programId);
   // The year's name labels its section; the units are extra detail in the heading.
   const name = <YearTitle id={`year-${year + 1}`} year={year} />;
   const detail = (

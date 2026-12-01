@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useParams } from 'react-router';
 import type { SharedPlan as SharedPlanData } from '@/api/client';
 import CourseStatusIcon from '@/components/plan/CourseStatusIcon';
-import GraduationStatus from '@/components/plan/GraduationStatus';
+import { SharedGraduationStatus } from '@/components/plan/GraduationStatus';
 import { QuarterFrame, QuarterGrid, YearDetail, YearTitle } from '@/components/plan/PlanGrid';
 import RequirementStateIcon from '@/components/requirements/RequirementStateIcon';
 import { afterGraduation as afterGraduationIn, afterGraduationText } from '@/domain/graduation';
@@ -64,7 +64,7 @@ function SharedPlan({ plan, name, programId, startYear, lastSaved }: SharedPlanD
   const progress = plan.requirementProgress(requirements);
   const emphasis = programs.find((p) => p.programId === programId)?.name;
   // Like the plan page, quarters after the plan meets everything to graduate say so.
-  const afterGraduation = afterGraduationIn(plan, requirements, programId !== null);
+  const afterGraduation = afterGraduationIn(plan, requirements, programId);
 
   return (
     <Page>
@@ -77,13 +77,7 @@ function SharedPlan({ plan, name, programId, startYear, lastSaved }: SharedPlanD
       </div>
       <Card className="gap-3">
         <CardContent className="space-y-2">
-          <GraduationStatus
-            plan={plan}
-            requirements={requirements}
-            startYear={startYear}
-            hasEmphasis={programId !== null}
-            own={false}
-          />
+          <SharedGraduationStatus plan={plan} requirements={requirements} startYear={startYear} emphasisId={programId} />
           <p className="text-sm">
             {progress.filter((p) => p.state === 'completed').length} of {progress.length} requirements completed,{' '}
             {progress.filter((p) => p.state === 'planned').length} more covered by the plan

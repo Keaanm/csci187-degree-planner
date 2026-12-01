@@ -92,16 +92,16 @@ describe('DegreePlan.requirementProgress', () => {
   });
 });
 
-describe('completed and planned units (graduationUnits)', () => {
+describe('completed and planned units (completedGraduationUnits, graduationUnits)', () => {
   it('splits the units into completed and the whole plan', () => {
     const plan = DegreePlan.empty(catalog).addCourse(0, 'CSCI 10').addCourse(1, 'CSCI 60').setStatus(0, 'CSCI 10', 'completed');
-    expect(plan.graduationUnits(true)).toBe(5);
+    expect(plan.completedGraduationUnits()).toBe(5);
     expect(plan.graduationUnits()).toBe(10);
   });
 
   it('counts courses that no requirement lists, since every unit counts toward graduating', () => {
     const plan = DegreePlan.empty(catalog).addCourse(0, 'CSEN 10').setStatus(0, 'CSEN 10', 'completed');
-    expect(plan.graduationUnits(true)).toBe(catalog.find((c) => c.code === 'CSEN 10')?.units);
+    expect(plan.completedGraduationUnits()).toBe(catalog.find((c) => c.code === 'CSEN 10')?.units);
   });
 
   it('completes a choose-N requirement once enough of its courses are completed', () => {

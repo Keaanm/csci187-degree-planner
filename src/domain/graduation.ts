@@ -1,15 +1,26 @@
 import type { DegreePlan } from '@/domain/DegreePlan';
 import type { DegreeRequirement } from '@/domain/DegreeRequirement';
 
+// Whether the plan meets everything to graduate (see DegreePlan.graduation), for a plan
+// with the emphasis `emphasisId`. The B.S. needs an emphasis, so a plan without one
+// (`emphasisId` null) never does.
+export function graduationState(
+  plan: DegreePlan,
+  requirements: readonly DegreeRequirement[],
+  emphasisId: number | null,
+): 'completed' | 'planned' | null {
+  return emphasisId === null ? null : plan.graduation(requirements);
+}
+
 // The quarter a plan that meets everything to graduate finishes in, or null if it doesn't
 // meet everything yet. Quarters after it are "After graduation" instead of looking
 // unfinished. Uses the same check as the summary's headline (GraduationStatus).
 export function graduationQuarter(
   plan: DegreePlan,
   requirements: readonly DegreeRequirement[],
-  hasEmphasis: boolean,
+  emphasisId: number | null,
 ): number | null {
-  return plan.graduation(requirements, hasEmphasis) === null ? null : plan.lastQuarter();
+  return graduationState(plan, requirements, emphasisId) === null ? null : plan.lastQuarter();
 }
 
 // Whether a quarter comes after the one the plan finishes in, once the plan meets
@@ -17,9 +28,9 @@ export function graduationQuarter(
 export function afterGraduation(
   plan: DegreePlan,
   requirements: readonly DegreeRequirement[],
-  hasEmphasis: boolean,
+  emphasisId: number | null,
 ): (quarter: number) => boolean {
-  const graduated = graduationQuarter(plan, requirements, hasEmphasis);
+  const graduated = graduationQuarter(plan, requirements, emphasisId);
   return (quarter) => graduated !== null && quarter > graduated;
 }
 

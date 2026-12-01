@@ -143,7 +143,7 @@ describe('credit that counts as a course', () => {
   it("counts the credit's units once, not the course's as well", () => {
     const plan = empty().addCredit(apCalc);
     expect(plan.graduationUnits()).toBe(8);
-    expect(plan.graduationUnits(true)).toBe(8);
+    expect(plan.completedGraduationUnits()).toBe(8);
     expect(plan.totalUnits()).toBe(0);
   });
 

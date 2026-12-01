@@ -234,10 +234,14 @@ export class DegreePlan {
     return this.credits.reduce((sum, c) => sum + c.units, 0);
   }
 
-  // Units toward graduation: courses that aren't failed, and other credit. With
-  // `completedOnly`, only completed courses and other credit.
-  graduationUnits(completedOnly = false): number {
-    return (completedOnly ? this.completedUnits() : this.totalUnits()) + this.creditUnits();
+  // Units toward graduation in the whole plan: courses that aren't failed, and other credit.
+  graduationUnits(): number {
+    return this.totalUnits() + this.creditUnits();
+  }
+
+  // Units toward graduation already earned: completed courses, and other credit.
+  completedGraduationUnits(): number {
+    return this.completedUnits() + this.creditUnits();
   }
 
   // The last quarter with a course that isn't failed, or null for a plan with none.
@@ -250,11 +254,10 @@ export class DegreePlan {
 
   // Whether the plan meets every requirement and UNITS_TO_GRADUATE: 'completed' when the
   // completed courses and other credit do, 'planned' when the whole plan does, or null.
-  // The B.S. needs an emphasis, so without one (`hasEmphasis` false) it's never met.
-  graduation(requirements: readonly DegreeRequirement[], hasEmphasis = true): 'completed' | 'planned' | null {
-    if (!hasEmphasis) return null;
+  // It doesn't check for an emphasis, which the B.S. also needs: see graduationState.
+  graduation(requirements: readonly DegreeRequirement[]): 'completed' | 'planned' | null {
     const progress = this.requirementProgress(requirements);
-    if (progress.every((p) => p.state === 'completed') && this.graduationUnits(true) >= UNITS_TO_GRADUATE) {
+    if (progress.every((p) => p.state === 'completed') && this.completedGraduationUnits() >= UNITS_TO_GRADUATE) {
       return 'completed';
     }
     if (progress.every((p) => p.state !== 'missing') && this.graduationUnits() >= UNITS_TO_GRADUATE) return 'planned';
