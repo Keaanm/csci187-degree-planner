@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { courseKey as key } from '@/domain/DegreePlan';
 import type { DegreePlan } from '@/domain/DegreePlan';
 import { usePlan } from '@/state/PlanContext';
 import { usePlans } from '@/state/PlansContext';
 import { useConfirmQuarters } from '@/api/queries';
 
 export type Result = 'completed' | 'failed';
-const key = (quarter: number, code: string) => `${quarter}|${code}`;
 
 // The "Which courses did you pass?" dialog's state: each course's chosen result in the
 // quarters from `first` to `last`, and saving then confirming them. `onClose` runs once

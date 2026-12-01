@@ -20,7 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { lastEndedQuarter, quarterLabel } from '@/domain/DegreePlan';
+import { courseKey, lastEndedQuarter, quarterLabel } from '@/domain/DegreePlan';
 import { usePlan } from '@/state/PlanContext';
 import { usePlans } from '@/state/PlansContext';
 import { useConfirmedThrough, useMe, useUnlockQuarters } from '@/api/queries';
@@ -175,7 +175,7 @@ function ConfirmDialog({ first, last, onClose }: { first: number; last: number; 
                         <label key={r} className="flex items-center gap-1">
                           <input
                             type="radio"
-                            name={`${q}|${c.code}`}
+                            name={courseKey(q, c.code)}
                             checked={result === r}
                             disabled={retaken}
                             onChange={() => choose(q, c.code, r)}

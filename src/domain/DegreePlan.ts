@@ -14,6 +14,11 @@ export function quarterLabel(quarter: number): string {
   return `Year ${year} ${TERMS[quarter % TERMS.length]}`;
 }
 
+// A year's quarters, e.g. 0 -> [0, 1, 2] (Year 1), 1 -> [3, 4, 5].
+export function yearQuarters(year: number): number[] {
+  return TERMS.map((_, term) => year * TERMS.length + term);
+}
+
 // The quarter's term on the calendar, for a student who started in Fall of startYear,
 // e.g. (2025, 0) -> "Fall 2025", (2025, 1) -> "Winter 2026".
 export function calendarTerm(startYear: number, quarter: number): string {
@@ -140,6 +145,12 @@ export interface CreditProblems {
   count?: string;
 }
 
+// "quarter|code": a key for one course in one quarter, since a retaken course is in the
+// plan more than once.
+export function courseKey(quarter: number, code: string): string {
+  return `${quarter}|${code}`;
+}
+
 // One course in the plan, as sent to and from the API.
 export interface PlanCourse {
   code: string;
@@ -152,7 +163,7 @@ export interface PlanCourse {
 // `offered` is the list of courses that can be added; the app passes the courses from the API.
 export class DegreePlan {
   readonly quarters: readonly (readonly Course[])[];
-  // "quarter|code" -> status, for every course that isn't planned.
+  // courseKey -> status, for every course that isn't planned.
   private readonly statuses: ReadonlyMap<string, Exclude<CourseStatus, 'planned'>>;
   private readonly offered: readonly Course[];
   // Other credit, in the order it was added.
@@ -269,7 +280,7 @@ export class DegreePlan {
     if (!this.coursesIn(quarter).some((c) => c.code === code)) {
       throw new Error(`${code} is not in ${quarterLabel(quarter)}`);
     }
-    return this.statuses.get(key(quarter, code)) ?? 'planned';
+    return this.statuses.get(courseKey(quarter, code)) ?? 'planned';
   }
 
   // In the plan and not failed, or a credit stands in for it, so it counts toward requirements.
@@ -307,7 +318,7 @@ export class DegreePlan {
   removeCourse(quarter: number, code: string): DegreePlan {
     this.checkQuarter(quarter);
     const statuses = new Map(this.statuses);
-    statuses.delete(key(quarter, code));
+    statuses.delete(courseKey(quarter, code));
     return new DegreePlan(
       this.offered,
       this.quarters.map((q, i) => (i === quarter ? q.filter((c) => c.code !== code) : q)),
@@ -326,8 +337,8 @@ export class DegreePlan {
       throw new Error(`${code} is retaken in ${quarterLabel(retake.quarter)}, so this attempt stays failed`);
     }
     const statuses = new Map(this.statuses);
-    if (status === 'planned') statuses.delete(key(quarter, code));
-    else statuses.set(key(quarter, code), status);
+    if (status === 'planned') statuses.delete(courseKey(quarter, code));
+    else statuses.set(courseKey(quarter, code), status);
     return new DegreePlan(this.offered, this.quarters, statuses, this.credits);
   }
 
@@ -427,12 +438,12 @@ export class DegreePlan {
   // and which courses are in the past comes from the server.
   withPastFrom(saved: DegreePlan, through: number): DegreePlan {
     if (through < 0) return this;
-    const mine = new Map(this.toRows().map((r) => [`${r.quarter}|${r.code}`, r.status]));
+    const mine = new Map(this.toRows().map((r) => [courseKey(r.quarter, r.code), r.status]));
     const past = saved
       .toRows()
       .filter((r) => r.quarter <= through)
       .map((r) => {
-        const status = mine.get(`${r.quarter}|${r.code}`);
+        const status = mine.get(courseKey(r.quarter, r.code));
         return status && status !== 'planned' ? { ...r, status } : r;
       });
     const rows = [...past, ...this.toRows().filter((r) => r.quarter > through)];
@@ -547,8 +558,4 @@ function sameCredit(a: Credit, b: Credit): boolean {
     a.requirementId === b.requirementId &&
     a.courseCode === b.courseCode
   );
-}
-
-function key(quarter: number, code: string): string {
-  return `${quarter}|${code}`;
 }

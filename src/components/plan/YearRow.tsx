@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { afterGraduationText, graduationQuarter } from '@/domain/graduation';
+import { afterGraduation as afterGraduationIn, afterGraduationText } from '@/domain/graduation';
 import QuarterCard from '@/components/plan/QuarterCard';
+import { QuarterGrid, YearDetail, YearTitle } from '@/components/plan/PlanGrid';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { TERMS } from '@/domain/DegreePlan';
+import { yearQuarters } from '@/domain/DegreePlan';
 import type { PrerequisiteWarning } from '@/domain/DegreePlan';
 import { usePlan } from '@/state/PlanContext';
 import { usePlans } from '@/state/PlansContext';
@@ -13,25 +14,20 @@ import { useConfirmedThrough, usePlanRequirements } from '@/api/queries';
 // folded into one line, which opens on click.
 export default function YearRow({ year }: { year: number }) {
   const { plan } = usePlan();
-  const quarters = TERMS.map((_, term) => year * TERMS.length + term);
+  const quarters = yearQuarters(year);
   const confirmed = quarters.at(-1)! <= useConfirmedThrough();
   const [open, setOpen] = useState(!confirmed);
   const warnings = plan.prerequisiteWarnings();
   const units = quarters.reduce((sum, q) => sum + plan.unitsIn(q), 0);
   // Once the plan meets everything to graduate, the quarters after it say so.
-  const graduated = graduationQuarter(plan, usePlanRequirements(), usePlans().openPlan.programId !== null);
-  const afterGraduation = (q: number) => graduated !== null && q > graduated;
+  const afterGraduation = afterGraduationIn(plan, usePlanRequirements(), usePlans().openPlan.programId !== null);
   // The year's name labels its section; the units are extra detail in the heading.
-  const name = (
-    <span id={`year-${year + 1}`} className="text-lg font-semibold">
-      Year {year + 1}
-    </span>
-  );
+  const name = <YearTitle id={`year-${year + 1}`} year={year} />;
   const detail = (
-    <span className="ml-auto text-sm font-normal text-muted-foreground">
+    <YearDetail>
       {confirmed && 'Confirmed · '}
       {quarters.every(afterGraduation) ? afterGraduationText(units) : `${units} units`}
-    </span>
+    </YearDetail>
   );
 
   return (
@@ -69,10 +65,10 @@ function Quarters({ quarters, warnings, afterGraduation }: {
   afterGraduation: (quarter: number) => boolean;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <QuarterGrid>
       {quarters.map((q) => (
         <QuarterCard key={q} quarter={q} warnings={warnings} afterGraduation={afterGraduation(q)} />
       ))}
-    </div>
+    </QuarterGrid>
   );
 }

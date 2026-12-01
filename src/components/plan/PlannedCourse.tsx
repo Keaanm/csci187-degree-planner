@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Circle, CircleCheck, CircleX, TriangleAlert, X } from 'lucide-react';
+import { TriangleAlert, X } from 'lucide-react';
 import AddToPlan from '@/components/plan/AddToPlan';
+import CourseStatusIcon from '@/components/plan/CourseStatusIcon';
 import CourseLink from '@/components/courses/CourseLink';
 import { Button } from '@/components/ui/button';
 import {
@@ -127,9 +128,7 @@ function StatusMenu({ course, quarter, locked }: { course: Course; quarter: numb
         }
         disabled={!!retake || locked}
       >
-        {status === 'completed' && <CircleCheck className="size-4 text-green-600" />}
-        {status === 'failed' && <CircleX className="size-4 text-destructive" />}
-        {status === 'planned' && <Circle className="size-4 text-muted-foreground hover:text-foreground" />}
+        <CourseStatusIcon status={status} className={status === 'planned' ? 'size-4 hover:text-foreground' : 'size-4'} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         <DropdownMenuLabel>{course.code}</DropdownMenuLabel>
