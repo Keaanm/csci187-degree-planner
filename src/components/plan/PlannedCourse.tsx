@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Circle, CircleCheck, CircleX, TriangleAlert, X } from 'lucide-react';
+import { TriangleAlert, X } from 'lucide-react';
 import AddToPlan from '@/components/plan/AddToPlan';
+import CourseStatusIcon from '@/components/plan/CourseStatusIcon';
 import CourseLink from '@/components/courses/CourseLink';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,12 +23,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { Course } from '@/domain/Course';
-import { quarterLabel } from '@/domain/DegreePlan';
+import { COURSE_STATUS_LABELS, quarterLabel } from '@/domain/DegreePlan';
 import type { CourseStatus, PrerequisiteWarning } from '@/domain/DegreePlan';
 import { usePlan } from '@/state/PlanContext';
 import { TOUCH_TARGET } from '@/lib/touchTarget';
-
-const LABEL: Record<CourseStatus, string> = { planned: 'Planned', completed: 'Completed', failed: 'Failed' };
 
 // `locked` is for a confirmed quarter: its results change with "Change results" instead.
 export default function PlannedCourse({ course, quarter, warning, locked = false }: {
@@ -52,38 +51,7 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
 
   return (
     <li className="flex items-start gap-2 rounded-md border p-2 text-sm">
-      {/* Not modal, so the plan behind it doesn't jump while it's open. */}
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger
-          className={`${TOUCH_TARGET} mt-0.5 shrink-0 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed`}
-          aria-label={`${course.code} status: ${LABEL[status]}`}
-          title={
-            retake
-              ? `Failed. Retaken in ${quarterLabel(retake.quarter)}.`
-              : locked
-                ? `${LABEL[status]}. Confirmed; use “Change results” to change it.`
-                : `${LABEL[status]}. Click to change.`
-          }
-          disabled={!!retake || locked}
-        >
-          {status === 'completed' && <CircleCheck className="size-4 text-green-600" />}
-          {status === 'failed' && <CircleX className="size-4 text-destructive" />}
-          {status === 'planned' && <Circle className="size-4 text-muted-foreground hover:text-foreground" />}
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          <DropdownMenuLabel>{course.code}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            value={status}
-            onValueChange={(next) => changePlan(plan.setStatus(quarter, course.code, next as CourseStatus))}
-          >
-            {(['planned', 'completed', 'failed'] as const).map((s) => (
-              <DropdownMenuRadioItem key={s} value={s}>
-                {LABEL[s]}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <StatusMenu course={course} quarter={quarter} locked={locked} />
       <div className="min-w-0 flex-1">
         <CourseLink code={course.code} /> <span className="text-xs text-muted-foreground">{course.units}u</span>
         <div className={`truncate text-xs text-muted-foreground ${failed ? 'line-through' : ''}`} title={course.title}>
@@ -137,5 +105,44 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
         </AlertDialogContent>
       </AlertDialog>
     </li>
+  );
+}
+
+// The course's status icon, which opens a menu to change it.
+function StatusMenu({ course, quarter, locked }: { course: Course; quarter: number; locked: boolean }) {
+  const { plan, changePlan } = usePlan();
+  const status = plan.statusIn(quarter, course.code);
+  const retake = plan.attempts(course.code).find((a) => a.quarter > quarter);
+  return (
+    // Not modal, so the plan behind it doesn't jump while it's open.
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger
+        className={`${TOUCH_TARGET} mt-0.5 shrink-0 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed`}
+        aria-label={`${course.code} status: ${COURSE_STATUS_LABELS[status]}`}
+        title={
+          retake
+            ? `Failed. Retaken in ${quarterLabel(retake.quarter)}.`
+            : locked
+              ? `${COURSE_STATUS_LABELS[status]}. Confirmed; use “Change results” to change it.`
+              : `${COURSE_STATUS_LABELS[status]}. Click to change.`
+        }
+        disabled={!!retake || locked}
+      >
+        <CourseStatusIcon status={status} className={status === 'planned' ? 'size-4 hover:text-foreground' : 'size-4'} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuLabel>{course.code}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={status}
+          onValueChange={(next) => changePlan(plan.setStatus(quarter, course.code, next as CourseStatus))}
+        >
+          {(['planned', 'completed', 'failed'] as const).map((s) => (
+            <DropdownMenuRadioItem key={s} value={s}>
+              {COURSE_STATUS_LABELS[s]}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

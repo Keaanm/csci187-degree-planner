@@ -91,16 +91,14 @@ export interface LoadedPlan {
 
 export async function fetchCourses(fetchFn: Fetch = fetch): Promise<Course[]> {
   const courses = await getJson<CourseJson[]>(fetchFn, '/api/courses');
-  return courses.map((c) => new Course(c.code, c.title, c.description, c.units, c.prerequisites));
+  return courses.map((c) => new Course(c));
 }
 
 // Every program's requirements. Which ones a plan checks depends on its emphasis
 // (usePlanRequirements in queries.ts).
 export async function fetchRequirements(fetchFn: Fetch = fetch): Promise<DegreeRequirement[]> {
   const requirements = await getJson<RequirementJson[]>(fetchFn, '/api/requirements');
-  return requirements.map(
-    (r) => new DegreeRequirement(r.description, r.courses, r.count, r.programId, r.requirementId, r.units),
-  );
+  return requirements.map((r) => new DegreeRequirement(r));
 }
 
 // The major, its emphases and the University Core.

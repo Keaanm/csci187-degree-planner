@@ -11,14 +11,14 @@ export class DegreeRequirement {
   readonly requirementId: number | null;
   readonly units: number | null;
 
-  constructor(
-    description: string,
-    courses: string[],
-    count: number = courses.length,
-    programId: number | null = null,
-    requirementId: number | null = null,
-    units: number | null = null,
-  ) {
+  constructor({ description, courses, count = courses.length, programId = null, requirementId = null, units = null }: {
+    description: string;
+    courses: string[];
+    count?: number;
+    programId?: number | null;
+    requirementId?: number | null;
+    units?: number | null;
+  }) {
     this.description = description;
     this.courses = courses;
     this.count = count;
@@ -34,11 +34,20 @@ export class DegreeRequirement {
     return this.courses.length === 0;
   }
 
-  // How many more of the listed courses are needed. Each credit toward it counts as one.
+  // Each credit toward it counts as one of the listed courses.
   stillNeeded(codes: Iterable<string>, credits = 0): number {
     const have = new Set(codes);
     const taken = this.courses.filter((c) => have.has(c)).length;
     return Math.max(0, this.count - taken - credits);
+  }
+
+  // How many more units it needs, for a requirement with a units minimum; 0 for any other.
+  // `unitsTaken` gives a listed course's units if it's taken or planned, or 0, and
+  // `creditUnits` is the units of the credits toward it.
+  unitsShort(unitsTaken: (code: string) => number, creditUnits = 0): number {
+    if (this.units === null) return 0;
+    const courseUnits = this.courses.reduce((sum, code) => sum + unitsTaken(code), 0);
+    return Math.max(0, this.units - courseUnits - creditUnits);
   }
 
   // Listed courses that haven't been taken or planned yet.

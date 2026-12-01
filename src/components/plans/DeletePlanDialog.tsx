@@ -14,7 +14,7 @@ import { useDeletePlan } from '@/api/queries';
 export default function DeletePlanDialog({ planId, name, onClose }: { planId: number; name: string; onClose: () => void }) {
   const { plans, selectPlan } = usePlans();
   const remove = useDeletePlan();
-  // The oldest plan left opens instead. Delete is turned off for the only plan.
+  // Never undefined: Delete is turned off for the only plan.
   const next = plans.find((p) => p.planId !== planId)?.planId;
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>

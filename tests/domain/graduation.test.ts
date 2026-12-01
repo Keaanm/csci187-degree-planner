@@ -4,10 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { DegreePlan, UNITS_TO_GRADUATE, calendarTerm } from '@/domain/DegreePlan';
 import type { Credit } from '@/domain/DegreePlan';
 import { DegreeRequirement } from '@/domain/DegreeRequirement';
+import { graduationState } from '@/domain/graduation';
 import { catalog } from '../helpers/catalog';
 
-const intro = new DegreeRequirement('Intro', ['CSCI 10', 'CSCI 60'], 2, 1, 1);
-const ethics = new DegreeRequirement('Core: Ethics', [], 1, 6, 27);
+const intro = new DegreeRequirement({ description: 'Intro', courses: ['CSCI 10', 'CSCI 60'], count: 2, programId: 1, requirementId: 1 });
+const ethics = new DegreeRequirement({ description: 'Core: Ethics', courses: [], count: 1, programId: 6, requirementId: 27 });
 const elective = (units: number, requirementId: number | null = null): Credit => ({
   kind: 'elective',
   description: 'Units',
@@ -41,7 +42,7 @@ describe('meeting everything to graduate', () => {
   it('counts courses that are not failed and other credit toward 175 units', () => {
     const plan = enough(both);
     expect(plan.graduationUnits()).toBe(UNITS_TO_GRADUATE);
-    expect(plan.graduationUnits(true)).toBe(165);
+    expect(plan.completedGraduationUnits()).toBe(165);
     expect(plan.setStatus(1, 'CSCI 60', 'failed').graduationUnits()).toBe(170);
   });
 
@@ -65,8 +66,9 @@ describe('meeting everything to graduate', () => {
   });
 
   it('is not met without an emphasis, since the B.S. needs one', () => {
-    expect(enough(both).graduation([intro, ethics], false)).toBeNull();
+    expect(graduationState(enough(both), [intro, ethics], null)).toBeNull();
+    expect(graduationState(enough(both), [intro, ethics], 1)).toBe('planned');
     const done = enough(both).setStatus(0, 'CSCI 10', 'completed').setStatus(1, 'CSCI 60', 'completed');
-    expect(done.graduation([intro, ethics], false)).toBeNull();
+    expect(graduationState(done, [intro, ethics], null)).toBeNull();
   });
 });

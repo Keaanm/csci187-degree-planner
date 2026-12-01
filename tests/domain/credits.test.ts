@@ -7,9 +7,22 @@ import { DegreeRequirement } from '@/domain/DegreeRequirement';
 import { catalog } from '../helpers/catalog';
 
 // Real ids from requirements.json, so they match what the API sends.
-const ethics = new DegreeRequirement('Core: Ethics', [], 1, 6, 27);
-const pathway = new DegreeRequirement('Core: Pathway (four courses, at least 16 units)', [], 4, 6, 33, 16);
-const math = new DegreeRequirement('Mathematics', ['MATH 11', 'MATH 12', 'MATH 13'], 3, 1, 2);
+const ethics = new DegreeRequirement({ description: 'Core: Ethics', courses: [], count: 1, programId: 6, requirementId: 27 });
+const pathway = new DegreeRequirement({
+  description: 'Core: Pathway (four courses, at least 16 units)',
+  courses: [],
+  count: 4,
+  programId: 6,
+  requirementId: 33,
+  units: 16,
+});
+const math = new DegreeRequirement({
+  description: 'Mathematics',
+  courses: ['MATH 11', 'MATH 12', 'MATH 13'],
+  count: 3,
+  programId: 1,
+  requirementId: 2,
+});
 
 const credit = (overrides: Partial<Credit> = {}): Credit => ({
   kind: 'core',
@@ -105,7 +118,7 @@ describe('counting other credit toward requirements', () => {
     const plan = empty().addCredit(credit({ requirementId: null })).addCredit(credit({ requirementId: 33 }));
     expect(plan.requirementProgress([ethics])[0].state).toBe('missing');
     // A requirement without an id (made without the API) never matches a credit.
-    const noId = new DegreeRequirement('Core: Ethics', [], 1, 6);
+    const noId = new DegreeRequirement({ description: 'Core: Ethics', courses: [], count: 1, programId: 6 });
     expect(empty().addCredit(credit()).requirementProgress([noId])[0].state).toBe('missing');
   });
 });
@@ -143,7 +156,7 @@ describe('credit that counts as a course', () => {
   it("counts the credit's units once, not the course's as well", () => {
     const plan = empty().addCredit(apCalc);
     expect(plan.graduationUnits()).toBe(8);
-    expect(plan.graduationUnits(true)).toBe(8);
+    expect(plan.completedGraduationUnits()).toBe(8);
     expect(plan.totalUnits()).toBe(0);
   });
 

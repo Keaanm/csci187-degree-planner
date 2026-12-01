@@ -6,12 +6,17 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { useSignUp } from '@/api/queries';
 
+// Date.getMonth() counts from 0, so September is 8.
+const SEPTEMBER = 8;
+const START_YEAR_CHOICES = 9;
+const MIN_PASSWORD_LENGTH = 8;
+
 // Fall quarters a student could have started in: the coming fall, for incoming students,
-// and the 8 before it. Fall starts in September, so until then the coming fall is this
-// year's, not next year's.
+// and the ones before it, START_YEAR_CHOICES in all. Fall starts in September, so until
+// then the coming fall is this year's, not next year's.
 function startYearChoices(today: Date = new Date()): number[] {
-  const comingFall = today.getMonth() >= 8 ? today.getFullYear() + 1 : today.getFullYear();
-  return Array.from({ length: 9 }, (_, i) => comingFall - i);
+  const comingFall = today.getMonth() >= SEPTEMBER ? today.getFullYear() + 1 : today.getFullYear();
+  return Array.from({ length: START_YEAR_CHOICES }, (_, i) => comingFall - i);
 }
 
 export default function SignUpPage() {
@@ -24,7 +29,7 @@ export default function SignUpPage() {
   const { state } = useLocation();
   const problems = {
     email: !email.trim() ? 'Enter your email' : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? 'Enter an email like name@scu.edu' : '',
-    password: password.length < 8 ? 'Use at least 8 characters' : '',
+    password: password.length < MIN_PASSWORD_LENGTH ? `Use at least ${MIN_PASSWORD_LENGTH} characters` : '',
     startYear: !startYear ? 'Choose the quarter you started at SCU' : '',
   };
   const shown = (problem: string) => (submitted ? problem : '');
@@ -55,7 +60,7 @@ export default function SignUpPage() {
       <Field label="Email" error={shown(problems.email)}>
         <Input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       </Field>
-      <Field label="Password" hint="At least 8 characters." error={shown(problems.password)}>
+      <Field label="Password" hint={`At least ${MIN_PASSWORD_LENGTH} characters.`} error={shown(problems.password)}>
         <Input
           type="password"
           autoComplete="new-password"

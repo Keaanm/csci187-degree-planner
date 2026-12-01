@@ -24,7 +24,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { CREDIT_KINDS, CREDIT_KIND_LABELS, MAX_CREDITS } from '@/domain/DegreePlan';
+import { CREDIT_KINDS, CREDIT_KIND_LABELS, MAX_CREDITS, MAX_CREDIT_UNITS, MIN_CREDIT_UNITS } from '@/domain/DegreePlan';
 import type { Credit, CreditKind } from '@/domain/DegreePlan';
 import { usePlan } from '@/state/PlanContext';
 import { useCourses, usePlanRequirements } from '@/api/queries';
@@ -34,6 +34,8 @@ import { useFocusFirstInvalid } from '@/hooks/useFocusFirstInvalid';
 // Credits shown before "Show all": enough to see what's there without pushing the 4-year
 // plan far down the page (a student with their whole University Core has 20 or more).
 const SHOWN_AT_FIRST = 4;
+// A new credit starts at a typical class's units.
+const DEFAULT_CREDIT_UNITS = 4;
 
 // The open plan's requirements that credit can count toward by id: the University Core's.
 function useCoreRequirements() {
@@ -43,7 +45,7 @@ function useCoreRequirements() {
 // Other credit: units that aren't a course in the plan, like AP, transfer or study abroad
 // credit, or a Core class. Each is saved with the plan and counts as completed.
 export default function OtherCredit() {
-  const { plan, changePlan } = usePlan();
+  const { plan } = usePlan();
   const core = useCoreRequirements();
   const [adding, setAdding] = useState(false);
   // The credit being removed, asked about first: what the student typed would be lost.
@@ -78,30 +80,15 @@ export default function OtherCredit() {
           <p className="text-sm text-muted-foreground">No other credit yet.</p>
         ) : (
           <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-            {shown.map((credit, i) => {
+            {shown.map((credit, i) => (
               // Looked up in the open plan's requirements, so it never names one the plan doesn't check.
-              const toward = core.find((r) => r.requirementId === credit.requirementId);
-              return (
-                <li key={i} className="flex items-start gap-2 rounded-md border p-2 text-sm">
-                  <div className="min-w-0 flex-1">
-                    <span className="font-medium">{credit.description}</span>{' '}
-                    <span className="text-xs text-muted-foreground">
-                      {CREDIT_KIND_LABELS[credit.kind]} · {credit.units}u
-                    </span>
-                    <div className="text-xs text-muted-foreground">{countsAs(credit, toward?.description)}</div>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className={`${TOUCH_TARGET} size-5`}
-                    aria-label={`Remove ${credit.description}`}
-                    onClick={() => setRemoving(i)}
-                  >
-                    <X />
-                  </Button>
-                </li>
-              );
-            })}
+              <CreditRow
+                key={i}
+                credit={credit}
+                toward={core.find((r) => r.requirementId === credit.requirementId)?.description}
+                onRemove={() => setRemoving(i)}
+              />
+            ))}
           </ul>
         )}
         {plan.credits.length > SHOWN_AT_FIRST && (
@@ -110,28 +97,62 @@ export default function OtherCredit() {
           </Button>
         )}
         {adding && <CreditDialog onClose={() => setAdding(false)} />}
-        <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Remove “{removing !== null ? plan.credits[removing]?.description : ''}”?</AlertDialogTitle>
-              <AlertDialogDescription>Its units and what it counts toward come off the plan.</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Keep it</AlertDialogCancel>
-              <AlertDialogAction
-                variant="destructive"
-                onClick={() => {
-                  if (removing !== null) changePlan(plan.removeCredit(removing));
-                  setRemoving(null);
-                }}
-              >
-                Remove credit
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <RemoveCreditDialog index={removing} onClose={() => setRemoving(null)} />
       </CardContent>
     </Card>
+  );
+}
+
+// One credit in the list: what it is, and what it counts as or toward (`toward`, a Core
+// requirement's description).
+function CreditRow({ credit, toward, onRemove }: { credit: Credit; toward: string | undefined; onRemove: () => void }) {
+  return (
+    <li className="flex items-start gap-2 rounded-md border p-2 text-sm">
+      <div className="min-w-0 flex-1">
+        <span className="font-medium">{credit.description}</span>{' '}
+        <span className="text-xs text-muted-foreground">
+          {CREDIT_KIND_LABELS[credit.kind]} · {credit.units}u
+        </span>
+        <div className="text-xs text-muted-foreground">{countsAs(credit, toward)}</div>
+      </div>
+      <Button
+        variant="ghost"
+        size="icon"
+        className={`${TOUCH_TARGET} size-5`}
+        aria-label={`Remove ${credit.description}`}
+        onClick={onRemove}
+      >
+        <X />
+      </Button>
+    </li>
+  );
+}
+
+// Asks before removing the credit at `index` (open while it isn't null): what the student
+// typed would be lost.
+function RemoveCreditDialog({ index, onClose }: { index: number | null; onClose: () => void }) {
+  const { plan, changePlan } = usePlan();
+  return (
+    <AlertDialog open={index !== null} onOpenChange={(open) => !open && onClose()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Remove “{index !== null ? plan.credits[index]?.description : ''}”?</AlertDialogTitle>
+          <AlertDialogDescription>Its units and what it counts toward come off the plan.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep it</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            onClick={() => {
+              if (index !== null) changePlan(plan.removeCredit(index));
+              onClose();
+            }}
+          >
+            Remove credit
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -150,7 +171,7 @@ export function CreditDialog({ requirementId = null, onClose }: { requirementId?
   const courses = useCourses();
   const [kind, setKind] = useState<CreditKind>(requirementId === null ? 'ap' : 'core');
   const [description, setDescription] = useState('');
-  const [units, setUnits] = useState('4');
+  const [units, setUnits] = useState(String(DEFAULT_CREDIT_UNITS));
   const [courseCode, setCourseCode] = useState('');
   const [toward, setToward] = useState(requirementId === null ? '' : String(requirementId));
   // Problems show once the student tries to add it, each under its own field.
@@ -201,7 +222,7 @@ export function CreditDialog({ requirementId = null, onClose }: { requirementId?
             <Input value={description} placeholder="AP Calculus BC" onChange={(e) => setDescription(e.target.value)} autoFocus />
           </Field>
           <Field label="Units" error={shown.units}>
-            <Input type="number" min={1} max={60} step={1} value={units} onChange={(e) => setUnits(e.target.value)} />
+            <Input type="number" min={MIN_CREDIT_UNITS} max={MAX_CREDIT_UNITS} step={1} value={units} onChange={(e) => setUnits(e.target.value)} />
           </Field>
           <Field label="Counts as course" hint="Like MATH 11 for AP Calculus AB" error={shown.courseCode}>
             <NativeSelect value={courseCode} onChange={(e) => setCourseCode(e.target.value)}>

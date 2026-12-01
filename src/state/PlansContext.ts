@@ -4,7 +4,6 @@ import type { PlanInfo } from '@/api/client';
 interface PlansState {
   // The student's plans, oldest first. Never empty.
   plans: PlanInfo[];
-  // The plan that's open, and its id.
   openPlan: PlanInfo;
   planId: number;
   // Opens another plan. Unsaved changes to the open plan are lost, so callers wait until

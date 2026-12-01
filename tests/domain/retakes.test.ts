@@ -5,7 +5,7 @@ import { DegreePlan } from '@/domain/DegreePlan';
 import { DegreeRequirement } from '@/domain/DegreeRequirement';
 import { catalog } from '../helpers/catalog';
 
-const intro = new DegreeRequirement('Intro', ['CSCI 10', 'CSCI 60']);
+const intro = new DegreeRequirement({ description: 'Intro', courses: ['CSCI 10', 'CSCI 60'] });
 const failed10 = () => DegreePlan.empty(catalog).addCourse(0, 'CSCI 10').setStatus(0, 'CSCI 10', 'failed');
 
 describe('failed courses', () => {

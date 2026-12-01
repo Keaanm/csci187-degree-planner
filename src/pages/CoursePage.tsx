@@ -5,14 +5,15 @@ import StatusBadge from '@/components/plan/StatusBadge';
 import PrerequisiteGraph from '@/components/courses/PrerequisiteGraph';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { quarterLabel } from '@/domain/DegreePlan';
+import type { Course } from '@/domain/Course';
+import { COURSE_STATUS_LABELS, quarterLabel } from '@/domain/DegreePlan';
+import type { DegreeRequirement } from '@/domain/DegreeRequirement';
 import { usePlan } from '@/state/PlanContext';
 import { useCatalog } from '@/api/queries';
 
 export default function CoursePage() {
   const { code = '' } = useParams();
   const catalog = useCatalog();
-  const { plan } = usePlan();
   const course = catalog.find(code);
 
   if (!course) {
@@ -25,74 +26,15 @@ export default function CoursePage() {
     );
   }
 
-  const satisfies = catalog.requirementsSatisfiedBy(course.code);
-  const requiredBy = catalog.coursesRequiring(course.code);
-  const attempts = plan.attempts(course.code);
-  // AP or transfer credit that stands in for this course, which counts as completed.
-  const credit = plan.creditFor(course.code);
-  const STATUS = { planned: 'Planned', completed: 'Completed', failed: 'Failed' } as const;
-
   return (
     <div className="space-y-6">
       <BackLink />
-      <div>
-        <h1 className="text-2xl font-semibold">
-          {course.code}: {course.title}
-        </h1>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <Badge variant="secondary">{course.units} units</Badge>
-          {attempts.map((a) => (
-            <StatusBadge key={a.quarter} status={a.status}>
-              {STATUS[a.status]} in {quarterLabel(a.quarter)}
-            </StatusBadge>
-          ))}
-          {credit && <StatusBadge status="completed">Completed with credit: {credit.description}</StatusBadge>}
-        </div>
-      </div>
+      <CourseHeading course={course} />
       <p className="max-w-prose">{course.description}</p>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Prerequisites</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm">
-            {course.prerequisites.length === 0 ? (
-              <p className="text-muted-foreground">None</p>
-            ) : (
-              <ul className="list-disc space-y-1 pl-5">
-                {course.prerequisites.map((group) => (
-                  <li key={group.join()}>
-                    {group.map((p, i) => (
-                      <span key={p}>
-                        {i > 0 && ' or '}
-                        <CourseLink code={p} />
-                      </span>
-                    ))}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Satisfies</CardTitle>
-            <CardDescription>Degree requirements this course counts toward.</CardDescription>
-          </CardHeader>
-          <CardContent className="text-sm">
-            {satisfies.length === 0 ? (
-              <p className="text-muted-foreground">Not required by the major or this plan's emphasis</p>
-            ) : (
-              <ul className="list-disc space-y-1 pl-5">
-                {satisfies.map((r) => (
-                  <li key={r.description}>{r.description}</li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+        <PrerequisitesCard course={course} />
+        <SatisfiesCard requirements={catalog.requirementsSatisfiedBy(course.code)} />
       </div>
 
       {course.prerequisites.length > 0 && (
@@ -107,17 +49,94 @@ export default function CoursePage() {
         </Card>
       )}
 
-      {requiredBy.length > 0 && (
-        <p className="text-sm text-muted-foreground">
-          Prerequisite for{' '}
-          {requiredBy.map((c, i) => (
-            <span key={c.code}>
-              {i > 0 && ', '}
-              <CourseLink code={c.code} />
-            </span>
-          ))}
-        </p>
-      )}
+      <RequiredBy courses={catalog.coursesRequiring(course.code)} />
     </div>
+  );
+}
+
+function CourseHeading({ course }: { course: Course }) {
+  const { plan } = usePlan();
+  // AP or transfer credit that stands in for this course, which counts as completed.
+  const credit = plan.creditFor(course.code);
+  return (
+    <div>
+      <h1 className="text-2xl font-semibold">
+        {course.code}: {course.title}
+      </h1>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Badge variant="secondary">{course.units} units</Badge>
+        {plan.attempts(course.code).map((a) => (
+          <StatusBadge key={a.quarter} status={a.status}>
+            {COURSE_STATUS_LABELS[a.status]} in {quarterLabel(a.quarter)}
+          </StatusBadge>
+        ))}
+        {credit && <StatusBadge status="completed">Completed with credit: {credit.description}</StatusBadge>}
+      </div>
+    </div>
+  );
+}
+
+function PrerequisitesCard({ course }: { course: Course }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Prerequisites</CardTitle>
+      </CardHeader>
+      <CardContent className="text-sm">
+        {course.prerequisites.length === 0 ? (
+          <p className="text-muted-foreground">None</p>
+        ) : (
+          <ul className="list-disc space-y-1 pl-5">
+            {course.prerequisites.map((group) => (
+              <li key={group.join()}>
+                {group.map((p, i) => (
+                  <span key={p}>
+                    {i > 0 && ' or '}
+                    <CourseLink code={p} />
+                  </span>
+                ))}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function SatisfiesCard({ requirements }: { requirements: readonly DegreeRequirement[] }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Satisfies</CardTitle>
+        <CardDescription>Degree requirements this course counts toward.</CardDescription>
+      </CardHeader>
+      <CardContent className="text-sm">
+        {requirements.length === 0 ? (
+          <p className="text-muted-foreground">Not required by the major or this plan's emphasis</p>
+        ) : (
+          <ul className="list-disc space-y-1 pl-5">
+            {requirements.map((r) => (
+              <li key={r.description}>{r.description}</li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function RequiredBy({ courses }: { courses: readonly Course[] }) {
+  if (courses.length === 0) return null;
+  return (
+    <p className="text-sm text-muted-foreground">
+      Prerequisite for{' '}
+      {courses.map((c, i) => (
+        <span key={c.code}>
+          {i > 0 && ', '}
+          <CourseLink code={c.code} />
+        </span>
+      ))}
+    </p>
   );
 }

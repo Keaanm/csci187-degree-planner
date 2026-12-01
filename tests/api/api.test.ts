@@ -102,7 +102,7 @@ describe('API client', () => {
   });
 
   it('skips saved courses that the server no longer offers', async () => {
-    const offered = [new Course('CSCI 10', 'Introduction to Computer Science', '', 5)];
+    const offered = [new Course({ code: 'CSCI 10', title: 'Introduction to Computer Science', description: '', units: 5 })];
     const { fetchFn } = fakeFetch(200, {
       planId: 1,
       lastSaved: '2026-10-30T20:00:00.000Z',
@@ -117,7 +117,7 @@ describe('API client', () => {
   });
 
   it('only lets the loaded plan add courses the server offers', async () => {
-    const offered = [new Course('CSCI 10', 'Introduction to Computer Science', '', 5)];
+    const offered = [new Course({ code: 'CSCI 10', title: 'Introduction to Computer Science', description: '', units: 5 })];
     const { plan } = await fetchPlan(1, offered, fakeFetch(200, { planId: 1, lastSaved: null, courses: [] }).fetchFn);
     expect(plan.addCourse(0, 'CSCI 10').hasCourse('CSCI 10')).toBe(true);
     expect(() => plan.addCourse(0, 'CSCI 60')).toThrow('CSCI 60 is not an offered course');
@@ -159,8 +159,8 @@ describe('API client', () => {
   });
 
   it("drops a saved credit's link to a requirement that lists courses, given the requirements", async () => {
-    const math = new DegreeRequirement('Mathematics', ['MATH 11'], 1, 1, 2);
-    const ethics = new DegreeRequirement('Core: Ethics', [], 1, 6, 27);
+    const math = new DegreeRequirement({ description: 'Mathematics', courses: ['MATH 11'], count: 1, programId: 1, requirementId: 2 });
+    const ethics = new DegreeRequirement({ description: 'Core: Ethics', courses: [], count: 1, programId: 6, requirementId: 27 });
     const credit = (requirementId: number) => ({ kind: 'ap', description: 'Old', units: 4, requirementId });
     const { fetchFn } = fakeFetch(200, { planId: 1, lastSaved: null, courses: [], credits: [credit(2), credit(27)] });
     const { plan } = await fetchPlan(1, catalog, fetchFn, [math, ethics]);

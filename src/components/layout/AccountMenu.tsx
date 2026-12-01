@@ -29,7 +29,7 @@ import { useLogOut } from '@/api/queries';
 // it logs out by itself as soon as the changes save, or right away if the student chooses
 // to lose them.
 export default function AccountMenu({ student }: { student: Student }) {
-  const { saved, saveError } = usePlan();
+  const { saved } = usePlan();
   const logOut = useLogOut();
   const [confirming, setConfirming] = useState(false);
   // "Log out" with unsaved changes asks first, once the menu has closed.
@@ -45,23 +45,7 @@ export default function AccountMenu({ student }: { student: Student }) {
 
   return (
     <div className="relative flex items-center gap-2 text-sm">
-      {/* Floats just below the header, so on a phone it doesn't squeeze the navigation. */}
-      {logOut.isError && (
-        <Alert variant="destructive" className="absolute top-full right-0 z-30 mt-3 w-72 max-w-[calc(100vw-2rem)] pr-10 shadow-md">
-          <CircleAlert />
-          <AlertTitle>Couldn't log out</AlertTitle>
-          <AlertDescription>{logOut.error.message.replace(/\.?$/, '.')} You're still logged in.</AlertDescription>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="absolute top-2 right-2 size-7"
-            aria-label="Dismiss"
-            onClick={() => logOut.reset()}
-          >
-            <X />
-          </Button>
-        </Alert>
-      )}
+      {logOut.isError && <LogOutError message={logOut.error.message} onDismiss={() => logOut.reset()} />}
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
           className="rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
@@ -102,32 +86,56 @@ export default function AccountMenu({ student }: { student: Student }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Dialog open={waitingToLogOut && !saved} onOpenChange={setConfirming}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{saveError ? 'Log out without saving?' : 'Your changes are still saving'}</DialogTitle>
-            <DialogDescription>
-              {saveError
-                ? "Your latest changes couldn't be saved. If you log out now, they'll be lost."
-                : "You'll be logged out as soon as they're saved. If you log out now, they'll be lost."}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirming(false)}>
-              Stay logged in
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                setConfirming(false);
-                logOut.mutate();
-              }}
-            >
-              Log out now
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <UnsavedChangesDialog
+        open={waitingToLogOut && !saved}
+        onStay={() => setConfirming(false)}
+        onLogOut={() => {
+          setConfirming(false);
+          logOut.mutate();
+        }}
+      />
     </div>
+  );
+}
+
+// Why logging out failed. Floats just below the header, so on a phone it doesn't squeeze
+// the navigation.
+function LogOutError({ message, onDismiss }: { message: string; onDismiss: () => void }) {
+  return (
+    <Alert variant="destructive" className="absolute top-full right-0 z-30 mt-3 w-72 max-w-[calc(100vw-2rem)] pr-10 shadow-md">
+      <CircleAlert />
+      <AlertTitle>Couldn't log out</AlertTitle>
+      <AlertDescription>{message.replace(/\.?$/, '.')} You're still logged in.</AlertDescription>
+      <Button variant="ghost" size="icon" className="absolute top-2 right-2 size-7" aria-label="Dismiss" onClick={onDismiss}>
+        <X />
+      </Button>
+    </Alert>
+  );
+}
+
+// Asks before logging out with changes that haven't saved yet (or couldn't be saved).
+function UnsavedChangesDialog({ open, onStay, onLogOut }: { open: boolean; onStay: () => void; onLogOut: () => void }) {
+  const { saveError } = usePlan();
+  return (
+    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onStay()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{saveError ? 'Log out without saving?' : 'Your changes are still saving'}</DialogTitle>
+          <DialogDescription>
+            {saveError
+              ? "Your latest changes couldn't be saved. If you log out now, they'll be lost."
+              : "You'll be logged out as soon as they're saved. If you log out now, they'll be lost."}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={onStay}>
+            Stay logged in
+          </Button>
+          <Button variant="destructive" onClick={onLogOut}>
+            Log out now
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

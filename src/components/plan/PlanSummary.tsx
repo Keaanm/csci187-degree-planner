@@ -14,7 +14,7 @@ export default function PlanSummary() {
   const { plan } = usePlan();
   const { openPlan } = usePlans();
   const student = useMe();
-  const completed = plan.graduationUnits(true);
+  const completed = plan.completedGraduationUnits();
   const planned = plan.graduationUnits() - completed;
   const toGo = Math.max(0, UNITS_TO_GRADUATE - completed - planned);
   const percent = (n: number) => `${Math.min(100, (n / UNITS_TO_GRADUATE) * 100)}%`;
@@ -27,7 +27,7 @@ export default function PlanSummary() {
           plan={plan}
           requirements={requirements}
           startYear={student?.startYear ?? null}
-          hasEmphasis={openPlan.programId !== null}
+          emphasisId={openPlan.programId}
         />
         <div
           className="flex h-2.5 overflow-hidden rounded-full bg-muted"

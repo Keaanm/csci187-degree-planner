@@ -14,6 +14,11 @@ export function quarterLabel(quarter: number): string {
   return `Year ${year} ${TERMS[quarter % TERMS.length]}`;
 }
 
+// A year's quarters, e.g. 0 -> [0, 1, 2] (Year 1), 1 -> [3, 4, 5].
+export function yearQuarters(year: number): number[] {
+  return TERMS.map((_, term) => year * TERMS.length + term);
+}
+
 // The quarter's term on the calendar, for a student who started in Fall of startYear,
 // e.g. (2025, 0) -> "Fall 2025", (2025, 1) -> "Winter 2026".
 export function calendarTerm(startYear: number, quarter: number): string {
@@ -22,14 +27,15 @@ export function calendarTerm(startYear: number, quarter: number): string {
   return `${term} ${term === 'Fall' ? fallYear : fallYear + 1}`;
 }
 
+// The month and day each term ends. The server uses the same dates.
+const TERM_ENDS: Record<(typeof TERMS)[number], string> = { Fall: '12-15', Winter: '03-25', Spring: '06-15' };
+
 // The day a quarter ends, as "YYYY-MM-DD", for a student who started in Fall of startYear:
-// Dec 15 (Fall), Mar 25 (Winter) or Jun 15 (Spring) of its school year. The server uses
-// the same dates.
+// its term's end (TERM_ENDS) in its school year.
 export function quarterEnd(startYear: number, quarter: number): string {
   const fallYear = startYear + Math.floor(quarter / TERMS.length);
-  if (quarter % TERMS.length === 0) return `${fallYear}-12-15`;
-  if (quarter % TERMS.length === 1) return `${fallYear + 1}-03-25`;
-  return `${fallYear + 1}-06-15`;
+  const term = TERMS[quarter % TERMS.length];
+  return `${term === 'Fall' ? fallYear : fallYear + 1}-${TERM_ENDS[term]}`;
 }
 
 // The last quarter that has ended at the moment `now` (from its last day on), or null if
@@ -82,6 +88,11 @@ export interface RequirementProgress extends RequirementStatus {
 }
 
 export type CourseStatus = 'planned' | 'completed' | 'failed';
+export const COURSE_STATUS_LABELS: Record<CourseStatus, string> = {
+  planned: 'Planned',
+  completed: 'Completed',
+  failed: 'Failed',
+};
 
 // One time a course is in the plan. A course can be in the plan more than once only to
 // retake it: every attempt but the last is failed, each in a later quarter than the one before.
@@ -108,6 +119,7 @@ export function hasControlCharacter(text: string): boolean {
   // oxlint-disable-next-line no-control-regex
   return /[\u0000-\u001f\u007f]/.test(text);
 }
+export const MIN_CREDIT_UNITS = 1;
 export const MAX_CREDIT_UNITS = 60;
 
 // Units that aren't a course in the plan: a Core or elective class, AP or transfer credit,
@@ -133,6 +145,12 @@ export interface CreditProblems {
   count?: string;
 }
 
+// "quarter|code": a key for one course in one quarter, since a retaken course is in the
+// plan more than once.
+export function courseKey(quarter: number, code: string): string {
+  return `${quarter}|${code}`;
+}
+
 // One course in the plan, as sent to and from the API.
 export interface PlanCourse {
   code: string;
@@ -145,7 +163,7 @@ export interface PlanCourse {
 // `offered` is the list of courses that can be added; the app passes the courses from the API.
 export class DegreePlan {
   readonly quarters: readonly (readonly Course[])[];
-  // "quarter|code" -> status, for every course that isn't planned.
+  // courseKey -> status, for every course that isn't planned.
   private readonly statuses: ReadonlyMap<string, Exclude<CourseStatus, 'planned'>>;
   private readonly offered: readonly Course[];
   // Other credit, in the order it was added.
@@ -178,8 +196,8 @@ export class DegreePlan {
     } else if (hasControlCharacter(description)) {
       problems.description = 'Remove the tab or line break from the description';
     }
-    if (!Number.isInteger(credit.units) || credit.units < 1 || credit.units > MAX_CREDIT_UNITS) {
-      problems.units = `Units must be a whole number from 1 to ${MAX_CREDIT_UNITS}`;
+    if (!Number.isInteger(credit.units) || credit.units < MIN_CREDIT_UNITS || credit.units > MAX_CREDIT_UNITS) {
+      problems.units = `Units must be a whole number from ${MIN_CREDIT_UNITS} to ${MAX_CREDIT_UNITS}`;
     }
     const code = credit.courseCode;
     if (code != null) {
@@ -202,12 +220,10 @@ export class DegreePlan {
     return new DegreePlan(this.offered, this.quarters, this.statuses, [...this.credits, added]);
   }
 
-  // The credit that stands in for the course, if any.
   creditFor(code: string): Credit | undefined {
     return this.credits.find((c) => c.courseCode === code);
   }
 
-  // Removes the credit at that position in `credits`.
   removeCredit(index: number): DegreePlan {
     return new DegreePlan(this.offered, this.quarters, this.statuses, this.credits.filter((_, i) => i !== index));
   }
@@ -216,10 +232,14 @@ export class DegreePlan {
     return this.credits.reduce((sum, c) => sum + c.units, 0);
   }
 
-  // Units toward graduation: courses that aren't failed, and other credit. With
-  // `completedOnly`, only completed courses and other credit.
-  graduationUnits(completedOnly = false): number {
-    return (completedOnly ? this.completedUnits() : this.totalUnits()) + this.creditUnits();
+  // Units toward graduation in the whole plan: courses that aren't failed, and other credit.
+  graduationUnits(): number {
+    return this.totalUnits() + this.creditUnits();
+  }
+
+  // Units toward graduation already earned: completed courses, and other credit.
+  completedGraduationUnits(): number {
+    return this.completedUnits() + this.creditUnits();
   }
 
   // The last quarter with a course that isn't failed, or null for a plan with none.
@@ -232,11 +252,10 @@ export class DegreePlan {
 
   // Whether the plan meets every requirement and UNITS_TO_GRADUATE: 'completed' when the
   // completed courses and other credit do, 'planned' when the whole plan does, or null.
-  // The B.S. needs an emphasis, so without one (`hasEmphasis` false) it's never met.
-  graduation(requirements: readonly DegreeRequirement[], hasEmphasis = true): 'completed' | 'planned' | null {
-    if (!hasEmphasis) return null;
+  // It doesn't check for an emphasis, which the B.S. also needs: see graduationState.
+  graduation(requirements: readonly DegreeRequirement[]): 'completed' | 'planned' | null {
     const progress = this.requirementProgress(requirements);
-    if (progress.every((p) => p.state === 'completed') && this.graduationUnits(true) >= UNITS_TO_GRADUATE) {
+    if (progress.every((p) => p.state === 'completed') && this.completedGraduationUnits() >= UNITS_TO_GRADUATE) {
       return 'completed';
     }
     if (progress.every((p) => p.state !== 'missing') && this.graduationUnits() >= UNITS_TO_GRADUATE) return 'planned';
@@ -262,7 +281,7 @@ export class DegreePlan {
     if (!this.coursesIn(quarter).some((c) => c.code === code)) {
       throw new Error(`${code} is not in ${quarterLabel(quarter)}`);
     }
-    return this.statuses.get(key(quarter, code)) ?? 'planned';
+    return this.statuses.get(courseKey(quarter, code)) ?? 'planned';
   }
 
   // In the plan and not failed, or a credit stands in for it, so it counts toward requirements.
@@ -300,7 +319,7 @@ export class DegreePlan {
   removeCourse(quarter: number, code: string): DegreePlan {
     this.checkQuarter(quarter);
     const statuses = new Map(this.statuses);
-    statuses.delete(key(quarter, code));
+    statuses.delete(courseKey(quarter, code));
     return new DegreePlan(
       this.offered,
       this.quarters.map((q, i) => (i === quarter ? q.filter((c) => c.code !== code) : q)),
@@ -319,8 +338,8 @@ export class DegreePlan {
       throw new Error(`${code} is retaken in ${quarterLabel(retake.quarter)}, so this attempt stays failed`);
     }
     const statuses = new Map(this.statuses);
-    if (status === 'planned') statuses.delete(key(quarter, code));
-    else statuses.set(key(quarter, code), status);
+    if (status === 'planned') statuses.delete(courseKey(quarter, code));
+    else statuses.set(courseKey(quarter, code), status);
     return new DegreePlan(this.offered, this.quarters, statuses, this.credits);
   }
 
@@ -420,12 +439,12 @@ export class DegreePlan {
   // and which courses are in the past comes from the server.
   withPastFrom(saved: DegreePlan, through: number): DegreePlan {
     if (through < 0) return this;
-    const mine = new Map(this.toRows().map((r) => [`${r.quarter}|${r.code}`, r.status]));
+    const mine = new Map(this.toRows().map((r) => [courseKey(r.quarter, r.code), r.status]));
     const past = saved
       .toRows()
       .filter((r) => r.quarter <= through)
       .map((r) => {
-        const status = mine.get(`${r.quarter}|${r.code}`);
+        const status = mine.get(courseKey(r.quarter, r.code));
         return status && status !== 'planned' ? { ...r, status } : r;
       });
     const rows = [...past, ...this.toRows().filter((r) => r.quarter > through)];
@@ -509,21 +528,18 @@ function statusFor(
   offered: readonly Course[],
 ): RequirementStatus[] {
   const have = new Set(codes);
+  // A course a credit stands in for counts the credit's units, as everywhere else.
+  const unitsTaken = (code: string) =>
+    have.has(code)
+      ? (credits.find((c) => c.courseCode === code)?.units ?? offered.find((c) => c.code === code)?.units ?? 0)
+      : 0;
   return requirements.map((requirement) => {
     const toward = requirement.takesCredit
       ? credits.filter((c) => c.requirementId !== null && c.requirementId === requirement.requirementId)
       : [];
     const asCourses = credits.filter((c) => c.courseCode !== null && requirement.courses.includes(c.courseCode));
     const stillNeeded = requirement.stillNeeded(codes, toward.length);
-    let unitsShort = 0;
-    if (requirement.units !== null) {
-      // A course a credit stands in for counts the credit's units, as everywhere else.
-      const unitsOf = (code: string) =>
-        credits.find((c) => c.courseCode === code)?.units ?? offered.find((c) => c.code === code)?.units ?? 0;
-      const courseUnits = requirement.courses.filter((code) => have.has(code)).reduce((sum, code) => sum + unitsOf(code), 0);
-      const creditUnits = toward.reduce((sum, c) => sum + c.units, 0);
-      unitsShort = Math.max(0, requirement.units - courseUnits - creditUnits);
-    }
+    const unitsShort = requirement.unitsShort(unitsTaken, toward.reduce((sum, c) => sum + c.units, 0));
     return {
       requirement,
       satisfied: stillNeeded === 0 && unitsShort === 0,
@@ -543,8 +559,4 @@ function sameCredit(a: Credit, b: Credit): boolean {
     a.requirementId === b.requirementId &&
     a.courseCode === b.courseCode
   );
-}
-
-function key(quarter: number, code: string): string {
-  return `${quarter}|${code}`;
 }

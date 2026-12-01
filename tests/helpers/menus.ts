@@ -4,7 +4,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect } from 'vitest';
 
-// Opens the menu on `trigger` and returns the open menu.
 export async function openMenu(trigger: HTMLElement): Promise<HTMLElement> {
   fireEvent.keyDown(trigger, { key: 'Enter' });
   return screen.findByRole('menu');
@@ -59,7 +58,6 @@ function escape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-// Chooses "Log out" from the account menu (the avatar).
 export async function logOut() {
   const menu = await openMenu(await screen.findByRole('button', { name: /^Account: / }));
   fireEvent.click(within(menu).getByRole('menuitem', { name: 'Log out' }));

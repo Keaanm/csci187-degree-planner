@@ -80,7 +80,7 @@ To start over with no accounts or plans, stop the server and delete `server/degr
 
 With the app running, `npm run demo` makes `demo.student@scu.edu` (password `planner-demo-2026`), a Computer Science student in the Software emphasis who started in Fall 2024. Their main plan has:
 
-- two years of confirmed results, including MATH 13 failed and retaken
+- two years of results, including MATH 13 failed and retaken; every quarter but the last one that ended (Year 2 Spring) is confirmed, so "Confirm results" has something to confirm
 - AP Calculus credit standing in for MATH 11
 - the University Core met with credit
 - the rest of the major planned in Year 3, so the plan finishes a year early
@@ -94,6 +94,24 @@ A second plan, "Study abroad, Fall 2026", leaves that quarter free for a quarter
 1. Run `npm run server:build`.
 2. Start the API: `server\build\Release\degree_planner_server.exe --db server\degree_planner.db` (or `server\build\Debug\...`).
 3. In a second terminal, run `npm run dev:web`.
+
+## How we built it
+
+We built the app in three stages, adding features only once the ones before them worked.
+
+1. **Walking skeleton (M1).** One path through every layer: add a course to a quarter, warn about a missing prerequisite, check which requirements the plan covers, and save. These are requirements 5, 7, 8 and 23 today.
+2. **MVP (M2).** What a student needs first: record completed courses, look up a course and its prerequisites and requirements, build a 4-year plan, and see which requirements and units remain (requirements 5, 7, 8, 10–12, 14, 22–24). We chose these because both interviewees checked requirements by hand and redid their plans when something changed. After the MVP review we moved saving from the browser to a SQL database.
+3. **Final project.** Accounts, the CS emphases, failed courses and retakes, confirming finished quarters, other credit and the University Core, several "what if" plans, the prerequisite graph, and sharing a plan with an advisor. The table below lists the feedback that shaped this stage.
+
+Beyond the proposal, we added failed courses and retakes, confirming finished quarters, the University Core, and turning off a shared link. We dropped the CS minor when Henry left the group (see [the proposal doc](docs/proposal-and-interviews.md)).
+
+## Team
+
+| Member | Role |
+| --- | --- |
+| Keaan Mirchandani | Frontend, integration of the frontend and backend, and quality (tests, reviews, docs) |
+| Darren Hu | Backend: the C++ server and its routes |
+| William Tran-Nguyen | Database: the SQLite schema and the queries behind it |
 
 ## Feedback we acted on
 
@@ -130,8 +148,8 @@ The `.drawio` files in `docs/` are the sources; we export the PNGs from them. Ea
 | `src/domain/` | Domain logic in plain TypeScript, kept apart from React so we can unit test it: the CRC diagram's classes (`DegreePlan`, `Catalog`, `DegreeRequirement`, `Course`), the prerequisite graph, and graduation and plan-name rules. `Catalog` holds the courses and requirements and does the course lookups |
 | `src/api/` | `client.ts` is the only file that calls the backend; `queries.ts` wraps it in TanStack Query hooks |
 | `src/state/` | React contexts for the open plan (`PlanProvider`, which autosaves) and the student's list of plans (`PlansProvider`) |
-| `src/pages/` | One file per route |
-| `src/components/` | UI components, one per file, in a folder per feature: `plan/` (quarters and courses), `plans/` (making, switching, sharing plans), `requirements/`, `credits/`, `courses/`, `auth/` and `layout/` (header, menus, loading and error states). `ui/` holds the shadcn/ui components |
+| `src/pages/` | One file per route, following the same rule |
+| `src/components/` | UI components in a folder per feature: `plan/` (quarters and courses), `plans/` (making, switching, sharing plans), `requirements/`, `credits/`, `courses/`, `auth/` and `layout/` (header, menus, error states, and `skeletons/` for loading). Each file's default export is one component named after the file; small parts used only by it stay in the same file. A few files also export a close variant, such as `SharedGraduationStatus`. The one exception is `plan/PlanGrid.tsx`, which has no main component: it holds the year and quarter grid pieces that the plan page and the shared page both use. `ui/` holds the shadcn/ui components |
 | `src/hooks/`, `src/lib/` | Shared React hooks and small helpers |
 | `src/App.tsx` | Routes: `/login` and `/signup` (the only pages when logged out), `/` (the plan and progress), `/courses` (course lookup), `/courses/:code` (one course), and `/shared/:token` (a shared plan, read-only, with no login) |
 | `src/data/` | Preloaded course and requirement data (see [Course data](#course-data)) |

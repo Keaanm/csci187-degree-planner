@@ -1,7 +1,6 @@
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 
-// Any address the planner doesn't have, for example a mistyped link.
 export default function NotFoundPage() {
   return (
     <div className="max-w-prose space-y-3 py-6">

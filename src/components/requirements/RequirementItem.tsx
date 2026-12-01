@@ -1,15 +1,16 @@
 import { useState } from 'react';
-import { Circle, CircleCheck, CircleDashed, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import AddToPlan from '@/components/plan/AddToPlan';
 import CourseLink from '@/components/courses/CourseLink';
 import { CreditDialog } from '@/components/credits/OtherCredit';
+import RequirementStateIcon from '@/components/requirements/RequirementStateIcon';
 import { Button } from '@/components/ui/button';
 import type { RequirementProgress } from '@/domain/DegreePlan';
 
-const icons = {
-  completed: <CircleCheck className="mt-0.5 size-4 shrink-0 text-green-600" aria-label="Completed" />,
-  planned: <CircleDashed className="mt-0.5 size-4 shrink-0 text-blue-600 dark:text-blue-400" aria-label="Covered by your plan" />,
-  missing: <Circle className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-label="Not covered" />,
+const LABELS: Record<RequirementProgress['state'], string> = {
+  completed: 'Completed',
+  planned: 'Covered by your plan',
+  missing: 'Not covered',
 };
 
 // One requirement: a single line once it's met; otherwise what would meet it. Credit that
@@ -24,7 +25,7 @@ export default function RequirementItem({ progress }: { progress: RequirementPro
 
   return (
     <li className="flex gap-2 text-sm">
-      {icons[state]}
+      <RequirementStateIcon state={state} className="mt-0.5 size-4 shrink-0" label={LABELS[state]} />
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-start gap-1">
           <span className={state === 'completed' ? 'text-muted-foreground' : 'font-medium'}>

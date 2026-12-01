@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { cn } from 'cn';
 import CoursePicker from '@/components/plan/CoursePicker';
 import PlannedCourse from '@/components/plan/PlannedCourse';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { MAX_UNITS_PER_QUARTER, TERMS, quarterLabel } from '@/domain/DegreePlan';
+import { QuarterFrame } from '@/components/plan/PlanGrid';
+import { CardContent } from '@/components/ui/card';
+import { afterGraduationText } from '@/domain/graduation';
+import { MAX_UNITS_PER_QUARTER, quarterLabel } from '@/domain/DegreePlan';
 import type { DegreePlan, PrerequisiteWarning } from '@/domain/DegreePlan';
 import { usePlan } from '@/state/PlanContext';
 import { useConfirmedThrough } from '@/api/queries';
@@ -29,17 +30,17 @@ export default function QuarterCard({ quarter, warnings, afterGraduation = false
     }
   }
 
+  const units = plan.unitsIn(quarter);
+  const unitsText = `${units}/${MAX_UNITS_PER_QUARTER} units`;
+  const detail = (
+    <>
+      {locked && 'Confirmed · '}
+      {afterGraduation ? afterGraduationText(units, unitsText) : unitsText}
+    </>
+  );
+
   return (
-    <Card className={cn('gap-3 py-3', afterGraduation && 'border-dashed bg-muted/40 shadow-none')}>
-      <CardHeader className="flex items-baseline justify-between px-3">
-        <CardTitle className="text-sm">{TERMS[quarter % TERMS.length]}</CardTitle>
-        <CardDescription className="text-xs">
-          {locked && 'Confirmed · '}
-          {afterGraduation
-            ? `After graduation${plan.unitsIn(quarter) > 0 ? ` · ${plan.unitsIn(quarter)}/${MAX_UNITS_PER_QUARTER} units` : ''}`
-            : `${plan.unitsIn(quarter)}/${MAX_UNITS_PER_QUARTER} units`}
-        </CardDescription>
-      </CardHeader>
+    <QuarterFrame quarter={quarter} detail={detail} afterGraduation={afterGraduation} className="gap-3">
       <CardContent className="flex flex-1 flex-col gap-2 px-3">
         <ul className="space-y-1.5">
           {plan.coursesIn(quarter).map((c) => (
@@ -62,6 +63,6 @@ export default function QuarterCard({ quarter, warnings, afterGraduation = false
           )}
         </div>
       </CardContent>
-    </Card>
+    </QuarterFrame>
   );
 }

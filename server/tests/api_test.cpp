@@ -100,7 +100,6 @@ static std::string mainPlanUrl(httplib::Client& c) {
   return "/api/me/plans/" + std::to_string(id);
 }
 
-// Ana's account, for the login and session tests.
 static void signUpAna(TestServer& api) {
   auto res = post(api.client, "/api/signup", {{"email", "ana@scu.edu"}, {"password", "correct horse"}, {"startYear", 2025}});
   CHECK(status(res) == 201);
@@ -123,7 +122,6 @@ static std::unique_ptr<httplib::Client> aliceWithFiveCourses(TestServer& api) {
 
 static void testCourses() {
   TestServer api;
-  // GET /api/courses
   auto res = api.client.Get("/api/courses");
   CHECK(status(res) == 200);
   json courses = body(res);
