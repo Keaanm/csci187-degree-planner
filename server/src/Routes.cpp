@@ -23,6 +23,23 @@ void sendError(httplib::Response& res, int status, const std::string& message) {
   sendJson(res, {{"error", message}}, status);
 }
 
+// Turns the exceptions the parsers and Database throw on purpose into their status codes,
+// so each route only has to handle success. Anything else still reaches the exception
+// handler in registerErrorHandlers, which logs it before sending a 500.
+httplib::Server::Handler withErrors(httplib::Server::Handler handler) {
+  return [handler = std::move(handler)](const httplib::Request& req, httplib::Response& res) {
+    try {
+      handler(req, res);
+    } catch (const BadRequest& e) {
+      sendError(res, 400, e.what());
+    } catch (const NotFound& e) {
+      sendError(res, 404, e.what());
+    } catch (const EmailTaken& e) {
+      sendError(res, 409, e.what());
+    }
+  };
+}
+
 constexpr int kSessionSeconds = 30 * 24 * 60 * 60;
 constexpr const char* kCookieName = "session";
 
@@ -118,6 +135,12 @@ std::string trimmed(const std::string& text) {
   return text.substr(start, end - start);
 }
 
+// Characters, not bytes, so a limit means the same for "é" as for "e". UTF-8 continuation
+// bytes (10xxxxxx) belong to the character before them, so they aren't counted.
+size_t utf8Length(const std::string& text) {
+  return std::count_if(text.begin(), text.end(), [](unsigned char c) { return (c & 0xC0) != 0x80; });
+}
+
 // ASCII letters in lowercase.
 std::string lowercased(std::string text) {
   std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return std::tolower(c); });
@@ -184,6 +207,22 @@ std::int64_t integerOf(const json& value) {
   return value.get<std::int64_t>();
 }
 
+// A JSON integer as a row id, or std::nullopt if no row could have it (below 1, or too big
+// for an int). Callers decide whether that's a 400 or a 404.
+std::optional<int> parseId(const json& value) {
+  auto id = integerOf(value);
+  if (id < 1 || id > INT32_MAX) return std::nullopt;
+  return static_cast<int>(id);
+}
+
+// A plan id from a body. An id too big for an int can't be a plan, the same as one that
+// doesn't exist, so both are a 404.
+int parsePlanId(const json& value) {
+  auto id = parseId(value);
+  if (!id) throw NotFound("Plan not found");
+  return *id;
+}
+
 Credentials parseCredentials(const json& body) {
   if (!body.contains("email") || !body["email"].is_string()) throw BadRequest("Body needs a string \"email\"");
   if (!body.contains("password") || !body["password"].is_string()) {
@@ -209,16 +248,18 @@ constexpr int kMaxCreditUnits = 60;
 // A plan is four years of three quarters (fall, winter, spring), numbered from 0.
 constexpr int kLastQuarter = 11;
 
-// One credit: { kind, description, units 1 to kMaxCreditUnits, requirementId (an id or null, optional),
-// courseCode (a course code or null, optional) }. savePlan checks the ids and codes exist.
-PlanCredit parseCredit(const json& c) {
-  if (!c.is_object()) throw BadRequest("Each credit must be an object");
+// "kind" is one of the credit kinds the frontend offers.
+std::string parseCreditKind(const json& c) {
   if (!c.contains("kind") || !c["kind"].is_string()) throw BadRequest("Each credit needs a string \"kind\"");
   std::string kind = c["kind"];
   if (kind != "core" && kind != "elective" && kind != "ap" && kind != "transfer" && kind != "abroad") {
     throw BadRequest("\"kind\" must be \"core\", \"elective\", \"ap\", \"transfer\" or \"abroad\"");
   }
+  return kind;
+}
 
+// "description" trimmed, 1 to kMaxCreditDescriptionLength characters, with no control characters.
+std::string parseCreditDescription(const json& c) {
   if (!c.contains("description") || !c["description"].is_string()) {
     throw BadRequest("Each credit needs a string \"description\"");
   }
@@ -227,34 +268,82 @@ PlanCredit parseCredit(const json& c) {
   if (hasControlCharacter(description)) {
     throw BadRequest("A credit's \"description\" can't contain control characters");
   }
-  size_t characters =
-      std::count_if(description.begin(), description.end(), [](unsigned char ch) { return (ch & 0xC0) != 0x80; });
-  if (characters > kMaxCreditDescriptionLength) {
+  if (utf8Length(description) > kMaxCreditDescriptionLength) {
     throw BadRequest("A credit's \"description\" must be at most " + std::to_string(kMaxCreditDescriptionLength) +
                      " characters");
   }
+  return description;
+}
 
+int parseCreditUnits(const json& c) {
   if (!c.contains("units") || !c["units"].is_number_integer()) throw BadRequest("Each credit needs an integer \"units\"");
   // Check the range before narrowing to int, so 4294967297 isn't read as 1.
   auto units = integerOf(c["units"]);
   if (units < 1 || units > kMaxCreditUnits) {
     throw BadRequest("A credit's \"units\" must be 1 to " + std::to_string(kMaxCreditUnits));
   }
+  return static_cast<int>(units);
+}
 
-  std::optional<int> requirementId;
-  if (c.contains("requirementId") && !c["requirementId"].is_null()) {
-    if (!c["requirementId"].is_number_integer()) throw BadRequest("\"requirementId\" must be an integer or null");
-    auto id = integerOf(c["requirementId"]);
-    // dump() shows the number as it was sent, even one too big for 64 bits.
-    if (id < 1 || id > INT32_MAX) throw BadRequest("Requirement " + c["requirementId"].dump() + " doesn't exist");
-    requirementId = static_cast<int>(id);
+std::optional<int> parseCreditRequirementId(const json& c) {
+  if (!c.contains("requirementId") || c["requirementId"].is_null()) return std::nullopt;
+  if (!c["requirementId"].is_number_integer()) throw BadRequest("\"requirementId\" must be an integer or null");
+  auto id = parseId(c["requirementId"]);
+  // dump() shows the number as it was sent, even one too big for 64 bits.
+  if (!id) throw BadRequest("Requirement " + c["requirementId"].dump() + " doesn't exist");
+  return id;
+}
+
+std::optional<std::string> parseCreditCourseCode(const json& c) {
+  if (!c.contains("courseCode") || c["courseCode"].is_null()) return std::nullopt;
+  if (!c["courseCode"].is_string()) throw BadRequest("\"courseCode\" must be a course code or null");
+  return c["courseCode"].get<std::string>();
+}
+
+// One credit: { kind, description, units 1 to kMaxCreditUnits, requirementId (an id or null,
+// optional), courseCode (a course code or null, optional) }. savePlan checks the ids and codes
+// exist. The fields are checked in this order, so a body with several mistakes always gets the
+// same error.
+PlanCredit parseCredit(const json& c) {
+  if (!c.is_object()) throw BadRequest("Each credit must be an object");
+  std::string kind = parseCreditKind(c);
+  std::string description = parseCreditDescription(c);
+  int units = parseCreditUnits(c);
+  std::optional<int> requirementId = parseCreditRequirementId(c);
+  std::optional<std::string> courseCode = parseCreditCourseCode(c);
+  return {kind, description, units, requirementId, courseCode};
+}
+
+// One course row: { code, quarter 0 to kLastQuarter, status }.
+PlanRow parseCourseRow(const json& c) {
+  if (!c.is_object()) throw BadRequest("Each course must be an object");
+  if (!c.contains("code") || !c["code"].is_string()) throw BadRequest("Each course needs a string \"code\"");
+  if (!c.contains("quarter") || !c["quarter"].is_number_integer()) {
+    throw BadRequest("Each course needs an integer \"quarter\"");
   }
-  std::optional<std::string> courseCode;
-  if (c.contains("courseCode") && !c["courseCode"].is_null()) {
-    if (!c["courseCode"].is_string()) throw BadRequest("\"courseCode\" must be a course code or null");
-    courseCode = c["courseCode"].get<std::string>();
+  if (!c.contains("status") || !c["status"].is_string()) throw BadRequest("Each course needs a string \"status\"");
+  // Check the range before narrowing to int, so 4294967296 isn't read as 0.
+  auto quarter = integerOf(c["quarter"]);
+  if (quarter < 0 || quarter > kLastQuarter) {
+    throw BadRequest("\"quarter\" must be 0 to " + std::to_string(kLastQuarter));
   }
-  return {kind, description, static_cast<int>(units), requirementId, courseCode};
+  PlanRow row{c["code"], static_cast<int>(quarter), c["status"]};
+  if (row.status != "planned" && row.status != "completed" && row.status != "failed") {
+    throw BadRequest("\"status\" must be \"planned\", \"completed\" or \"failed\"");
+  }
+  return row;
+}
+
+// std::nullopt when the body has no "credits", which keeps the saved credits.
+std::optional<std::vector<PlanCredit>> parseCredits(const json& parsed) {
+  if (!parsed.contains("credits")) return std::nullopt;
+  if (!parsed["credits"].is_array()) throw BadRequest("\"credits\" must be an array");
+  if (parsed["credits"].size() > kMaxCredits) {
+    throw BadRequest("A plan can have at most " + std::to_string(kMaxCredits) + " credits");
+  }
+  std::vector<PlanCredit> credits;
+  for (const auto& c : parsed["credits"]) credits.push_back(parseCredit(c));
+  return credits;
 }
 
 struct PlanBody {
@@ -262,8 +351,8 @@ struct PlanBody {
   std::optional<std::vector<PlanCredit>> credits;  // std::nullopt keeps the saved credits
 };
 
-// Checks the PUT body shape: { "courses": [ { code, quarter 0 to kLastQuarter, status } ], "credits": [...] },
-// where "credits" is optional.
+// Checks the PUT body shape: { "courses": [ course rows ], "credits": [ credits ] }, where
+// "credits" is optional.
 PlanBody parsePlanBody(const std::string& body) {
   json parsed = json::parse(body, nullptr, false);
   if (parsed.is_discarded() || !parsed.is_object()) throw BadRequest("Body must be a JSON object");
@@ -271,48 +360,19 @@ PlanBody parsePlanBody(const std::string& body) {
     throw BadRequest("Body must have a \"courses\" array");
   }
   std::vector<PlanRow> rows;
-  for (const auto& c : parsed["courses"]) {
-    if (!c.is_object()) throw BadRequest("Each course must be an object");
-    if (!c.contains("code") || !c["code"].is_string()) throw BadRequest("Each course needs a string \"code\"");
-    if (!c.contains("quarter") || !c["quarter"].is_number_integer()) {
-      throw BadRequest("Each course needs an integer \"quarter\"");
-    }
-    if (!c.contains("status") || !c["status"].is_string()) throw BadRequest("Each course needs a string \"status\"");
-    // Check the range before narrowing to int, so 4294967296 isn't read as 0.
-    auto quarter = integerOf(c["quarter"]);
-    if (quarter < 0 || quarter > kLastQuarter) {
-      throw BadRequest("\"quarter\" must be 0 to " + std::to_string(kLastQuarter));
-    }
-    PlanRow row{c["code"], static_cast<int>(quarter), c["status"]};
-    if (row.status != "planned" && row.status != "completed" && row.status != "failed") {
-      throw BadRequest("\"status\" must be \"planned\", \"completed\" or \"failed\"");
-    }
-    rows.push_back(row);
-  }
-
-  std::optional<std::vector<PlanCredit>> credits;
-  if (parsed.contains("credits")) {
-    if (!parsed["credits"].is_array()) throw BadRequest("\"credits\" must be an array");
-    if (parsed["credits"].size() > kMaxCredits) {
-      throw BadRequest("A plan can have at most " + std::to_string(kMaxCredits) + " credits");
-    }
-    credits.emplace();
-    for (const auto& c : parsed["credits"]) credits->push_back(parseCredit(c));
-  }
-  return {rows, credits};
+  for (const auto& c : parsed["courses"]) rows.push_back(parseCourseRow(c));
+  return {rows, parseCredits(parsed)};
 }
 
 constexpr size_t kMaxPlanNameLength = 60;
 
-// A plan name: trimmed, 1 to kMaxPlanNameLength characters (counting each UTF-8 character once), with no
-// control characters.
+// A plan name: trimmed, 1 to kMaxPlanNameLength characters, with no control characters.
 std::string parsePlanName(const json& value) {
   if (!value.is_string()) throw BadRequest("\"name\" must be a string");
   std::string name = trimmed(value);
   if (name.empty()) throw BadRequest("Plan name can't be empty");
   if (hasControlCharacter(name)) throw BadRequest("Plan name can't contain control characters");
-  size_t characters = std::count_if(name.begin(), name.end(), [](unsigned char c) { return (c & 0xC0) != 0x80; });
-  if (characters > kMaxPlanNameLength) {
+  if (utf8Length(name) > kMaxPlanNameLength) {
     throw BadRequest("Plan name must be at most " + std::to_string(kMaxPlanNameLength) + " characters");
   }
   return name;
@@ -322,9 +382,8 @@ std::string parsePlanName(const json& value) {
 std::optional<int> parseProgramId(const json& value) {
   if (value.is_null()) return std::nullopt;
   if (!value.is_number_integer()) throw BadRequest("\"programId\" must be an integer or null");
-  auto id = integerOf(value);
   // Out of range can't be a program; 0 is never one either, so checkEmphasis rejects it.
-  return (id < 1 || id > INT32_MAX) ? 0 : static_cast<int>(id);
+  return parseId(value).value_or(0);
 }
 
 // The :planId in /api/me/plans/:planId (only digits, from the route's pattern). Leading
@@ -352,226 +411,196 @@ std::optional<json> meBody(Database& db, int studentId) {
   return student;
 }
 
+// Sends meBody, or a 401 if the session's student no longer exists.
+void sendMe(Database& db, httplib::Response& res, int studentId) {
+  auto me = meBody(db, studentId);
+  if (!me) return sendError(res, 401, "You need to log in");
+  sendJson(res, *me);
+}
+
+void checkNewPassword(const std::string& password) {
+  if (password.size() < kMinPasswordLength) {
+    throw BadRequest("Password must be at least " + std::to_string(kMinPasswordLength) + " characters");
+  }
+  if (password.size() > kMaxPasswordLength) {
+    throw BadRequest("Password must be at most " + std::to_string(kMaxPasswordLength) + " characters");
+  }
+}
+
+int parseStartYear(const json& body) {
+  if (!body.contains("startYear") || !body["startYear"].is_number_integer()) {
+    throw BadRequest("Body needs an integer \"startYear\"");
+  }
+  auto startYear = integerOf(body["startYear"]);
+  if (startYear < kMinStartYear || startYear > kMaxStartYear) {
+    throw BadRequest("\"startYear\" must be " + std::to_string(kMinStartYear) + " to " +
+                     std::to_string(kMaxStartYear));
+  }
+  return static_cast<int>(startYear);
+}
+
+int parseConfirmedThrough(const json& body) {
+  if (!body.contains("confirmedThrough") || !body["confirmedThrough"].is_number_integer()) {
+    throw BadRequest("Body needs an integer \"confirmedThrough\"");
+  }
+  auto quarter = integerOf(body["confirmedThrough"]);
+  if (quarter < 0 || quarter > kLastQuarter) {
+    throw BadRequest("\"confirmedThrough\" must be 0 to " + std::to_string(kLastQuarter));
+  }
+  return static_cast<int>(quarter);
+}
+
+// The plan a new plan copies, or std::nullopt for an empty plan.
+std::optional<int> parseCopyFrom(const json& body) {
+  if (!body.contains("copyFrom") || body["copyFrom"].is_null()) return std::nullopt;
+  if (!body["copyFrom"].is_number_integer()) throw BadRequest("\"copyFrom\" must be a plan id");
+  return parsePlanId(body["copyFrom"]);
+}
+
 // Courses, requirements and programs: the catalog, readable without a login.
 void registerCatalogRoutes(httplib::Server& server, Database& db) {
-  server.Get("/api/courses", [&db](const httplib::Request&, httplib::Response& res) {
+  server.Get("/api/courses", withErrors([&db](const httplib::Request&, httplib::Response& res) {
     sendJson(res, db.courses());
-  });
+  }));
 
-  server.Get("/api/requirements", [&db](const httplib::Request&, httplib::Response& res) {
+  server.Get("/api/requirements", withErrors([&db](const httplib::Request&, httplib::Response& res) {
     sendJson(res, db.requirements());
-  });
+  }));
 
   // The major, its emphases and the University Core. Needs no login, like courses and
   // requirements, because a shared plan's page shows its emphasis to someone logged out.
-  server.Get("/api/programs", [&db](const httplib::Request&, httplib::Response& res) {
+  server.Get("/api/programs", withErrors([&db](const httplib::Request&, httplib::Response& res) {
     sendJson(res, db.programs());
-  });
+  }));
 }
 
 void registerAuthRoutes(httplib::Server& server, Database& db) {
   // Creates an account and logs it in.
-  server.Post("/api/signup", [&db](const httplib::Request& req, httplib::Response& res) {
-    try {
-      json body = parseObject(req);
-      Credentials creds = parseCredentials(body);
-      if (!isValidEmail(creds.email)) throw BadRequest("Enter a valid email address");
-      if (creds.password.size() < kMinPasswordLength) {
-        throw BadRequest("Password must be at least " + std::to_string(kMinPasswordLength) + " characters");
-      }
-      if (creds.password.size() > kMaxPasswordLength) {
-        throw BadRequest("Password must be at most " + std::to_string(kMaxPasswordLength) + " characters");
-      }
-      if (!body.contains("startYear") || !body["startYear"].is_number_integer()) {
-        throw BadRequest("Body needs an integer \"startYear\"");
-      }
-      auto startYear = integerOf(body["startYear"]);
-      if (startYear < kMinStartYear || startYear > kMaxStartYear) {
-        throw BadRequest("\"startYear\" must be " + std::to_string(kMinStartYear) + " to " +
-                         std::to_string(kMaxStartYear));
-      }
+  server.Post("/api/signup", withErrors([&db](const httplib::Request& req, httplib::Response& res) {
+    json body = parseObject(req);
+    Credentials creds = parseCredentials(body);
+    if (!isValidEmail(creds.email)) throw BadRequest("Enter a valid email address");
+    checkNewPassword(creds.password);
+    int startYear = parseStartYear(body);
 
-      int studentId = db.createStudent(creds.email, auth::hashPassword(creds.password), static_cast<int>(startYear));
-      startSession(db, req, res, studentId);
-      sendJson(res, *db.student(studentId), 201);
-    } catch (const BadRequest& e) {
-      sendError(res, 400, e.what());
-    } catch (const EmailTaken& e) {
-      sendError(res, 409, e.what());
-    }
-  });
+    int studentId = db.createStudent(creds.email, auth::hashPassword(creds.password), startYear);
+    startSession(db, req, res, studentId);
+    sendJson(res, *db.student(studentId), 201);
+  }));
 
-  server.Post("/api/login", [&db](const httplib::Request& req, httplib::Response& res) {
-    try {
-      Credentials creds = parseCredentials(parseObject(req));
-      auto found = db.findStudentByEmail(creds.email);
-      bool ok = false;
-      if (found && creds.password.size() <= kMaxPasswordLength) {
-        ok = auth::verifyPassword(creds.password, found->passwordHash);
-      } else {
-        auth::verifyAgainstDummy(creds.password.substr(0, kMaxPasswordLength));
-      }
-      // The same message either way, so nobody can find out which emails have accounts.
-      if (!ok) return sendError(res, 401, "Wrong email or password");
-      startSession(db, req, res, found->studentId);
-      sendJson(res, *db.student(found->studentId));
-    } catch (const BadRequest& e) {
-      sendError(res, 400, e.what());
+  server.Post("/api/login", withErrors([&db](const httplib::Request& req, httplib::Response& res) {
+    Credentials creds = parseCredentials(parseObject(req));
+    auto found = db.findStudentByEmail(creds.email);
+    bool ok = false;
+    if (found && creds.password.size() <= kMaxPasswordLength) {
+      ok = auth::verifyPassword(creds.password, found->passwordHash);
+    } else {
+      auth::verifyAgainstDummy(creds.password.substr(0, kMaxPasswordLength));
     }
-  });
+    // The same message either way, so nobody can find out which emails have accounts.
+    if (!ok) return sendError(res, 401, "Wrong email or password");
+    startSession(db, req, res, found->studentId);
+    sendJson(res, *db.student(found->studentId));
+  }));
 
   // Always succeeds, even when already logged out.
-  server.Post("/api/logout", [&db](const httplib::Request& req, httplib::Response& res) {
+  server.Post("/api/logout", withErrors([&db](const httplib::Request& req, httplib::Response& res) {
     std::string token = readCookie(req, kCookieName);
     if (!token.empty()) db.deleteSession(token);
     setSessionCookie(res, "", 0);
     res.status = 204;
-  });
+  }));
 }
 
 // The logged-in student, and confirming finished quarters.
 void registerMeRoutes(httplib::Server& server, Database& db) {
-  server.Get("/api/me", [&db](const httplib::Request& req, httplib::Response& res) {
+  server.Get("/api/me", withErrors([&db](const httplib::Request& req, httplib::Response& res) {
     int studentId;
     if (!currentStudent(db, req, res, studentId)) return;
-    auto me = meBody(db, studentId);
-    if (!me) return sendError(res, 401, "You need to log in");
-    sendJson(res, *me);
-  });
+    sendMe(db, res, studentId);
+  }));
 
   // Finished quarters: confirms every quarter through confirmedThrough, using planId's
   // courses and results, and copies those quarters into the student's other plans.
-  server.Patch("/api/me", [&db](const httplib::Request& req, httplib::Response& res) {
+  server.Patch("/api/me", withErrors([&db](const httplib::Request& req, httplib::Response& res) {
     int studentId;
     if (!currentStudent(db, req, res, studentId)) return;
-    try {
-      json body = parseObject(req);
-      // null unlocks every quarter, so the student can fix a past one and confirm again.
-      if (body.contains("confirmedThrough") && body["confirmedThrough"].is_null()) {
-        db.clearConfirmedQuarters(studentId);
-        auto me = meBody(db, studentId);
-        if (!me) return sendError(res, 401, "You need to log in");
-        return sendJson(res, *me);
-      }
-      if (!body.contains("confirmedThrough") || !body["confirmedThrough"].is_number_integer()) {
-        throw BadRequest("Body needs an integer \"confirmedThrough\"");
-      }
-      auto quarter = integerOf(body["confirmedThrough"]);
-      if (quarter < 0 || quarter > kLastQuarter) {
-        throw BadRequest("\"confirmedThrough\" must be 0 to " + std::to_string(kLastQuarter));
-      }
-      if (!body.contains("planId") || !body["planId"].is_number_integer()) {
-        throw BadRequest("Body needs an integer \"planId\"");
-      }
-      auto planId = integerOf(body["planId"]);
-      // An id too big for an int can't be a plan, the same as one that doesn't exist.
-      if (planId < 1 || planId > INT32_MAX) throw NotFound("Plan not found");
-      db.confirmQuarters(studentId, static_cast<int>(planId), static_cast<int>(quarter), serverToday());
-      auto me = meBody(db, studentId);
-      if (!me) return sendError(res, 401, "You need to log in");
-      sendJson(res, *me);
-    } catch (const BadRequest& e) {
-      sendError(res, 400, e.what());
-    } catch (const NotFound& e) {
-      sendError(res, 404, e.what());
+    json body = parseObject(req);
+    // null unlocks every quarter, so the student can fix a past one and confirm again.
+    if (body.contains("confirmedThrough") && body["confirmedThrough"].is_null()) {
+      db.clearConfirmedQuarters(studentId);
+      return sendMe(db, res, studentId);
     }
-  });
+    int quarter = parseConfirmedThrough(body);
+    if (!body.contains("planId") || !body["planId"].is_number_integer()) {
+      throw BadRequest("Body needs an integer \"planId\"");
+    }
+    int planId = parsePlanId(body["planId"]);
+    db.confirmQuarters(studentId, planId, quarter, serverToday());
+    sendMe(db, res, studentId);
+  }));
 }
 
 // Every route needs a login. A plan id that isn't one of the student's plans is a 404,
 // so a student can't find out which plan ids exist.
 void registerPlanRoutes(httplib::Server& server, Database& db) {
-  server.Get("/api/me/plans", [&db](const httplib::Request& req, httplib::Response& res) {
+  server.Get("/api/me/plans", withErrors([&db](const httplib::Request& req, httplib::Response& res) {
     int studentId;
     if (!currentStudent(db, req, res, studentId)) return;
     sendJson(res, db.plans(studentId));
-  });
+  }));
 
   // Creates a plan: empty, or a copy of copyFrom's courses for a "what if" plan.
-  server.Post("/api/me/plans", [&db](const httplib::Request& req, httplib::Response& res) {
+  server.Post("/api/me/plans", withErrors([&db](const httplib::Request& req, httplib::Response& res) {
     int studentId;
     if (!currentStudent(db, req, res, studentId)) return;
-    try {
-      json body = parseObject(req);
-      if (!body.contains("name")) throw BadRequest("Body needs a \"name\"");
-      std::string name = parsePlanName(body["name"]);
-      std::optional<int> programId = body.contains("programId") ? parseProgramId(body["programId"]) : std::nullopt;
-      std::optional<int> copyFrom;
-      if (body.contains("copyFrom") && !body["copyFrom"].is_null()) {
-        if (!body["copyFrom"].is_number_integer()) throw BadRequest("\"copyFrom\" must be a plan id");
-        auto id = integerOf(body["copyFrom"]);
-        if (id < 1 || id > INT32_MAX) throw NotFound("Plan not found");
-        copyFrom = static_cast<int>(id);
-      }
-      sendJson(res, db.createPlan(studentId, name, programId, copyFrom), 201);
-    } catch (const BadRequest& e) {
-      sendError(res, 400, e.what());
-    } catch (const NotFound& e) {
-      sendError(res, 404, e.what());
-    }
-  });
+    json body = parseObject(req);
+    if (!body.contains("name")) throw BadRequest("Body needs a \"name\"");
+    std::string name = parsePlanName(body["name"]);
+    std::optional<int> programId = body.contains("programId") ? parseProgramId(body["programId"]) : std::nullopt;
+    std::optional<int> copyFrom = parseCopyFrom(body);
+    sendJson(res, db.createPlan(studentId, name, programId, copyFrom), 201);
+  }));
 
   // Renames a plan or changes its emphasis. Both fields are optional.
-  server.Patch(R"(/api/me/plans/(\d+))", [&db](const httplib::Request& req, httplib::Response& res) {
+  server.Patch(R"(/api/me/plans/(\d+))", withErrors([&db](const httplib::Request& req, httplib::Response& res) {
     int studentId;
     if (!currentStudent(db, req, res, studentId)) return;
-    try {
-      int planId = planIdFrom(req);
-      json body = parseObject(req);
-      PlanChanges changes;
-      if (body.contains("name")) changes.name = parsePlanName(body["name"]);
-      if (body.contains("programId")) {
-        changes.changeProgram = true;
-        changes.programId = parseProgramId(body["programId"]);
-      }
-      sendJson(res, db.updatePlan(studentId, planId, changes));
-    } catch (const BadRequest& e) {
-      sendError(res, 400, e.what());
-    } catch (const NotFound& e) {
-      sendError(res, 404, e.what());
+    int planId = planIdFrom(req);
+    json body = parseObject(req);
+    PlanChanges changes;
+    if (body.contains("name")) changes.name = parsePlanName(body["name"]);
+    if (body.contains("programId")) {
+      changes.changeProgram = true;
+      changes.programId = parseProgramId(body["programId"]);
     }
-  });
+    sendJson(res, db.updatePlan(studentId, planId, changes));
+  }));
 
-  server.Delete(R"(/api/me/plans/(\d+))", [&db](const httplib::Request& req, httplib::Response& res) {
+  server.Delete(R"(/api/me/plans/(\d+))", withErrors([&db](const httplib::Request& req, httplib::Response& res) {
     int studentId;
     if (!currentStudent(db, req, res, studentId)) return;
-    try {
-      db.deletePlan(studentId, planIdFrom(req));
-      res.status = 204;
-    } catch (const BadRequest& e) {
-      sendError(res, 400, e.what());
-    } catch (const NotFound& e) {
-      sendError(res, 404, e.what());
-    }
-  });
+    db.deletePlan(studentId, planIdFrom(req));
+    res.status = 204;
+  }));
 
-  server.Get(R"(/api/me/plans/(\d+))", [&db](const httplib::Request& req, httplib::Response& res) {
+  server.Get(R"(/api/me/plans/(\d+))", withErrors([&db](const httplib::Request& req, httplib::Response& res) {
     int studentId;
     if (!currentStudent(db, req, res, studentId)) return;
-    try {
-      auto plan = db.planById(studentId, planIdFrom(req));
-      if (!plan) return sendError(res, 404, "Plan not found");
-      sendJson(res, *plan);
-    } catch (const NotFound& e) {
-      sendError(res, 404, e.what());
-    }
-  });
+    auto plan = db.planById(studentId, planIdFrom(req));
+    if (!plan) return sendError(res, 404, "Plan not found");
+    sendJson(res, *plan);
+  }));
 
-  server.Put(R"(/api/me/plans/(\d+))", [&db](const httplib::Request& req, httplib::Response& res) {
+  server.Put(R"(/api/me/plans/(\d+))", withErrors([&db](const httplib::Request& req, httplib::Response& res) {
     int studentId;
     if (!currentStudent(db, req, res, studentId)) return;
-    try {
-      int planId = planIdFrom(req);
-      requireJson(req);
-      PlanBody body = parsePlanBody(req.body);
-      SavedPlan saved = db.savePlan(studentId, planId, body.courses, body.credits);
-      sendJson(res, {{"planId", saved.planId}, {"lastSaved", saved.lastSaved}});
-    } catch (const BadRequest& e) {
-      sendError(res, 400, e.what());
-    } catch (const NotFound& e) {
-      sendError(res, 404, e.what());
-    }
-  });
+    int planId = planIdFrom(req);
+    requireJson(req);
+    PlanBody body = parsePlanBody(req.body);
+    SavedPlan saved = db.savePlan(studentId, planId, body.courses, body.credits);
+    sendJson(res, {{"planId", saved.planId}, {"lastSaved", saved.lastSaved}});
+  }));
 }
 
 void registerShareRoutes(httplib::Server& server, Database& db) {
@@ -579,37 +608,29 @@ void registerShareRoutes(httplib::Server& server, Database& db) {
   // so unlike the other POSTs it doesn't need a JSON Content-Type (logout doesn't either).
   // A form on another site can't use it: SameSite=Lax keeps the session cookie off
   // cross-site POSTs, and the token only ever goes back to the student's own page.
-  server.Post(R"(/api/me/plans/(\d+)/share)", [&db](const httplib::Request& req, httplib::Response& res) {
+  server.Post(R"(/api/me/plans/(\d+)/share)", withErrors([&db](const httplib::Request& req, httplib::Response& res) {
     int studentId;
     if (!currentStudent(db, req, res, studentId)) return;
-    try {
-      int planId = planIdFrom(req);
-      sendJson(res, {{"shareToken", db.sharePlan(studentId, planId, auth::newSessionToken())}});
-    } catch (const NotFound& e) {
-      sendError(res, 404, e.what());
-    }
-  });
+    int planId = planIdFrom(req);
+    sendJson(res, {{"shareToken", db.sharePlan(studentId, planId, auth::newSessionToken())}});
+  }));
 
   // Turns the link off. Also a 204 when the plan wasn't shared.
-  server.Delete(R"(/api/me/plans/(\d+)/share)", [&db](const httplib::Request& req, httplib::Response& res) {
+  server.Delete(R"(/api/me/plans/(\d+)/share)", withErrors([&db](const httplib::Request& req, httplib::Response& res) {
     int studentId;
     if (!currentStudent(db, req, res, studentId)) return;
-    try {
-      db.unsharePlan(studentId, planIdFrom(req));
-      res.status = 204;
-    } catch (const NotFound& e) {
-      sendError(res, 404, e.what());
-    }
-  });
+    db.unsharePlan(studentId, planIdFrom(req));
+    res.status = 204;
+  }));
 
   // A shared plan, read-only. Needs no login: the token in the link is what lets someone in.
-  server.Get(R"(/api/shared/([^/]+))", [&db](const httplib::Request& req, httplib::Response& res) {
+  server.Get(R"(/api/shared/([^/]+))", withErrors([&db](const httplib::Request& req, httplib::Response& res) {
     auto plan = db.sharedPlan(req.matches[1]);
     if (!plan) return sendError(res, 404, "This link was turned off or doesn't exist");
     // Don't let a browser or proxy keep a copy after the link is turned off.
     res.set_header("Cache-Control", "no-store");
     sendJson(res, *plan);
-  });
+  }));
 }
 
 // JSON bodies for errors, so the frontend always gets { error }.
