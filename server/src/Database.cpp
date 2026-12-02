@@ -668,6 +668,9 @@ std::vector<int> Database::otherPlansAccepting(int studentId, int planId, int qu
     std::vector<PlanRow> merged = past;
     for (auto& row : quarterRows(other, ">", quarter)) merged.push_back(row);
     std::string prefix = "In \"" + all.textAt(1) + "\": ";
+    // Every row was checked against the course list when its plan was saved, so only the
+    // names are compared here.
+    rules::checkUnlistedNames(merged, std::vector<std::optional<std::string>>(merged.size()), prefix);
     rules::checkAttempts(merged, prefix);
     rules::checkNoCourseHasCredit(merged, creditCourses(other), prefix);
     others.push_back(other);

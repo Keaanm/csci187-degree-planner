@@ -316,6 +316,9 @@ static void testSignUp() {
         R"({"email": "noyear@example.com", "password": "correct horse"})",
         R"({"email": "textyear@example.com", "password": "correct horse", "startYear": "2025"})",
         R"({"email": "oldyear@example.com", "password": "correct horse", "startYear": 1999})",
+        R"({"email": "lateyear@example.com", "password": "correct horse", "startYear": 2101})",
+        R"({"email": "", "password": "correct horse", "startYear": 2025})",
+        R"({"email": "nopw@example.com", "password": "", "startYear": 2025})",
         R"({"email": "a@.", "password": "correct horse", "startYear": 2025})",
         R"({"email": "a@b.c;x", "password": "correct horse", "startYear": 2025})",
         R"({"email": "a,b@c.d", "password": "correct horse", "startYear": 2025})",
@@ -337,6 +340,13 @@ static void testSignUp() {
     CHECK(status(post(api.client, "/api/signup",
                       {{"email", "longpw@example.com"}, {"password", std::string(257, 'x')}, {"startYear", 2025}})) == 400);
     CHECK(!api.db.findStudentByEmail("longpw@example.com"));
+
+    // The limits themselves are fine: a password of 8 or of 256 characters, and the first
+    // and last start years.
+    CHECK(status(post(api.client, "/api/signup",
+                      {{"email", "pw8@example.com"}, {"password", std::string(8, 'x')}, {"startYear", 2000}})) == 201);
+    CHECK(status(post(api.client, "/api/signup",
+                      {{"email", "pw256@example.com"}, {"password", std::string(256, 'x')}, {"startYear", 2100}})) == 201);
 
     // Only ASCII emails, since only ASCII letters are lowercased: "ÉA@" and "éa@" would
     // otherwise be two accounts.
@@ -1170,6 +1180,29 @@ static void testConfirmedUnlistedCourses() {
   CHECK(save(R"({"name": "PHIL 26: Ethics", "units": 5, "requirementId": 27, "quarter": 0, "status": "failed"})") == 400);
   CHECK(save(R"({"name": "PHIL 26: Ethics", "units": 4, "quarter": 0, "status": "failed"})") == 400);
   CHECK(save(R"({"name": "PHIL 26", "units": 4, "requirementId": 27, "quarter": 0, "status": "failed"})") == 400);
+}
+
+// Confirming checks the other plans against the unlisted name rule too: "PHIL 26" passed in
+// one plan and "phil 26" planned in another would be one course under two names once the
+// past quarters are copied, so nothing is confirmed or copied.
+static void testConfirmUnlistedNameConflict() {
+  TestServer api;
+  auto uma = api.newStudent("uma@scu.edu");
+  int planId = body(uma->Get("/api/me/plans"))[0].value("planId", 0);
+  int otherId = body(postPlan(*uma, {{"name", "Other"}})).value("planId", 0);
+  CHECK(status(putPlan(*uma, planUrl(planId), R"({"courses": [
+    {"name": "PHIL 26", "units": 4, "quarter": 0, "status": "completed"}
+  ]})")) == 200);
+  CHECK(status(putPlan(*uma, planUrl(otherId), R"({"courses": [
+    {"name": "phil 26", "units": 4, "quarter": 5, "status": "planned"}
+  ]})")) == 200);
+  json other = body(uma->Get(planUrl(otherId)));
+
+  auto conflict = patchMe(*uma, {{"confirmedThrough", 0}, {"planId", planId}});
+  CHECK(status(conflict) == 400);
+  CHECK(body(conflict)["error"] == "In \"Other\": phil 26 is already in your plan as PHIL 26");
+  CHECK(body(uma->Get("/api/me"))["confirmedThrough"].is_null());
+  CHECK(body(uma->Get(planUrl(otherId))) == other);
 }
 
 static void testCreditTextWithNul() {
@@ -2200,6 +2233,7 @@ const Test kTests[] = {
     NAMED(testUnlistedCourseRoundTrip),
     NAMED(testUnlistedCourseRules),
     NAMED(testConfirmedUnlistedCourses),
+    NAMED(testConfirmUnlistedNameConflict),
     NAMED(testConfirmNeedsLogin),
     NAMED(testConfirmRejectsBadBodies),
     NAMED(testConfirmCopiesPastQuarters),

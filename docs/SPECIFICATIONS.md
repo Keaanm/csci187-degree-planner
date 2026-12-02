@@ -230,6 +230,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F120.** Confirming saves the results to the open plan. (requirement 17)
 - **F120b.** Confirming then copies those quarters into every one of the student's other plans. (requirement 17)
 - **F121.** The other plans keep their later quarters. (requirement 17)
+- **F121b.** Confirming is refused, and nothing is confirmed or copied, when the copy would leave another plan breaking a rule: a course planned again after it was passed, a course and a credit standing in for it, or one unlisted course under two spellings that differ only in case. The message names the plan, for example "In "Abroad": CSCI 62 is in the plan more than once; only a failed attempt can be retaken". (requirements 16, 17, 20, 21)
 - **F122.** If saving the results to the open plan fails, the list says "Your results couldn't be saved:" and why, and offers "Try again"; nothing is confirmed. (requirement 17)
 - **F123.** If saving works but confirming fails, the list says "Couldn't confirm:" and why, the open plan's results go back to what they were before, and nothing is confirmed. (requirement 17)
 
