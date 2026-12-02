@@ -18,7 +18,7 @@ export default function YearRow({ year }: { year: number }) {
   const confirmed = quarters.at(-1)! <= useConfirmedThrough();
   const [open, setOpen] = useState(!confirmed);
   const warnings = plan.prerequisiteWarnings();
-  const units = quarters.reduce((sum, q) => sum + plan.unitsIn(q), 0);
+  const units = plan.unitsInYear(year);
   // Once the plan meets everything to graduate, the quarters after it say so.
   const afterGraduation = afterGraduationIn(plan, usePlanRequirements(), usePlans().openPlan.programId);
   const startYear = useMe()?.startYear ?? null;

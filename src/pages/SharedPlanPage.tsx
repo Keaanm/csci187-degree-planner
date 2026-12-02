@@ -107,7 +107,7 @@ function Year({ plan, year, startYear, afterGraduation }: {
   afterGraduation: (quarter: number) => boolean;
 }) {
   const quarters = yearQuarters(year);
-  const units = quarters.reduce((sum, q) => sum + plan.unitsIn(q), 0);
+  const units = plan.unitsInYear(year);
   return (
     <section aria-labelledby={`shared-year-${year + 1}`} className="space-y-2">
       <h2 className="flex items-baseline">

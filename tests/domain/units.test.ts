@@ -1,5 +1,5 @@
 // William
-// Tests unit totals (DegreePlan.unitsIn / totalUnits).
+// Tests unit totals (DegreePlan.unitsIn / unitsInYear / totalUnits).
 import { describe, expect, it } from 'vitest';
 import { DegreePlan } from '@/domain/DegreePlan';
 import { catalog } from '../helpers/catalog';
@@ -22,6 +22,14 @@ describe('DegreePlan units', () => {
     const plan = DegreePlan.empty(catalog).addCourse(0, 'CSCI 10').addCourse(0, 'MATH 11').addCourse(1, 'CSCI 60');
     expect(plan.unitsIn(1)).toBe(5);
     expect(plan.totalUnits()).toBe(14);
+  });
+
+  it("adds up the units of a year's three quarters", () => {
+    // Quarter 3 is Fall of Year 2, so it counts toward year 1 and not year 0.
+    const plan = DegreePlan.empty(catalog).addCourse(0, 'CSCI 10').addCourse(2, 'MATH 11').addCourse(3, 'CSCI 60');
+    expect(plan.unitsInYear(0)).toBe(9);
+    expect(plan.unitsInYear(1)).toBe(5);
+    expect(plan.unitsInYear(3)).toBe(0);
   });
 
   it('lowers the units when a course is removed', () => {
