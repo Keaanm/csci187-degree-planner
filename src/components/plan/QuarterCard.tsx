@@ -53,7 +53,7 @@ export default function QuarterCard({ quarter, warnings, afterGraduation = false
   const units = plan.unitsIn(quarter);
   // Over SCU's usual limit is an overload: allowed, since students can get one approved, but
   // flagged so it isn't a surprise.
-  const overload = units > USUAL_UNITS_PER_QUARTER;
+  const overload = plan.isOverloaded(quarter);
   const unitsText = `${units}/${USUAL_UNITS_PER_QUARTER} units${overload ? ' (overload)' : ''}`;
   const detail = (
     <>

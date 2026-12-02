@@ -506,7 +506,6 @@ export class DegreePlan {
     return quarters.find((q) => this.unitsIn(q) + units <= USUAL_UNITS_PER_QUARTER) ?? quarters[0];
   }
 
-  // Every course in the quarter, failed ones too: a failed course was still taken that quarter.
   // Over SCU's usual units: allowed, since a student can get an overload approved.
   isOverloaded(quarter: number): boolean {
     return this.unitsIn(quarter) > USUAL_UNITS_PER_QUARTER;
@@ -518,6 +517,7 @@ export class DegreePlan {
     return false;
   }
 
+  // Every course in the quarter, failed ones too: a failed course was still taken that quarter.
   unitsIn(quarter: number): number {
     return this.coursesIn(quarter).reduce((sum, c) => sum + c.units, 0);
   }

@@ -100,7 +100,7 @@ export default function UnlistedCourseDialog({ quarter, editing, name = '', requ
               <NativeSelect value={fields.quarter} onChange={(e) => change('quarter')(e.target.value)}>
                 {open.map((q) => (
                   <NativeSelectOption key={q} value={String(q)}>
-                    {quarterLabel(q)} ({plan.unitsIn(q)}/{USUAL_UNITS_PER_QUARTER} units)
+                    {quarterLabel(q)} ({plan.unitsIn(q)}/{USUAL_UNITS_PER_QUARTER} units{plan.isOverloaded(q) && ', overload'})
                   </NativeSelectOption>
                 ))}
               </NativeSelect>

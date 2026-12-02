@@ -42,13 +42,13 @@ export default function FinishedQuarters({ today: todayProp }: { today?: Date })
   if (last === null) return null;
   const lastTerm = calendarTerm(student.startYear, last);
 
-  // Empty quarters have nothing to confirm, so a new plan isn't asked about them yet.
-  const unconfirmed = Array.from({ length: last - confirmed }, (_, i) => confirmed + 1 + i).some(
-    (q) => plan.coursesIn(q).length > 0,
-  );
+  // Ended quarters that aren't confirmed are asked about once the open plan has courses in
+  // them. Confirming copies the open plan's quarters into every plan, so an empty plan isn't
+  // asked: confirming it would empty those quarters everywhere.
+  const askToConfirm = plan.hasCoursesBetween(confirmed + 1, last);
   return (
     <>
-      {unconfirmed ? (
+      {askToConfirm ? (
         <Alert>
           <CalendarCheck />
           <AlertTitle>

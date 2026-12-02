@@ -107,7 +107,7 @@ static void signUpAna(TestServer& api) {
   CHECK(status(res) == 201);
 }
 
-// Alice, logged in, with five courses (exactly 18 units in Year 1 Fall) in her "Main plan".
+// Alice, logged in, with five courses (18 units in Year 1 Fall) in her "Main plan".
 static std::unique_ptr<httplib::Client> aliceWithFiveCourses(TestServer& api) {
   auto alice = api.newStudent("alice@scu.edu");
   auto res = alice->Put(mainPlanUrl(*alice), R"({"courses": [
