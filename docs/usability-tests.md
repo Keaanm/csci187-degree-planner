@@ -2,11 +2,11 @@
 
 CSCI 187 Group 6: Darren Hu, Keaan Mirchandani, William Tran-Nguyen
 
-We ran two usability tests of the finished app, each with two of us interviewing one SCU student. Everyone interviewed at least once, and nobody led more than one test. Each test took about 25 minutes, on one of our laptops running the app.
+We ran two usability tests of the finished app, each with one SCU student. With three of us, Keaan ran test 1 alone and two of us ran test 2, so everyone interviewed once and nobody led more than one test. Each test took about 25 minutes, on one of our laptops running the app.
 
 | Test | Primary interviewer (leads) | Secondary interviewer (notes, asks what the primary misses) | Participant (name, year, major) |
 | --- | --- | --- | --- |
-| 1 | Keaan Mirchandani | Darren Hu | |
+| 1 | Keaan Mirchandani | None | Rahul Datta, third year, Computer Science |
 | 2 | William Tran-Nguyen | Darren Hu | |
 
 Both participants were Computer Science students in their second year or later, since the app covers the CS major, so they had real courses to enter and quarters that had ended.
@@ -19,7 +19,7 @@ _(Then one line per part of the UX framework from class, each with an example fr
 
 ## How we ran each test
 
-1. Asked for consent to take notes (and to record, if we recorded). The participant and both interviewers signed a printed copy of the consent section, and a photo of it is below.
+1. Asked for consent to take notes, and had the participant and interviewers sign the consent section.
 2. Asked the warm-up questions about how they plan their courses today, before showing the app.
 3. Gave one task at a time, read aloud as written, and asked the participant to think aloud. We didn't explain the app, point at the screen, or say whether they were right. If they asked us something, we answered "What would you try?"
 4. Asked the follow-up questions.
@@ -61,41 +61,103 @@ Each participant started from the sign-up page on a fresh account, as themselves
 
 ### Consent
 
-By signing, the participant agrees to take part and to our notes being used for this course project. Print this section, have all three people sign it, and add a photo of the signed page here.
+By signing, the participant agrees to take part and to our notes being used for this course project.
 
-| Role | Name | Signature | Date |
-| --- | --- | --- | --- |
-| Participant | | | |
-| Primary interviewer | | | |
-| Secondary interviewer | | | |
+| Role | Name | Signature |
+| --- | --- | --- |
+| Participant | Rahul Datta | Rahul Datta |
+| Interviewer | Keaan Mirchandani | Keaan Mirchandani |
 
-_(Photo of the signed page.)_
+### Interviewer notes
 
-### Individual notes: primary interviewer
+**Participant:** Rahul Datta, Computer Science, started at SCU in fall 2024 and plans to graduate in three years.
 
-_(What they did and said, task by task, with times and quotes.)_
+**Warm-up**
 
-### Individual notes: secondary interviewer
+- Last time he planned courses, he used an Excel sheet. He counted the units needed to graduate and the units he already had, then put in the classes he planned to take each quarter.
+- To track requirements he kept checking Workday for what he was missing, and read the bulletin for the emphasis. "I would look at Workday constantly and see which credits I'm missing."
+- His plan rarely changed. Once a class filled up, but he already had a backup schedule saved in Workday, so he took a Core class he could get instead.
+- When he's unsure, he asks his advisor: can you see what I'm taking and the credits I have, am I on track to graduate, and should I take these classes?
 
-_(The secondary interviewer's own notes, kept separate.)_
+**Task 1, make an account.** Went to the sign-up page, entered an email and password, picked fall 2024 as his first quarter, and clicked "Create an account". No trouble.
+
+**Task 2, add courses taken and how each went.**
+
+- The plan opened with the "Confirm results" banner for the quarters that had ended. "This feels odd because I haven't added anything to confirm." He also wasn't sure what the guide's steps, the emphasis picker and the requirements panel were for yet.
+- He chose the Software emphasis first, then added his past courses quarter by quarter.
+- Searching "CSCI161" without a space found nothing, which confused him.
+- For a course he's taking now, he didn't know which status to pick: "What if I'm currently taking it in the quarter?" He left it as Planned.
+- "It definitely takes a while to add all the classes." He had to add most of his Core classes as courses that aren't listed and pick the requirement each one meets: "a bit of friction, but it's not too bad."
+- Second Language showed as covered after one Spanish class, but SCU needs three quarters of a language, so one doesn't count. "That's a bit nuanced there."
+- The 18-unit limit blocked him. He took 19 units in spring 2026, so he had to enter a class with fewer units than it really had. Later it stopped him adding a guitar class he's taking now. "The 18-unit cap isn't always factual."
+
+**Task 3, set up the emphasis.** Done during task 2, from the requirements panel. No trouble.
+
+**Task 4, add AP credit.**
+
+- He did community college classes in high school (Running Start) and wasn't sure whether that is AP or transfer credit. He chose transfer.
+- Adding the credit itself was easy ("that was great"), but the course and requirement lists in the dialog can't be searched, so he scrolled to find each one (MATH 11, MATH 13, CHEM 11). "The no-search thing is so annoying." "It should be more like the adding a course UI."
+- He couldn't tell how to add credit that only counts as an elective, or a course like precalculus that meets no requirement. He left the requirement empty, which works, but he wasn't sure it was right.
+- Typing the units by hand felt odd at first, until he remembered a transfer class can have different units than SCU's version.
+- He gave his organic chemistry credit the Core Natural Science requirement, then the panel still said he was missing "Natural science (one course)". That one is the major's, which only counts the listed courses, and the two names look alike. He then searched the list for CHEM 11 to pick as the matching course.
+
+**Task 5, find what's left to graduate.** Easy. "I can see exactly which requirements I need to fulfill and which classes I can take to fulfill them." Two things confused him: whether classes not listed under a requirement can count too, and how Core pathways work (we don't support pathways). He was glad he could link his social entrepreneurship class to a Core requirement himself.
+
+**Task 6, plan next year.** Added classes without trouble, apart from the 18-unit limit (above).
+
+**Task 7, retake a failed class.** Changed the class to Failed, found the Retake button, and picked a later quarter. No trouble.
+
+**Task 8, study abroad.** He'd add it as other credit, but said it feels odd that the quarter abroad then looks empty in the plan. He'd rather mark that quarter as abroad.
+
+**Task 9, find a course's prerequisites.** His first idea was to add the course to a quarter and read the warning. Then he opened the course and found the full prerequisite chain. No trouble.
+
+**Task 10, get the plan to the advisor.** Found Share, turned on the link, and said he'd copy it into an email. No trouble.
+
+**Follow-up**
+
+- Confirming results made sense once he had courses in his quarters, and he liked that it names the year. It was only confusing on an empty plan.
+- What took longest: entering all his classes, especially the Core classes he had to add by hand with units and a requirement. "Once you have everything set up, I can imagine it's very nice and very maintainable."
+- Suggestions: search in the credit dialog, and more classes in the course list.
+- Compared with today: "Excel spreadsheets are very manual, and I have to calculate things in my head. This is the system doing everything, and it is very readable and nice. I like this much more."
+- He's graduating in three years, so year 4 stays empty. That was fine, since nothing in the requirements or units stopped him.
 
 ### Processed notes
 
-_(Both sets of notes combined: what went smoothly, where they got stuck and why, and what to change.)_
+**What went smoothly.** Making an account, choosing the emphasis, seeing what's left to graduate, retaking a failed class, finding prerequisites and sharing the plan. He needed no help with any of these. He preferred the app to his spreadsheet because it does the counting for him.
+
+**Where he got stuck, and why.**
+
+1. **The 18-unit limit is too strict.** He has taken 19 units, and SCU lets students overload, but the app refuses more than 18. He had to enter wrong units to make his real history fit.
+2. **Lists in the credit dialog can't be searched.** Finding a course or requirement means scrolling a long list, unlike the Add course picker.
+3. **Major and Core requirements look alike.** The major's "Natural science (one course)" and "Core: Natural Science" read almost the same. His credit met the Core one, so he thought the app had lost it when the major's still showed as missing.
+4. **Entering past classes takes a long time,** mostly the Core classes we don't list, each with units and a requirement.
+5. **"Confirm results" shows on an empty plan,** before there is anything to confirm.
+6. **Search needs the space:** "CSCI161" finds nothing.
+7. **No status for a class in progress.** He wasn't sure Planned was right for a class he's taking now.
+8. **Smaller questions:** whether Running Start is AP or transfer credit; how to add credit that meets no requirement; whether unlisted classes can count for a requirement; pathways; one language class covering Second Language; and a quarter abroad looking empty.
+
+**What to change.**
+
+1. Let a quarter go over 18 units with a warning instead of refusing, since SCU allows overloads.
+2. Make the course and requirement lists in the credit dialog searchable, like the Add course picker.
+3. Group or label requirements by program in the credit dialog, so the major's and the Core's look different.
+4. Show "Confirm results" only once the quarters that ended have courses in them.
+5. Let a search without the space, like "CSCI161", find the course.
+6. Say in the credit dialog that Running Start and community college classes are transfer credit, and that credit doesn't have to meet a requirement.
+
+We're leaving these as known limits: a status for a class in progress, Core pathways, needing three quarters of a language for Second Language, and marking a quarter as abroad.
 
 ## Test 2
 
 ### Consent
 
-By signing, the participant agrees to take part and to our notes being used for this course project. Print this section, have all three people sign it, and add a photo of the signed page here.
+By signing, the participant agrees to take part and to our notes being used for this course project.
 
-| Role | Name | Signature | Date |
-| --- | --- | --- | --- |
-| Participant | | | |
-| Primary interviewer | | | |
-| Secondary interviewer | | | |
-
-_(Photo of the signed page.)_
+| Role | Name | Signature |
+| --- | --- | --- |
+| Participant | | |
+| Primary interviewer | | |
+| Secondary interviewer | | |
 
 ### Individual notes: primary interviewer
 
