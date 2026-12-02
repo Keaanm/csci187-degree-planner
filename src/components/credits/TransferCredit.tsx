@@ -124,7 +124,7 @@ function CreditRow({ credit, toward, onEdit, onRemove }: {
         <span className="text-xs text-muted-foreground">
           {CREDIT_KIND_LABELS[credit.kind]} · {credit.units}u
         </span>
-        <div className="text-xs text-muted-foreground">{countsAs(credit, toward)}</div>
+        <div className="text-sm text-muted-foreground">{countsAs(credit, toward)}</div>
       </div>
       <Button
         variant="ghost"

@@ -76,7 +76,7 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
         {unlisted ? (
           <UnlistedCourseNote course={unlisted} requirements={requirements} failed={failed} />
         ) : (
-          <div className={`truncate text-xs text-muted-foreground ${failed ? 'line-through' : ''}`} title={course.title}>
+          <div className={`truncate text-sm text-muted-foreground ${failed ? 'line-through' : ''}`} title={course.title}>
             {course.title}
           </div>
         )}
@@ -85,7 +85,7 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
           {!locked && !retake && <MoveCourse code={course.code} quarter={quarter} />}
         </div>
         {failed && (
-          <div className="mt-1 flex items-center gap-1 text-xs text-destructive">
+          <div className="mt-1 flex items-center gap-1 text-sm text-destructive">
             {retake ? (
               `Failed, retaken in ${quarterLabel(retake.quarter)}`
             ) : (
@@ -97,8 +97,8 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
           </div>
         )}
         {warning && (
-          <p className="mt-1 flex gap-1 text-xs text-amber-700 dark:text-amber-500">
-            <TriangleAlert className="size-3.5 shrink-0" />
+          <p className="mt-1 flex gap-1 text-sm text-amber-700 dark:text-amber-500">
+            <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
             Take {warning.missing.map((group) => group.join(' or ')).join(', and ')} in an earlier quarter first
           </p>
         )}
