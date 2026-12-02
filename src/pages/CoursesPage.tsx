@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import StatusBadge from '@/components/plan/StatusBadge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,18 +15,23 @@ export default function CoursesPage() {
   const search = searchParams.get('q') ?? '';
   const location = useLocation();
   const matches = catalog.search(search).toSorted(byCode);
+  const searchId = useId();
 
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">Courses</h1>
-      <Input
-        type="search"
-        placeholder="Code, title or description"
-        value={search}
-        onChange={(e) => setSearchParams(e.target.value ? { q: e.target.value } : {}, { replace: true })}
-        aria-label="Search courses"
-        className="max-w-xl"
-      />
+      <div className="max-w-xl space-y-2">
+        <label htmlFor={searchId} className="text-sm font-medium">
+          Search courses
+        </label>
+        <Input
+          id={searchId}
+          type="search"
+          placeholder="Code, title or description"
+          value={search}
+          onChange={(e) => setSearchParams(e.target.value ? { q: e.target.value } : {}, { replace: true })}
+        />
+      </div>
       <p className="text-sm text-muted-foreground" role="status">
         {matches.length === 0
           ? `No courses match “${search.trim()}”. Try a course code like CSCI 61, or fewer words.`
