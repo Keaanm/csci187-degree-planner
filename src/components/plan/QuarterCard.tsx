@@ -3,12 +3,13 @@ import CoursePicker from '@/components/plan/CoursePicker';
 import PlannedCourse from '@/components/plan/PlannedCourse';
 import UnlistedCourseDialog from '@/components/plan/UnlistedCourseDialog';
 import { QuarterFrame } from '@/components/plan/PlanGrid';
+import { Button } from '@/components/ui/button';
 import { CardContent } from '@/components/ui/card';
 import { afterGraduationText } from '@/domain/graduation';
 import { MAX_UNITS_PER_QUARTER, quarterLabel } from '@/domain/DegreePlan';
 import type { DegreePlan, PrerequisiteWarning } from '@/domain/DegreePlan';
 import { usePlan } from '@/state/PlanContext';
-import { useConfirmedThrough } from '@/api/queries';
+import { useConfirmedThrough, useMe } from '@/api/queries';
 
 // `afterGraduation` is for a quarter after the plan meets everything to graduate: it's
 // muted and says so instead of "0/18 units", but courses can still be added.
@@ -20,10 +21,15 @@ export default function QuarterCard({ quarter, warnings, afterGraduation = false
   const { plan, changePlan } = usePlan();
   // A confirmed quarter is the same in every plan, so it can't be changed here.
   const locked = quarter <= useConfirmedThrough();
+  const startYear = useMe()?.startYear ?? null;
   // The error belongs to the plan it happened on, so any later change clears it.
   const [error, setError] = useState<{ plan: DegreePlan; message: string } | null>(null);
   // The name to start an unlisted course with, while its form is open.
   const [addingUnlisted, setAddingUnlisted] = useState<string | null>(null);
+  // The last course removed here and the plan from before, offered back while nothing else
+  // has changed since.
+  const [removed, setRemoved] = useState<{ code: string; before: DegreePlan; after: DegreePlan } | null>(null);
+  const canUndo = removed !== null && removed.after === plan;
 
   function add(code: string) {
     try {
@@ -43,7 +49,13 @@ export default function QuarterCard({ quarter, warnings, afterGraduation = false
   );
 
   return (
-    <QuarterFrame quarter={quarter} detail={detail} afterGraduation={afterGraduation} className="gap-3">
+    <QuarterFrame
+      quarter={quarter}
+      startYear={startYear}
+      detail={detail}
+      afterGraduation={afterGraduation}
+      className="gap-3"
+    >
       <CardContent className="flex flex-1 flex-col gap-2 px-3">
         <ul className="space-y-1.5">
           {plan.coursesIn(quarter).map((c) => (
@@ -53,11 +65,20 @@ export default function QuarterCard({ quarter, warnings, afterGraduation = false
               quarter={quarter}
               warning={warnings.find((w) => w.quarter === quarter && w.course.code === c.code)}
               locked={locked}
+              onRemove={(before, after) => setRemoved({ code: c.code, before, after })}
             />
           ))}
         </ul>
         {/* mt-auto lines the pickers up across a row. */}
         <div className="mt-auto space-y-2">
+          {canUndo && (
+            <p className="flex items-center gap-1 text-xs text-muted-foreground" role="status">
+              Removed {removed.code}.
+              <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => changePlan(removed.before)}>
+                Undo
+              </Button>
+            </p>
+          )}
           {!locked && (
             <CoursePicker label={`Add a course to ${quarterLabel(quarter)}`} onPick={add} onAddUnlisted={setAddingUnlisted} />
           )}

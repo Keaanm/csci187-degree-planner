@@ -50,9 +50,14 @@ export default function PlanSummary() {
         </div>
         <FinishedQuarters />
         {empty && (
-          <p className="text-sm text-muted-foreground">
-            Start by adding the courses you've already taken, and any AP or transfer credit.
-          </p>
+          <div className="text-sm text-muted-foreground">
+            <p>Start by adding the courses you've already taken, and any AP or transfer credit:</p>
+            <ol className="mt-1 list-decimal space-y-0.5 pl-5">
+              <li>Pick your emphasis in the Requirements panel.</li>
+              <li>Add each course to its quarter with "Add course", and AP or transfer credit with "Add credit".</li>
+              <li>Set each course you've taken to Completed or Failed with its "Planned" button.</li>
+            </ol>
+          </div>
         )}
       </CardContent>
     </Card>

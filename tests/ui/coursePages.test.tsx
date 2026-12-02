@@ -126,5 +126,18 @@ describe('course page', () => {
     await screen.findByRole('heading', { name: /CSCI 10/ });
     expect(screen.queryByText('Prerequisite chain')).toBeNull();
   });
+
+  it('adds a course to the plan from its page, and only offers it when it is not in the plan', async () => {
+    renderAt('/courses/CSCI 61');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to plan' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Year 2 Fall/ }));
+    expect(await screen.findByText('Planned in Year 2 Fall')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add to plan' })).toBeNull();
+  });
+
+  it('links to the course list from a code that is not a course', async () => {
+    renderAt('/courses/CSCI 999');
+    expect((await screen.findByRole('link', { name: 'Search all courses' })).getAttribute('href')).toBe('/courses');
+  });
 });
 

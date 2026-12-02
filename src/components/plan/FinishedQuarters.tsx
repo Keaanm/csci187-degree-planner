@@ -20,7 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { courseKey, lastEndedQuarter, quarterLabel } from '@/domain/DegreePlan';
+import { COURSE_STATUS_LABELS, calendarTerm, courseKey, lastEndedQuarter, quarterLabel } from '@/domain/DegreePlan';
 import { usePlan } from '@/state/PlanContext';
 import { usePlans } from '@/state/PlansContext';
 import { useConfirmedThrough, useMe, useUnlockQuarters } from '@/api/queries';
@@ -47,8 +47,8 @@ export default function FinishedQuarters({ today: todayProp }: { today?: Date })
           <CalendarCheck />
           <AlertTitle>
             {confirmed + 1 === last
-              ? `${quarterLabel(last)} has ended`
-              : `${quarterLabel(confirmed + 1)} to ${quarterLabel(last)} have ended`}
+              ? `${quarterLabel(last)} (${calendarTerm(student!.startYear, last)}) has ended`
+              : `${quarterLabel(confirmed + 1)} to ${quarterLabel(last)} (${calendarTerm(student!.startYear, last)}) have ended`}
           </AlertTitle>
           <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
             Confirm which courses you passed, so they count as completed in all your plans.
@@ -65,7 +65,7 @@ export default function FinishedQuarters({ today: todayProp }: { today?: Date })
             Change results
           </Button>
           <span aria-hidden="true">·</span>
-          {/* Change results only changes Passed and Failed, so a course that was left out, or
+          {/* Change results only changes Completed and Failed, so a course that was left out, or
               is in the wrong quarter, needs the quarters unlocked. */}
           <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setUnlocking(true)}>
             Unlock past quarters
@@ -180,7 +180,7 @@ function ConfirmDialog({ first, last, onClose }: { first: number; last: number; 
                             disabled={retaken}
                             onChange={() => choose(q, c.code, r)}
                           />
-                          {r === 'completed' ? 'Passed' : 'Failed'}
+                          {COURSE_STATUS_LABELS[r]}
                         </label>
                       ))}
                     </span>
@@ -192,7 +192,7 @@ function ConfirmDialog({ first, last, onClose }: { first: number; last: number; 
         </div>
         {missing.length > 0 && (
           <p className="text-sm text-muted-foreground">
-            Choose Passed or Failed for {missing.map((c) => c.code).join(', ')}.
+            Choose Completed or Failed for {missing.map((c) => c.code).join(', ')}.
           </p>
         )}
         {savingResults && (

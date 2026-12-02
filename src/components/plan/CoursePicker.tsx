@@ -4,11 +4,12 @@ import { Button } from '@/components/ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { Course } from '@/domain/Course';
+import { quarterLabel } from '@/domain/DegreePlan';
 import { coreOnlyCourses } from '@/domain/DegreeRequirement';
 import { usePlan } from '@/state/PlanContext';
 import { useCatalog, usePlanRequirements } from '@/api/queries';
 
-// Searches the offered courses that aren't in the plan yet, in two groups: the major's (and
+// Searches the offered courses, in two groups: the major's (and
 // anything else), then the University Core classes we list. Below the list, always in view,
 // `onAddUnlisted` adds a course that isn't listed, named with what was searched for.
 export default function CoursePicker({ label, onPick, onAddUnlisted }: {
@@ -39,8 +40,15 @@ export default function CoursePicker({ label, onPick, onAddUnlisted }: {
 
   const coreOnly = coreOnlyCourses(requirements);
   const isCore = (c: Course) => coreOnly.has(c.code);
-  // Filter with catalog.search so this matches the course lookup page.
-  const found = catalog.search(search).filter((c) => !plan.hasCourse(c.code));
+  // Filter with catalog.search so this matches the course lookup page. A course already in
+  // the plan still shows, greyed out with where it is, so a search for it doesn't come up
+  // empty and look like it needs adding as an unlisted course.
+  const found = catalog.search(search);
+  const whereInPlan = (code: string) => {
+    if (plan.creditFor(code)) return 'Have credit';
+    const attempt = plan.attempts(code).find((a) => a.status !== 'failed');
+    return attempt ? `In ${quarterLabel(attempt.quarter)}` : null;
+  };
   const groups = [
     { heading: 'Major and other courses', courses: found.filter((c) => !isCore(c)) },
     { heading: 'University Core (a few of the classes)', courses: found.filter(isCore) },
@@ -71,13 +79,16 @@ export default function CoursePicker({ label, onPick, onAddUnlisted }: {
             {groups.map(({ heading, courses }) =>
               courses.length === 0 ? null : (
                 <CommandGroup key={heading} heading={heading}>
-                  {courses.map((c) => (
-                    <CommandItem key={c.code} value={c.code} onSelect={() => pick(c.code)}>
-                      <span className="w-20 shrink-0 font-medium">{c.code}</span>
-                      <span className="min-w-0 flex-1 truncate text-muted-foreground">{c.title}</span>
-                      <span className="w-14 shrink-0 text-right text-xs text-muted-foreground">{c.units} units</span>
-                    </CommandItem>
-                  ))}
+                  {courses.map((c) => {
+                    const where = whereInPlan(c.code);
+                    return (
+                      <CommandItem key={c.code} value={c.code} disabled={where !== null} onSelect={() => pick(c.code)}>
+                        <span className="w-20 shrink-0 font-medium">{c.code}</span>
+                        <span className="min-w-0 flex-1 truncate text-muted-foreground">{c.title}</span>
+                        <span className="shrink-0 text-right text-xs text-muted-foreground">{where ?? `${c.units} units`}</span>
+                      </CommandItem>
+                    );
+                  })}
                 </CommandGroup>
               ),
             )}

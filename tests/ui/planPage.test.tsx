@@ -39,6 +39,8 @@ describe('plan page', () => {
   it('tells a new student where to start', async () => {
     renderPage();
     expect(await screen.findByText(/Start by adding the courses you've already taken/)).toBeTruthy();
+    // Three steps, naming the buttons to use.
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent).filter((t) => /^(Pick|Add each|Set each)/.test(t ?? ''))).toHaveLength(3);
     expect(screen.getByText('0 of 27 requirements completed')).toBeTruthy();
   });
 
@@ -107,6 +109,49 @@ describe('plan page', () => {
     );
   });
 
+  it('undoes a removal until the plan changes again', async () => {
+    renderPage({
+      lastSaved: '2026-11-01T18:00:00.000Z',
+      courses: [
+        { code: 'CSCI 10', quarter: 0, status: 'completed' },
+        { code: 'MATH 11', quarter: 0, status: 'planned' },
+      ],
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove MATH 11 from Year 1 Fall' }));
+    const fall = within(screen.getByRole('button', { name: 'Add a course to Year 1 Fall' }).closest('[data-slot=card]') as HTMLElement);
+    expect(fall.getByRole('status').textContent).toContain('Removed MATH 11.');
+    fireEvent.click(fall.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByRole('button', { name: 'MATH 11 status: Planned' })).toBeTruthy();
+    expect(fall.queryByRole('button', { name: 'Undo' })).toBeNull();
+
+    // A completed course asks first, and can be undone too, result and all.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove CSCI 10 from Year 1 Fall' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove course' }));
+    fireEvent.click(await fall.findByRole('button', { name: 'Undo' }));
+    expect(screen.getByRole('button', { name: 'CSCI 10 status: Completed' })).toBeTruthy();
+
+    // Once something else changes, the undo goes away.
+    fireEvent.click(screen.getByRole('button', { name: 'Remove MATH 11 from Year 1 Fall' }));
+    // Removing moves focus to the quarter's "Add course" just after, which would close a menu
+    // opened before it, so wait for it first.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add a course to Year 1 Fall' })),
+    );
+    await setStatus('CSCI 10', 'Failed');
+    expect(fall.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  it('moves a course to another quarter, keeping its status', async () => {
+    renderPage({ lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 0, status: 'completed' }] });
+    fireEvent.click(await screen.findByRole('button', { name: 'Move CSCI 10 from Year 1 Fall' }));
+    // Its own quarter isn't offered.
+    expect(screen.queryByRole('button', { name: /^Year 1 Fall/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Year 2 Winter/ }));
+    const winter = within(screen.getByRole('button', { name: 'Add a course to Year 2 Winter' }).closest('[data-slot=card]') as HTMLElement);
+    expect(winter.getByRole('button', { name: 'CSCI 10 status: Completed' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove CSCI 10 from Year 1 Fall' })).toBeNull();
+  });
+
   it.each(['completed', 'failed'])('asks before removing a %s course, since its result goes too', async (status) => {
     renderPage({ lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 0, status }] });
     const remove = await screen.findByRole('button', { name: 'Remove CSCI 10 from Year 1 Fall' });
@@ -136,13 +181,15 @@ describe('plan page', () => {
     expect(within(screen.getByRole('listbox')).queryByRole('option')).toBeNull();
   });
 
-  it('only offers courses that are not in the plan yet', async () => {
+  it('shows courses already in the plan greyed out, with where they are', async () => {
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
     Element.prototype.scrollIntoView = () => {};
     renderPage({ lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 0, status: 'planned' }] });
     fireEvent.click(await screen.findByRole('button', { name: 'Add a course to Year 1 Winter' }));
-    expect(screen.queryByRole('option', { name: /^CSCI 10/ })).toBeNull();
-    expect(screen.getByRole('option', { name: /^CSCI 60/ })).toBeTruthy();
+    const inPlan = screen.getByRole('option', { name: /^CSCI 10/ });
+    expect(inPlan.getAttribute('aria-disabled')).toBe('true');
+    expect(within(inPlan).getByText('In Year 1 Fall')).toBeTruthy();
+    expect(screen.getByRole('option', { name: /^CSCI 60/ }).getAttribute('aria-disabled')).toBe('false');
   });
 
   it('warns on a course placed before its prerequisites', async () => {

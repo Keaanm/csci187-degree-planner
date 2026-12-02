@@ -34,7 +34,7 @@ function renderAt(path: string) {
 const year = (n: number) => screen.getByRole('region', { name: `Year ${n}` });
 // A quarter's card, found by its term in that year.
 const quarter = (n: number, term: string) =>
-  within(within(year(n)).getByText(term).closest('[data-slot=card]') as HTMLElement);
+  within(within(year(n)).getByText(new RegExp(`^${term} \\d{4}$`)).closest('[data-slot=card]') as HTMLElement);
 const yearHeading = (n: number) => within(year(n)).getByRole('heading', { level: 2 }).textContent;
 
 afterEach(() => {
@@ -53,8 +53,8 @@ describe('after graduation', () => {
     expect(quarter(1, 'Spring').queryByText('0/18 units')).toBeNull();
     expect(quarter(1, 'Spring').getByRole('button', { name: 'Add a course to Year 1 Spring' })).toBeTruthy();
     // A year with every quarter after graduation says so too; Year 1 doesn't.
-    expect(yearHeading(2)).toBe('Year 2 After graduation');
-    expect(yearHeading(1)).toMatch(/^Year 1 \d+ units$/);
+    expect(yearHeading(2)).toBe('Year 2 2026–27 After graduation');
+    expect(yearHeading(1)).toMatch(/^Year 1 2025–26 \d+ units$/);
   });
 
   it("doesn't mark any quarter before the plan meets everything", async () => {
@@ -71,6 +71,6 @@ describe('after graduation', () => {
     await screen.findByText(/This plan meets everything to graduate/);
     expect(quarter(1, 'Spring').getByText('After graduation')).toBeTruthy();
     expect(quarter(1, 'Winter').queryByText('After graduation')).toBeNull();
-    expect(yearHeading(3)).toBe('Year 3 After graduation');
+    expect(yearHeading(3)).toBe('Year 3 2027–28 After graduation');
   });
 });

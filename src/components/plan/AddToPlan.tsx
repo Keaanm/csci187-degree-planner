@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
+import QuarterChoices from '@/components/plan/QuarterChoices';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { MAX_UNITS_PER_QUARTER, QUARTER_COUNT, quarterLabel } from '@/domain/DegreePlan';
+import { QUARTER_COUNT } from '@/domain/DegreePlan';
 import { usePlan } from '@/state/PlanContext';
 import { useConfirmedThrough } from '@/api/queries';
+import { TOUCH_TARGET } from '@/lib/touchTarget';
 
 // Adds a course to a quarter the student picks. With `after`, it retakes a course failed in
 // that quarter, so it only offers the quarters after it. Confirmed quarters are locked, so
-// they're never offered.
-export default function AddToPlan({ code, after }: { code: string; after?: number }) {
+// they're never offered. `label` shows the button as text, like "Add to plan", instead of a "+".
+export default function AddToPlan({ code, after, label }: { code: string; after?: number; label?: string }) {
   const { plan, changePlan } = usePlan();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
@@ -34,44 +36,27 @@ export default function AddToPlan({ code, after }: { code: string; after?: numbe
   return (
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
-        {after === undefined ? (
-          <Button variant="ghost" size="icon" className="size-6" aria-label={`Add ${code} to the plan`}>
-            <Plus />
-          </Button>
-        ) : (
+        {after !== undefined ? (
           <Button variant="link" size="sm" className="h-auto p-0 text-xs" aria-label={`Retake ${code}`}>
             Retake
+          </Button>
+        ) : label ? (
+          <Button variant="outline" size="sm">
+            <Plus /> {label}
+          </Button>
+        ) : (
+          <Button variant="ghost" size="icon" className={`${TOUCH_TARGET} size-6`} aria-label={`Add ${code} to the plan`}>
+            <Plus />
           </Button>
         )}
       </PopoverTrigger>
       <PopoverContent className="w-64 p-2" align="end">
-        <p className="px-2 pb-2 text-sm font-medium">
-          {after === undefined ? `Add ${code} to…` : `Retake ${code} in…`}
-        </p>
-        {quarters.length === 0 && (
-          <p className="px-2 pb-1 text-sm text-muted-foreground">There's no quarter left to add it to.</p>
-        )}
-        <ul className="max-h-72 overflow-y-auto">
-          {quarters.map((q) => (
-            <li key={q}>
-              <button
-                type="button"
-                className="flex w-full justify-between rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
-                onClick={() => add(q)}
-              >
-                {quarterLabel(q)}
-                <span className="text-muted-foreground">
-                  {plan.unitsIn(q)}/{MAX_UNITS_PER_QUARTER}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {error && (
-          <p className="px-2 pt-2 text-xs text-destructive" role="alert">
-            {error}
-          </p>
-        )}
+        <QuarterChoices
+          heading={after === undefined ? `Add ${code} to…` : `Retake ${code} in…`}
+          quarters={quarters}
+          onChoose={add}
+          error={error}
+        />
       </PopoverContent>
     </Popover>
   );

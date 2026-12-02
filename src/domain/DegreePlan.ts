@@ -429,6 +429,22 @@ export class DegreePlan {
     return undefined;
   }
 
+  // Moves a course from one quarter to another, keeping its status. Throws, leaving the plan
+  // as it was, if the course can't go there: the other quarter is full, or a retake would
+  // no longer come after its failed attempt.
+  moveCourse(from: number, code: string, to: number): DegreePlan {
+    const status = this.statusIn(from, code);
+    const retake = this.attempts(code).find((a) => a.quarter > from);
+    if (retake) throw new Error(`${code} is retaken in ${quarterLabel(retake.quarter)}, so move the retake instead`);
+    const course = this.coursesIn(from).find((c) => c.code === code)!;
+    const removed = this.removeCourse(from, code);
+    const moved =
+      course instanceof UnlistedCourse && !removed.unlistedCourse(code)
+        ? removed.addUnlistedCourse(to, course)
+        : removed.addCourse(to, code);
+    return status === 'planned' ? moved : moved.setStatus(to, code, status);
+  }
+
   removeCourse(quarter: number, code: string): DegreePlan {
     this.checkQuarter(quarter);
     const statuses = new Map(this.statuses);

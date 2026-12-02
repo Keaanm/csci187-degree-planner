@@ -90,7 +90,7 @@ function SharedPlan({ plan, name, programId, startYear, lastSaved }: SharedPlanD
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="space-y-6">
           {Array.from({ length: YEARS }, (_, year) => (
-            <Year key={year} plan={plan} year={year} afterGraduation={afterGraduation} />
+            <Year key={year} plan={plan} year={year} startYear={startYear} afterGraduation={afterGraduation} />
           ))}
           <Credits credits={plan.credits} />
         </div>
@@ -100,9 +100,10 @@ function SharedPlan({ plan, name, programId, startYear, lastSaved }: SharedPlanD
   );
 }
 
-function Year({ plan, year, afterGraduation }: {
+function Year({ plan, year, startYear, afterGraduation }: {
   plan: DegreePlan;
   year: number;
+  startYear: number;
   afterGraduation: (quarter: number) => boolean;
 }) {
   const quarters = yearQuarters(year);
@@ -110,25 +111,31 @@ function Year({ plan, year, afterGraduation }: {
   return (
     <section aria-labelledby={`shared-year-${year + 1}`} className="space-y-2">
       <h2 className="flex items-baseline">
-        <YearTitle id={`shared-year-${year + 1}`} year={year} />{' '}
+        <YearTitle id={`shared-year-${year + 1}`} year={year} startYear={startYear} />{' '}
         {quarters.every(afterGraduation) && <YearDetail>{afterGraduationText(units)}</YearDetail>}
       </h2>
       <QuarterGrid>
         {quarters.map((q) => (
-          <Quarter key={q} plan={plan} quarter={q} afterGraduation={afterGraduation(q)} />
+          <Quarter key={q} plan={plan} quarter={q} startYear={startYear} afterGraduation={afterGraduation(q)} />
         ))}
       </QuarterGrid>
     </section>
   );
 }
 
-function Quarter({ plan, quarter, afterGraduation }: { plan: DegreePlan; quarter: number; afterGraduation: boolean }) {
+function Quarter({ plan, quarter, startYear, afterGraduation }: {
+  plan: DegreePlan;
+  quarter: number;
+  startYear: number;
+  afterGraduation: boolean;
+}) {
   // Every requirement, so an unlisted course names its Core requirement whatever the emphasis.
   const requirements = useRequirements();
   const units = plan.unitsIn(quarter);
   return (
     <QuarterFrame
       quarter={quarter}
+      startYear={startYear}
       detail={afterGraduation ? afterGraduationText(units) : `${units} units`}
       afterGraduation={afterGraduation}
       className="gap-2"

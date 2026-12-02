@@ -16,8 +16,8 @@ About 4¾ minutes, recorded on the demo account (see "Demo account" in the [READ
 | 1:35 | Mark a planned course completed, then one failed; retake the failed one later | Results and retakes (requirements 14–16). |
 | 1:55 | "Confirm results" for Year 2 Spring; then unlock past quarters and fix one | Finished quarters lock in every plan, and can be unlocked to fix a mistake (requirements 17, 18). |
 | 2:20 | AP and transfer credit: the AP credit standing in for MATH 11. Then a quarter's "Add course": "Course not in the list? Add it yourself" for a Core class, choosing its Core area | AP, transfer and study abroad credit, counted as the course it replaces, and Core classes that aren't in the course list, added to their quarter (requirements 19–21). |
-| 2:45 | Course Lookup: search by a word in a title, open the course | A course's description, prerequisites, the requirements it satisfies, and its whole prerequisite chain as a graph (requirements 10–13). |
+| 2:45 | Courses: search by a word in a title, open the course | A course's description, prerequisites, the requirements it satisfies, and its whole prerequisite chain as a graph (requirements 10–13). |
 | 3:15 | Plan menu: New plan (a copy), switch to the study abroad plan, rename it, delete a plan and confirm | "What if" plans (requirements 27–31). |
-| 3:45 | Share… → open the link in a private window → Stop sharing → reload the private window | A read-only link for an advisor that needs no login, and turning it off (requirements 32, 33). |
+| 3:45 | Share → open the link in a private window → Stop sharing → reload the private window | A read-only link for an advisor that needs no login, and turning it off (requirements 32, 33). |
 | 4:15 | Restart the server, reload the app | The plan is still there after a restart (requirement 8). |
 | 4:30 | Phone width, then Log out | The same app on a phone, and logging out (requirement 3). |
