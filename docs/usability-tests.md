@@ -196,6 +196,33 @@ Follow up:
 4. Makes it easier for them to know what classes they need to take for graduation and their major and keep track of everything.
 5. The parts that slowed them down were usually parts where they didn't know how to get to the place they needed but once they did it was smooth sailing.
 
+
+Secondary Notes:
+1. They are a Sophomore and is a Computer Science & Mathematics student. They are interested in the Software emphasis.
+2. Before inputing classes into their schedule, they look at Workday for what classes to take/what is available.
+3. They use a google sheets to keep track of what classes they took/take and what future classes are needed.
+4. They had to change plans to account for classes that were offered only during specific quarters
+5. They periodically meet with an academic advisor to go over their plans
+6. They had a hard time shifting everything when one of the classes they wanted to take filled up too quickly.
+
+Tasks:
+1. Created an account with no difficulties.
+2. Tried to add a course from their minor, but that course did not fulfill any of their requirements.
+3. Selected their emphasis when they first made schedule so did not have difficulty with this.
+4. Took a little time to figure it out but eventually did. Had some difficulties adding transfer credit.
+5. Had no difficulties, UI clearly shows that is needed.
+6. No issues
+7. Had to set failed course to failed in their past schedule before adding it again, caused some difficulties and confusion
+8. They are a study abroad student, when adding study abroad units to transfer/ap credit section, made schedule look a little off, since they had just had an empty quarter.
+9. No difficulties.
+10. No issue, shared it after clicking for a bit.
+
+Follow up:
+1.Some of the flow could have been better, like with the link sharing
+2. Took a long time dealing with transfer/ap credit
+3. We were told it was an improvement when compared to Workday's UI. Workday does well as a registration/class finder, but when it comes to displaying what courses you've taken when/what remaining graduation requirements are left, its shown as just a line of text.
+4. We were also told that the parts that took a little extra time to figure out, once they used those features once, it would no longer be a stumble.
+
 PROCESSED NOTES
 
 What went smooth: Making an account, setting up the emphasis, seeing what's left to graduate, planning next year, and finding prerequisites.
