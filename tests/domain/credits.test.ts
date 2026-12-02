@@ -82,6 +82,9 @@ describe('adding other credit', () => {
     );
     // An emoji counts as one character, as the server counts it.
     expect(empty().addCredit(credit({ description: '🎓'.repeat(100) })).credits).toHaveLength(1);
+    for (const units of [1, 60]) {
+      expect(empty().addCredit(credit({ units })).credits[0].units).toBe(units);
+    }
     for (const units of [0, 61, 4.5, NaN, -4]) {
       expect(() => empty().addCredit(credit({ units }))).toThrow('Units must be a whole number from 1 to 60');
     }

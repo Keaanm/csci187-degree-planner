@@ -43,6 +43,18 @@ describe('DegreePlan.addCourse and removeCourse', () => {
     // 19 is SCU's usual limit, so it isn't an overload.
     const usual = DegreePlan.empty(catalog).addCourse(1, 'CSCI 10').addUnlistedCourse(1, { name: 'Usual', units: 14, requirementId: null });
     expect(usual.isOverloaded(1)).toBe(false);
+    // One unit over it is.
+    expect(usual.addUnlistedCourse(1, { name: 'One more', units: 1, requirementId: null }).isOverloaded(1)).toBe(true);
+  });
+
+  it('suggests the first quarter that can take a course without an overload', () => {
+    // 5 + 5 + 4 + 4 = 18 units in Year 1 Fall, so 4 more would be an overload there.
+    const plan = DegreePlan.empty(catalog).addCourse(0, 'CSCI 10').addCourse(0, 'CSCI 60').addCourse(0, 'MATH 11').addCourse(0, 'MATH 12');
+    expect(plan.firstWithRoom([0, 1, 2], 4)).toBe(1);
+    expect(plan.firstWithRoom([0, 1, 2], 1)).toBe(0);
+    // When no quarter has room, the first one is still offered.
+    expect(plan.firstWithRoom([0], 4)).toBe(0);
+    expect(plan.firstWithRoom([], 4)).toBeUndefined();
   });
 
   it('knows whether any quarter in a range has courses', () => {
