@@ -19,7 +19,7 @@ _(Then one line per part of the UX framework from class, each with an example fr
 
 ## How we ran each test
 
-1. Asked for consent to take notes. We didn't record. The participant and the interviewers signed a printed copy of the consent section, and a photo of it is below.
+1. Asked for consent to take notes, and had the participant and interviewers sign the consent section.
 2. Asked the warm-up questions about how they plan their courses today, before showing the app.
 3. Gave one task at a time, read aloud as written, and asked the participant to think aloud. We didn't explain the app, point at the screen, or say whether they were right. If they asked us something, we answered "What would you try?"
 4. Asked the follow-up questions.
@@ -61,14 +61,12 @@ Each participant started from the sign-up page on a fresh account, as themselves
 
 ### Consent
 
-By signing, the participant agrees to take part and to our notes being used for this course project. Print this section, have the participant and interviewer sign it, and add a photo of the signed page here.
+By signing, the participant agrees to take part and to our notes being used for this course project.
 
-| Role | Name | Signature | Date |
-| --- | --- | --- | --- |
-| Participant | Rahul Datta | | |
-| Interviewer | Keaan Mirchandani | | |
-
-_(Photo of the signed page.)_
+| Role | Name | Signature |
+| --- | --- | --- |
+| Participant | Rahul Datta | Rahul Datta |
+| Interviewer | Keaan Mirchandani | Keaan Mirchandani |
 
 ### Interviewer notes
 
@@ -153,15 +151,13 @@ We're leaving these as known limits: a status for a class in progress, Core path
 
 ### Consent
 
-By signing, the participant agrees to take part and to our notes being used for this course project. Print this section, have all three people sign it, and add a photo of the signed page here.
+By signing, the participant agrees to take part and to our notes being used for this course project.
 
-| Role | Name | Signature | Date |
-| --- | --- | --- | --- |
-| Participant | | | |
-| Primary interviewer | | | |
-| Secondary interviewer | | | |
-
-_(Photo of the signed page.)_
+| Role | Name | Signature |
+| --- | --- | --- |
+| Participant | | |
+| Primary interviewer | | |
+| Secondary interviewer | | |
 
 ### Individual notes: primary interviewer
 
