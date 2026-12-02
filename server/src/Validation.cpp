@@ -23,8 +23,6 @@ constexpr size_t kMaxEmailLength = 254;
 constexpr size_t kMaxCreditDescriptionLength = 100;
 // The same limit as a credit's description: both are a name the student typed.
 constexpr size_t kMaxUnlistedNameLength = kMaxCreditDescriptionLength;
-// Far more than any one credit is worth, so a bigger number is a typo.
-constexpr int kMaxCreditUnits = 60;
 
 // The length in bytes of the space at text[start, end) that starts (atStart) or ends there,
 // or 0 if there isn't one.
@@ -135,8 +133,9 @@ int parseCreditUnits(const json& c) {
   if (!c.contains("units") || !c["units"].is_number_integer()) throw BadRequest("Each credit needs an integer \"units\"");
   // Check the range before narrowing to int, so 4294967297 isn't read as 1.
   auto units = integerOf(c["units"]);
-  if (units < 1 || units > kMaxCreditUnits) {
-    throw BadRequest("A credit's \"units\" must be 1 to " + std::to_string(kMaxCreditUnits));
+  if (units < rules::kMinUnits || units > rules::kMaxCreditUnits) {
+    throw BadRequest("A credit's \"units\" must be " + std::to_string(rules::kMinUnits) + " to " +
+                     std::to_string(rules::kMaxCreditUnits));
   }
   return static_cast<int>(units);
 }
@@ -185,8 +184,9 @@ UnlistedCourse parseUnlistedCourse(const json& c) {
     throw BadRequest("A course with a \"name\" needs an integer \"units\"");
   }
   auto units = integerOf(c["units"]);
-  if (units < 1 || units > rules::kMaxCourseUnits) {
-    throw BadRequest("A course's \"units\" must be 1 to " + std::to_string(rules::kMaxCourseUnits));
+  if (units < rules::kMinUnits || units > rules::kMaxCourseUnits) {
+    throw BadRequest("A course's \"units\" must be " + std::to_string(rules::kMinUnits) + " to " +
+                     std::to_string(rules::kMaxCourseUnits));
   }
   return {static_cast<int>(units), parseRequirementId(c)};
 }

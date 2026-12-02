@@ -37,7 +37,7 @@ struct PlanRow {
 struct PlanCredit {
   std::string kind;  // "core", "elective", "ap", "transfer" or "abroad"
   std::string description;
-  int units;  // 1 to 60
+  int units;  // rules::kMinUnits to rules::kMaxCreditUnits
   std::optional<int> requirementId;  // the University Core requirement it counts toward, if any
   std::optional<std::string> courseCode;  // the catalog course it stands in for, if any
 };
@@ -50,6 +50,10 @@ constexpr int kMaxPlans = 20;
 // even with an overload approved, and the most one course can have.
 constexpr int kMaxUnitsPerQuarter = 25;
 constexpr int kMaxCourseUnits = 18;
+// A course or a credit is worth at least one unit.
+constexpr int kMinUnits = 1;
+// Far more than any one credit is worth, so a bigger number is a typo.
+constexpr int kMaxCreditUnits = 60;
 
 // "Year 2 Winter" for quarter 4.
 std::string quarterLabel(int quarter);
