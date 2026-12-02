@@ -3,9 +3,9 @@ import { useParams } from 'react-router';
 import type { SharedPlan as SharedPlanData } from '@/api/client';
 import CourseStatusIcon from '@/components/plan/CourseStatusIcon';
 import { SharedGraduationStatus } from '@/components/plan/GraduationStatus';
-import { QuarterFrame, QuarterGrid, YearDetail, YearTitle } from '@/components/plan/PlanGrid';
+import { AfterGraduationDetail, QuarterFrame, QuarterGrid, YearDetail, YearTitle } from '@/components/plan/PlanGrid';
 import RequirementStateIcon from '@/components/requirements/RequirementStateIcon';
-import { afterGraduation as afterGraduationIn, afterGraduationText, requirementCounts } from '@/domain/graduation';
+import { afterGraduation as afterGraduationIn, requirementCounts } from '@/domain/graduation';
 import Logo from '@/components/layout/Logo';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { COURSE_STATUS_LABELS, CREDIT_KIND_LABELS, YEARS, calendarTerm, yearQuarters } from '@/domain/DegreePlan';
@@ -107,12 +107,12 @@ function Year({ plan, year, startYear, afterGraduation }: {
   afterGraduation: (quarter: number) => boolean;
 }) {
   const quarters = yearQuarters(year);
-  const units = quarters.reduce((sum, q) => sum + plan.unitsIn(q), 0);
+  const units = plan.unitsInYear(year);
   return (
     <section aria-labelledby={`shared-year-${year + 1}`} className="space-y-2">
       <h2 className="flex items-baseline">
         <YearTitle id={`shared-year-${year + 1}`} year={year} startYear={startYear} />{' '}
-        {quarters.every(afterGraduation) && <YearDetail>{afterGraduationText(units)}</YearDetail>}
+        {quarters.every(afterGraduation) && <YearDetail><AfterGraduationDetail units={units} /></YearDetail>}
       </h2>
       <QuarterGrid>
         {quarters.map((q) => (
@@ -138,7 +138,7 @@ function Quarter({ plan, quarter, startYear, afterGraduation }: {
     <QuarterFrame
       quarter={quarter}
       startYear={startYear}
-      detail={afterGraduation ? afterGraduationText(units, unitsText) : unitsText}
+      detail={afterGraduation ? <AfterGraduationDetail units={units} unitsText={unitsText} /> : unitsText}
       afterGraduation={afterGraduation}
       className="gap-2"
     >

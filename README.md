@@ -146,7 +146,7 @@ The `.drawio` files in `docs/` are the sources; we export the PNGs from them. Ea
 
 | Path | Contents |
 | --- | --- |
-| `src/domain/` | Domain logic in plain TypeScript, kept apart from React so we can unit test it: the CRC diagram's classes (`DegreePlan`, `Catalog`, `DegreeRequirement`, `Course`, and `UnlistedCourse`, a kind of `Course` the student adds that isn't in the course list), the prerequisite graph, and graduation and plan-name rules. `Catalog` holds the courses and requirements and does the course lookups |
+| `src/domain/` | Domain logic in plain TypeScript, kept apart from React so we can unit test it: the CRC diagram's classes (`DegreePlan`, `Catalog`, `DegreeRequirement`, `Course`, and `UnlistedCourse`, a kind of `Course` the student adds that isn't in the course list), a course's chain of prerequisites (`prerequisiteChain`), and graduation and plan-name rules. `Catalog` holds the courses and requirements and does the course lookups |
 | `src/api/` | `client.ts` is the only file that calls the backend; `queries.ts` wraps it in TanStack Query hooks |
 | `src/state/` | React contexts for the open plan (`PlanProvider`, which autosaves) and the student's list of plans (`PlansProvider`) |
 | `src/pages/` | One file per route; its default export is the page's component, named after the file (`PlanPage.tsx` exports `PlanPage`) |
@@ -167,6 +167,7 @@ The `.drawio` files in `docs/` are the sources; we export the PNGs from them. Ea
 - Each file's default export is one component named after the file. Small parts used only by it stay in the same file.
 - A few files also export a close variant, such as `SharedGraduationStatus`.
 - The one exception is `plan/PlanGrid.tsx`, which has no main component: it holds the year and quarter grid pieces that the plan page and the shared page both use.
+- `courses/prerequisiteLayout.ts` isn't a component either: it places the prerequisite chain in pixels for `PrerequisiteGraph` to draw.
 - `ui/` holds the shadcn/ui components.
 
 ### Backend files

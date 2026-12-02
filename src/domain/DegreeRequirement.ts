@@ -48,6 +48,12 @@ export class DegreeRequirement {
     return this.programKind === 'core';
   }
 
+  // Whether a student can pick it for a credit or an unlisted course to count toward: it
+  // takes credit, and has the id the credit is saved with.
+  get isCreditTarget(): boolean {
+    return this.takesCredit && this.requirementId !== null;
+  }
+
   // Each credit toward it counts as one of the listed courses.
   stillNeeded(codes: Iterable<string>, credits = 0): number {
     const have = new Set(codes);

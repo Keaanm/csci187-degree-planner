@@ -3,10 +3,9 @@ import CoursePicker from '@/components/plan/CoursePicker';
 import PlannedCourse from '@/components/plan/PlannedCourse';
 import type { Removal } from '@/components/plan/PlannedCourse';
 import UnlistedCourseDialog from '@/components/plan/UnlistedCourseDialog';
-import { QuarterFrame } from '@/components/plan/PlanGrid';
+import { AfterGraduationDetail, QuarterFrame } from '@/components/plan/PlanGrid';
 import { Button } from '@/components/ui/button';
 import { CardContent } from '@/components/ui/card';
-import { afterGraduationText } from '@/domain/graduation';
 import { USUAL_UNITS_PER_QUARTER, quarterLabel } from '@/domain/DegreePlan';
 import type { DegreePlan, PrerequisiteWarning } from '@/domain/DegreePlan';
 import { usePlan } from '@/state/PlanContext';
@@ -59,7 +58,7 @@ export default function QuarterCard({ quarter, warnings, afterGraduation = false
     <>
       {locked && 'Confirmed · '}
       <span className={overload ? 'text-amber-700 dark:text-amber-500' : undefined}>
-        {afterGraduation ? afterGraduationText(units, unitsText) : unitsText}
+        {afterGraduation ? <AfterGraduationDetail units={units} unitsText={unitsText} /> : unitsText}
       </span>
     </>
   );

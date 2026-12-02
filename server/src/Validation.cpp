@@ -23,18 +23,23 @@ constexpr size_t kMaxEmailLength = 254;
 constexpr size_t kMaxCreditDescriptionLength = 100;
 // The same limit as a credit's description: both are a name the student typed.
 constexpr size_t kMaxUnlistedNameLength = kMaxCreditDescriptionLength;
-// Far more than any one credit is worth, so a bigger number is a typo.
-constexpr int kMaxCreditUnits = 60;
 
-// The length in bytes of the space at text[start, end) that starts (atStart) or ends there,
-// or 0 if there isn't one.
-size_t spaceLength(const std::string& text, size_t start, size_t end, bool atStart) {
-  unsigned char edge = atStart ? text[start] : text[end - 1];
-  if (std::isspace(edge)) return 1;
+// The length in bytes of the space text[start, end) starts with, or 0 if there isn't one.
+size_t leadingSpaceLength(const std::string& text, size_t start, size_t end) {
+  if (std::isspace(static_cast<unsigned char>(text[start]))) return 1;
   for (const std::string& space : kUnicodeSpaces) {
     if (end - start < space.size()) continue;
-    size_t at = atStart ? start : end - space.size();
-    if (text.compare(at, space.size(), space) == 0) return space.size();
+    if (text.compare(start, space.size(), space) == 0) return space.size();
+  }
+  return 0;
+}
+
+// The length in bytes of the space text[start, end) ends with, or 0 if there isn't one.
+size_t trailingSpaceLength(const std::string& text, size_t start, size_t end) {
+  if (std::isspace(static_cast<unsigned char>(text[end - 1]))) return 1;
+  for (const std::string& space : kUnicodeSpaces) {
+    if (end - start < space.size()) continue;
+    if (text.compare(end - space.size(), space.size(), space) == 0) return space.size();
   }
   return 0;
 }
@@ -45,12 +50,12 @@ std::string trimmed(const std::string& text) {
   size_t start = 0;
   size_t end = text.size();
   while (start < end) {
-    size_t n = spaceLength(text, start, end, true);
+    size_t n = leadingSpaceLength(text, start, end);
     if (n == 0) break;
     start += n;
   }
   while (start < end) {
-    size_t n = spaceLength(text, start, end, false);
+    size_t n = trailingSpaceLength(text, start, end);
     if (n == 0) break;
     end -= n;
   }
@@ -135,8 +140,9 @@ int parseCreditUnits(const json& c) {
   if (!c.contains("units") || !c["units"].is_number_integer()) throw BadRequest("Each credit needs an integer \"units\"");
   // Check the range before narrowing to int, so 4294967297 isn't read as 1.
   auto units = integerOf(c["units"]);
-  if (units < 1 || units > kMaxCreditUnits) {
-    throw BadRequest("A credit's \"units\" must be 1 to " + std::to_string(kMaxCreditUnits));
+  if (units < rules::kMinUnits || units > rules::kMaxCreditUnits) {
+    throw BadRequest("A credit's \"units\" must be " + std::to_string(rules::kMinUnits) + " to " +
+                     std::to_string(rules::kMaxCreditUnits));
   }
   return static_cast<int>(units);
 }
@@ -185,8 +191,9 @@ UnlistedCourse parseUnlistedCourse(const json& c) {
     throw BadRequest("A course with a \"name\" needs an integer \"units\"");
   }
   auto units = integerOf(c["units"]);
-  if (units < 1 || units > rules::kMaxCourseUnits) {
-    throw BadRequest("A course's \"units\" must be 1 to " + std::to_string(rules::kMaxCourseUnits));
+  if (units < rules::kMinUnits || units > rules::kMaxCourseUnits) {
+    throw BadRequest("A course's \"units\" must be " + std::to_string(rules::kMinUnits) + " to " +
+                     std::to_string(rules::kMaxCourseUnits));
   }
   return {static_cast<int>(units), parseRequirementId(c)};
 }
