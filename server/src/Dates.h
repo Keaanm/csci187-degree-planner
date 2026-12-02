@@ -6,6 +6,8 @@
 // Fall, Winter and Spring. Quarters are numbered 0 to 11 from a student's first Fall, so
 // quarter / kQuartersPerYear is the school year and quarter % kQuartersPerYear the term.
 constexpr int kQuartersPerYear = 3;
+// A plan is four school years, so its last quarter is Year 4 Spring.
+constexpr int kLastQuarter = 4 * kQuartersPerYear - 1;
 
 // A calendar day, for deciding which quarters have ended.
 struct Date {

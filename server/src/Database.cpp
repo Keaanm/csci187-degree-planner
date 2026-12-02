@@ -259,14 +259,16 @@ json Database::planWithCourses(int planId) {
   json result = {
       {"planId", planId}, {"lastSaved", lastSavedJson(find.textAt(0))}, {"courses", json::array()}, {"credits", json::array()}};
 
-  Statement rows(db_, R"sql(
-    SELECT c.code, pc.quarter, pc.status FROM plan_course pc
-    JOIN course c ON c.course_id = pc.course_id
-    WHERE pc.plan_id = ? ORDER BY pc.quarter, pc.position)sql");
-  rows.bind(1, planId);
-  while (rows.step()) {
-    result["courses"].push_back(
-        {{"code", rows.textAt(0)}, {"quarter", rows.intAt(1)}, {"status", rows.textAt(2)}});
+  for (const auto& row : quarterRows(planId, ">=", 0)) {
+    json course = {{"quarter", row.quarter}, {"status", row.status}};
+    if (row.unlisted) {
+      course["name"] = row.code;
+      course["units"] = row.unlisted->units;
+      course["requirementId"] = row.unlisted->requirementId ? json(*row.unlisted->requirementId) : json(nullptr);
+    } else {
+      course["code"] = row.code;
+    }
+    result["courses"].push_back(course);
   }
 
   Statement credits(db_, R"sql(
@@ -354,12 +356,7 @@ json Database::createPlan(int studentId, const std::string& name, std::optional<
     create.run();
     planId = static_cast<int>(sqlite3_last_insert_rowid(db_));
     if (copyFrom) {
-      // Every column but plan_id, so the copy keeps whatever plan_course stores.
-      Statement copy(db_, R"sql(
-        INSERT INTO plan_course (plan_id, course_id, quarter, status, position)
-          SELECT ?, course_id, quarter, status, position FROM plan_course WHERE plan_id = ?)sql");
-      copy.bind(1, planId).bind(2, *copyFrom);
-      copy.run();
+      copyCourses(planId, *copyFrom, kLastQuarter);
       Statement copyCredits(db_, R"sql(
         INSERT INTO plan_credit (plan_id, kind, description, units, requirement_id, course_id, position)
           SELECT ?, kind, description, units, requirement_id, course_id, position FROM plan_credit WHERE plan_id = ?)sql");
@@ -370,14 +367,10 @@ json Database::createPlan(int studentId, const std::string& name, std::optional<
       // quarters the student confirmed, copied from their oldest other plan.
       Statement confirmed(db_, "SELECT confirmed_through FROM student WHERE student_id = ?");
       confirmed.bind(1, studentId);
-      if (confirmed.step() && !confirmed.isNull(0)) {
-        Statement copyPast(db_, R"sql(
-          INSERT INTO plan_course (plan_id, course_id, quarter, status, position)
-            SELECT ?, course_id, quarter, status, position FROM plan_course
-            WHERE quarter <= ? AND plan_id = (
-              SELECT MIN(plan_id) FROM degree_plan WHERE student_id = ? AND plan_id <> ?))sql");
-        copyPast.bind(1, planId).bind(2, confirmed.intAt(0)).bind(3, studentId).bind(4, planId);
-        copyPast.run();
+      Statement oldest(db_, "SELECT MIN(plan_id) FROM degree_plan WHERE student_id = ? AND plan_id <> ?");
+      oldest.bind(1, studentId).bind(2, planId);
+      if (confirmed.step() && !confirmed.isNull(0) && oldest.step() && !oldest.isNull(0)) {
+        copyCourses(planId, oldest.intAt(0), confirmed.intAt(0));
       }
     }
     exec("COMMIT");
@@ -424,42 +417,46 @@ void Database::checkConfirmedQuarters(int studentId, int planId, const std::vect
   if (!confirmed.step() || confirmed.isNull(0)) return;
   int through = confirmed.intAt(0);
 
-  std::vector<PlanRow> stored;
-  Statement find(db_, R"sql(
-    SELECT c.code, pc.quarter, pc.status FROM plan_course pc
-    JOIN course c ON c.course_id = pc.course_id
-    WHERE pc.plan_id = ? AND pc.quarter <= ?)sql");
-  find.bind(1, planId).bind(2, through);
-  while (find.step()) stored.push_back({find.textAt(0), find.intAt(1), find.textAt(2)});
-  rules::checkConfirmedQuarters(rows, stored, through);
+  rules::checkConfirmedQuarters(rows, quarterRows(planId, "<=", through), through);
 }
 
 std::vector<int> Database::courseIdsFor(const std::vector<PlanRow>& rows) {
   std::vector<int> courseIds;
   std::vector<std::optional<int>> units;  // std::nullopt: not an offered course
-  Statement findCourse(db_, "SELECT course_id, units FROM course WHERE code = ?");
+  std::vector<bool> listed;  // the code is a listed course's, ignoring case
+  std::vector<std::optional<std::string>> requirementKinds;  // an unlisted course's requirement
+  Statement findCourse(db_, "SELECT course_id, units, code = ? FROM course WHERE code = ? COLLATE NOCASE");
   for (const auto& row : rows) {
-    findCourse.bind(1, row.code);
-    bool offered = findCourse.step();
+    findCourse.bind(1, row.code).bind(2, row.code);
+    bool found = findCourse.step();
+    bool offered = found && findCourse.intAt(2) != 0 && !row.unlisted;
     courseIds.push_back(offered ? findCourse.intAt(0) : 0);
-    units.push_back(offered ? std::optional<int>(findCourse.intAt(1)) : std::nullopt);
+    if (row.unlisted) units.push_back(row.unlisted->units);
+    else units.push_back(offered ? std::optional<int>(findCourse.intAt(1)) : std::nullopt);
+    listed.push_back(found);
     findCourse.reset();
+    bool hasRequirement = row.unlisted && row.unlisted->requirementId;
+    requirementKinds.push_back(hasRequirement ? requirementKind(*row.unlisted->requirementId) : std::nullopt);
   }
+  rules::checkUnlistedNames(rows, listed);
+  rules::checkUnlistedRequirements(rows, requirementKinds);
   rules::checkCourses(rows, units);
   return courseIds;
 }
 
-void Database::checkCreditRequirements(const std::vector<PlanCredit>& credits) {
-  std::vector<std::optional<std::string>> kinds;  // each requirement's program kind
-  Statement findRequirement(db_, R"sql(
+std::optional<std::string> Database::requirementKind(int id) {
+  Statement find(db_, R"sql(
     SELECT p.kind FROM degree_requirement r JOIN program p ON p.program_id = r.program_id
     WHERE r.requirement_id = ?)sql");
+  find.bind(1, id);
+  if (!find.step()) return std::nullopt;
+  return find.textAt(0);
+}
+
+void Database::checkCreditRequirements(const std::vector<PlanCredit>& credits) {
+  std::vector<std::optional<std::string>> kinds;  // each requirement's program kind
   for (const auto& credit : credits) {
-    kinds.emplace_back();
-    if (!credit.requirementId) continue;
-    findRequirement.bind(1, *credit.requirementId);
-    if (findRequirement.step()) kinds.back() = findRequirement.textAt(0);
-    findRequirement.reset();
+    kinds.push_back(credit.requirementId ? requirementKind(*credit.requirementId) : std::nullopt);
   }
   rules::checkCreditRequirements(credits, kinds);
 }
@@ -485,16 +482,25 @@ std::vector<std::optional<int>> Database::creditCourseIdsFor(const std::vector<P
 }
 
 void Database::replacePlanCourses(int planId, const std::vector<PlanRow>& rows, const std::vector<int>& courseIds) {
-  Statement clear(db_, "DELETE FROM plan_course WHERE plan_id = ?");
-  clear.bind(1, planId);
-  clear.run();
-
+  clearCourses(planId, kLastQuarter);
   Statement insert(db_,
       "INSERT INTO plan_course (plan_id, course_id, quarter, status, position) VALUES (?, ?, ?, ?, ?)");
+  Statement insertUnlisted(db_, R"sql(
+    INSERT INTO plan_unlisted_course (plan_id, name, units, requirement_id, quarter, status, position)
+    VALUES (?, ?, ?, ?, ?, ?, ?))sql");
+  // One position count across both tables, so loading them together keeps the order.
   for (size_t i = 0; i < rows.size(); ++i) {
-    insert.bind(1, planId).bind(2, courseIds[i]).bind(3, rows[i].quarter)
-        .bind(4, rows[i].status).bind(5, static_cast<int>(i));
-    insert.run();
+    const PlanRow& row = rows[i];
+    if (row.unlisted) {
+      insertUnlisted.bind(1, planId).bind(2, row.code).bind(3, row.unlisted->units)
+          .bind(5, row.quarter).bind(6, row.status).bind(7, static_cast<int>(i));
+      if (row.unlisted->requirementId) insertUnlisted.bind(4, *row.unlisted->requirementId);  // else NULL
+      insertUnlisted.run();
+    } else {
+      insert.bind(1, planId).bind(2, courseIds[i]).bind(3, row.quarter)
+          .bind(4, row.status).bind(5, static_cast<int>(i));
+      insert.run();
+    }
   }
 }
 
@@ -626,13 +632,24 @@ void Database::checkQuarterHasEnded(int studentId, int quarter, const Date& toda
 }
 
 std::vector<PlanRow> Database::quarterRows(int planId, const char* comparison, int quarter) {
-  Statement rows(db_, std::string(R"sql(
-    SELECT c.code, pc.quarter, pc.status FROM plan_course pc
+  std::string inQuarters = std::string("quarter ") + comparison + " ?";
+  Statement rows(db_, R"sql(
+    SELECT c.code, pc.quarter, pc.status, pc.position, 0, NULL, NULL FROM plan_course pc
     JOIN course c ON c.course_id = pc.course_id
-    WHERE pc.plan_id = ? AND pc.quarter )sql") + comparison + " ? ORDER BY pc.quarter, pc.position");
-  rows.bind(1, planId).bind(2, quarter);
+    WHERE pc.plan_id = ? AND pc.)sql" + inQuarters + R"sql(
+    UNION ALL
+    SELECT name, quarter, status, position, 1, units, requirement_id FROM plan_unlisted_course
+    WHERE plan_id = ? AND )sql" + inQuarters + R"sql(
+    ORDER BY 2, 4)sql");
+  rows.bind(1, planId).bind(2, quarter).bind(3, planId).bind(4, quarter);
   std::vector<PlanRow> result;
-  while (rows.step()) result.push_back({rows.textAt(0), rows.intAt(1), rows.textAt(2)});
+  while (rows.step()) {
+    PlanRow row{rows.textAt(0), rows.intAt(1), rows.textAt(2)};
+    if (rows.intAt(4) != 0) {
+      row.unlisted = UnlistedCourse{rows.intAt(5), rows.isNull(6) ? std::nullopt : std::optional<int>(rows.intAt(6))};
+    }
+    result.push_back(row);
+  }
   return result;
 }
 
@@ -658,19 +675,36 @@ std::vector<int> Database::otherPlansAccepting(int studentId, int planId, int qu
 
 void Database::copyPastInto(const std::vector<int>& others, int planId, int quarter) {
   std::string lastSaved = nowIso();
-  Statement clear(db_, "DELETE FROM plan_course WHERE plan_id = ? AND quarter <= ?");
+  Statement touch(db_, "UPDATE degree_plan SET last_saved = ? WHERE plan_id = ?");
+  for (int other : others) {
+    clearCourses(other, quarter);
+    copyCourses(other, planId, quarter);
+    touch.bind(1, lastSaved).bind(2, other);
+    touch.run();
+  }
+}
+
+// Every column but plan_id, so a copy keeps whatever the tables store.
+void Database::copyCourses(int toPlan, int fromPlan, int quarter) {
   Statement copy(db_, R"sql(
     INSERT INTO plan_course (plan_id, course_id, quarter, status, position)
       SELECT ?, course_id, quarter, status, position FROM plan_course
       WHERE plan_id = ? AND quarter <= ?)sql");
-  Statement touch(db_, "UPDATE degree_plan SET last_saved = ? WHERE plan_id = ?");
-  for (int other : others) {
-    clear.bind(1, other).bind(2, quarter);
+  copy.bind(1, toPlan).bind(2, fromPlan).bind(3, quarter);
+  copy.run();
+  Statement copyUnlisted(db_, R"sql(
+    INSERT INTO plan_unlisted_course (plan_id, name, units, requirement_id, quarter, status, position)
+      SELECT ?, name, units, requirement_id, quarter, status, position FROM plan_unlisted_course
+      WHERE plan_id = ? AND quarter <= ?)sql");
+  copyUnlisted.bind(1, toPlan).bind(2, fromPlan).bind(3, quarter);
+  copyUnlisted.run();
+}
+
+void Database::clearCourses(int planId, int quarter) {
+  for (const char* table : {"plan_course", "plan_unlisted_course"}) {
+    Statement clear(db_, std::string("DELETE FROM ") + table + " WHERE plan_id = ? AND quarter <= ?");
+    clear.bind(1, planId).bind(2, quarter);
     clear.run();
-    copy.bind(1, other).bind(2, planId).bind(3, quarter);
-    copy.run();
-    touch.bind(1, lastSaved).bind(2, other);
-    touch.run();
   }
 }
 

@@ -21,6 +21,8 @@ const std::string kUnicodeSpaces[] = {
 constexpr size_t kMaxEmailLength = 254;
 
 constexpr size_t kMaxCreditDescriptionLength = 100;
+// The same limit as a credit's description: both are a name the student typed.
+constexpr size_t kMaxUnlistedNameLength = kMaxCreditDescriptionLength;
 // Far more than any one credit is worth, so a bigger number is a typo.
 constexpr int kMaxCreditUnits = 60;
 
@@ -110,21 +112,23 @@ std::string parseCreditKind(const json& c) {
   return kind;
 }
 
-// "description" trimmed, 1 to kMaxCreditDescriptionLength characters, with no control characters.
+// text trimmed, 1 to maxLength characters, with no control characters. `what` names the
+// field in the error, like "A credit's \"description\"".
+std::string parseName(const json& text, const std::string& what, size_t maxLength) {
+  std::string name = trimmed(text);
+  if (name.empty()) throw BadRequest(what + " can't be empty");
+  if (hasControlCharacter(name)) throw BadRequest(what + " can't contain control characters");
+  if (utf8Length(name) > maxLength) {
+    throw BadRequest(what + " must be at most " + std::to_string(maxLength) + " characters");
+  }
+  return name;
+}
+
 std::string parseCreditDescription(const json& c) {
   if (!c.contains("description") || !c["description"].is_string()) {
     throw BadRequest("Each credit needs a string \"description\"");
   }
-  std::string description = trimmed(c["description"]);
-  if (description.empty()) throw BadRequest("A credit's \"description\" can't be empty");
-  if (hasControlCharacter(description)) {
-    throw BadRequest("A credit's \"description\" can't contain control characters");
-  }
-  if (utf8Length(description) > kMaxCreditDescriptionLength) {
-    throw BadRequest("A credit's \"description\" must be at most " + std::to_string(kMaxCreditDescriptionLength) +
-                     " characters");
-  }
-  return description;
+  return parseName(c["description"], "A credit's \"description\"", kMaxCreditDescriptionLength);
 }
 
 int parseCreditUnits(const json& c) {
@@ -137,7 +141,9 @@ int parseCreditUnits(const json& c) {
   return static_cast<int>(units);
 }
 
-std::optional<int> parseCreditRequirementId(const json& c) {
+}  // namespace
+
+std::optional<int> parseRequirementId(const json& c) {
   if (!c.contains("requirementId") || c["requirementId"].is_null()) return std::nullopt;
   if (!c["requirementId"].is_number_integer()) throw BadRequest("\"requirementId\" must be an integer or null");
   auto id = parseId(c["requirementId"]);
@@ -145,6 +151,8 @@ std::optional<int> parseCreditRequirementId(const json& c) {
   if (!id) throw BadRequest("Requirement " + c["requirementId"].dump() + " doesn't exist");
   return id;
 }
+
+namespace {
 
 std::optional<std::string> parseCreditCourseCode(const json& c) {
   if (!c.contains("courseCode") || c["courseCode"].is_null()) return std::nullopt;
@@ -161,7 +169,24 @@ PlanCredit parseCredit(const json& c) {
   std::string kind = parseCreditKind(c);
   std::string description = parseCreditDescription(c);
   int units = parseCreditUnits(c);
-  std::optional<int> requirementId = parseCreditRequirementId(c);
+  std::optional<int> requirementId = parseRequirementId(c);
   std::optional<std::string> courseCode = parseCreditCourseCode(c);
   return {kind, description, units, requirementId, courseCode};
+}
+
+std::string parseUnlistedName(const json& c) {
+  if (c.contains("code")) throw BadRequest("A course has a \"code\" or a \"name\", not both");
+  if (!c["name"].is_string()) throw BadRequest("A course's \"name\" must be a string");
+  return parseName(c["name"], "A course's \"name\"", kMaxUnlistedNameLength);
+}
+
+UnlistedCourse parseUnlistedCourse(const json& c) {
+  if (!c.contains("units") || !c["units"].is_number_integer()) {
+    throw BadRequest("A course with a \"name\" needs an integer \"units\"");
+  }
+  auto units = integerOf(c["units"]);
+  if (units < 1 || units > rules::kMaxUnitsPerQuarter) {
+    throw BadRequest("A course's \"units\" must be 1 to " + std::to_string(rules::kMaxUnitsPerQuarter));
+  }
+  return {static_cast<int>(units), parseRequirementId(c)};
 }

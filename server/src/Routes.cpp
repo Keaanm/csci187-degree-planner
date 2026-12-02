@@ -146,13 +146,15 @@ constexpr int kMaxStartYear = 2100;
 // More than any student needs; stops someone saving thousands of rows.
 constexpr size_t kMaxCredits = 100;
 
-// A plan is four years of three quarters (fall, winter, spring), numbered from 0.
-constexpr int kLastQuarter = 11;
-
-// One course row: { code, quarter 0 to kLastQuarter, status }.
+// One course row: a listed course { code, quarter 0 to kLastQuarter, status }, or one that
+// isn't in the course list { name, units, requirementId (an id or null, optional), quarter,
+// status }.
 PlanRow parseCourseRow(const json& c) {
   if (!c.is_object()) throw BadRequest("Each course must be an object");
-  if (!c.contains("code") || !c["code"].is_string()) throw BadRequest("Each course needs a string \"code\"");
+  bool unlisted = c.contains("name");
+  if (!unlisted && (!c.contains("code") || !c["code"].is_string())) {
+    throw BadRequest("Each course needs a string \"code\"");
+  }
   if (!c.contains("quarter") || !c["quarter"].is_number_integer()) {
     throw BadRequest("Each course needs an integer \"quarter\"");
   }
@@ -162,10 +164,11 @@ PlanRow parseCourseRow(const json& c) {
   if (quarter < 0 || quarter > kLastQuarter) {
     throw BadRequest("\"quarter\" must be 0 to " + std::to_string(kLastQuarter));
   }
-  PlanRow row{c["code"], static_cast<int>(quarter), c["status"]};
+  PlanRow row{unlisted ? parseUnlistedName(c) : c["code"].get<std::string>(), static_cast<int>(quarter), c["status"]};
   if (row.status != "planned" && row.status != "completed" && row.status != "failed") {
     throw BadRequest("\"status\" must be \"planned\", \"completed\" or \"failed\"");
   }
+  if (unlisted) row.unlisted = parseUnlistedCourse(c);
   return row;
 }
 

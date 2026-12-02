@@ -9,16 +9,27 @@ namespace rules {
 
 namespace {
 
-// Same limit as the frontend (src/domain/DegreePlan.ts).
-constexpr int kMaxUnitsPerQuarter = 18;
-
-// The courses in one quarter, as a set: only which courses, not how many times.
+// The courses in one quarter, as a set: only which courses, not how many times or their
+// results. An unlisted course is also its units and requirement, so editing those in a
+// confirmed quarter counts as a change too.
 std::set<std::string> coursesIn(const std::vector<PlanRow>& rows, int quarter) {
-  std::set<std::string> codes;
+  std::set<std::string> courses;
   for (const auto& row : rows) {
-    if (row.quarter == quarter) codes.insert(row.code);
+    if (row.quarter != quarter) continue;
+    std::string course = row.code;
+    if (row.unlisted) {
+      course += "|" + std::to_string(row.unlisted->units) + "|" +
+                (row.unlisted->requirementId ? std::to_string(*row.unlisted->requirementId) : "");
+    }
+    courses.insert(course);
   }
-  return codes;
+  return courses;
+}
+
+// Throws unless `kind`, the program kind of requirement `id`, is a University Core one.
+void checkCoreRequirement(int id, const std::optional<std::string>& kind) {
+  if (!kind) throw RuleViolation("Requirement " + std::to_string(id) + " doesn't exist");
+  if (*kind != "core") throw RuleViolation("\"requirementId\" must be a University Core requirement");
 }
 
 }  // namespace
@@ -77,11 +88,24 @@ void checkAttempts(const std::vector<PlanRow>& rows, const std::string& errorPre
 void checkCreditRequirements(const std::vector<PlanCredit>& credits,
                              const std::vector<std::optional<std::string>>& requirementKinds) {
   for (size_t i = 0; i < credits.size(); ++i) {
-    if (!credits[i].requirementId) continue;
-    if (!requirementKinds[i]) {
-      throw RuleViolation("Requirement " + std::to_string(*credits[i].requirementId) + " doesn't exist");
+    if (credits[i].requirementId) checkCoreRequirement(*credits[i].requirementId, requirementKinds[i]);
+  }
+}
+
+void checkUnlistedNames(const std::vector<PlanRow>& rows, const std::vector<bool>& listed) {
+  for (size_t i = 0; i < rows.size(); ++i) {
+    if (rows[i].unlisted && listed[i]) {
+      throw RuleViolation(rows[i].code + " is in the course list, so add it from there");
     }
-    if (*requirementKinds[i] != "core") throw RuleViolation("\"requirementId\" must be a University Core requirement");
+  }
+}
+
+void checkUnlistedRequirements(const std::vector<PlanRow>& rows,
+                               const std::vector<std::optional<std::string>>& requirementKinds) {
+  for (size_t i = 0; i < rows.size(); ++i) {
+    if (rows[i].unlisted && rows[i].unlisted->requirementId) {
+      checkCoreRequirement(*rows[i].unlisted->requirementId, requirementKinds[i]);
+    }
   }
 }
 

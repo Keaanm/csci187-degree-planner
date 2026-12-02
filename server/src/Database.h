@@ -142,6 +142,7 @@ class Database {
   void createCreditTable();
   void addShareColumn();
   void addCreditCourseColumn();
+  void createUnlistedCourseTable();
 
   // Callers must hold mutex_.
   // The codes of the courses planId's credits stand in for.
@@ -166,6 +167,10 @@ class Database {
   std::vector<int> otherPlansAccepting(int studentId, int planId, int quarter, const std::vector<PlanRow>& past);
   // Replaces each of others' quarters through `quarter` with planId's.
   void copyPastInto(const std::vector<int>& others, int planId, int quarter);
+  // Copies fromPlan's courses, listed and unlisted, in quarters through `quarter` to toPlan.
+  void copyCourses(int toPlan, int fromPlan, int quarter);
+  // Deletes planId's courses, listed and unlisted, in quarters through `quarter`.
+  void clearCourses(int planId, int quarter);
   void saveConfirmedThrough(int studentId, int quarter);
 
   // seed()'s steps, each inside its transaction. Return name -> id maps for the later steps.
@@ -176,9 +181,12 @@ class Database {
                         const std::map<std::string, int>& programIds);
 
   // savePlan()'s steps.
-  // rows[i]'s course_id. Throws RuleViolation for a course that isn't offered or a quarter over
-  // the unit limit.
+  // rows[i]'s course_id, or 0 for an unlisted course. Throws RuleViolation for a course that
+  // isn't offered, a quarter over the unit limit, or an unlisted course with a listed course's
+  // name or a requirement that isn't a University Core one.
   std::vector<int> courseIdsFor(const std::vector<PlanRow>& rows);
+  // The program kind of requirement `id`, or std::nullopt if there's no such requirement.
+  std::optional<std::string> requirementKind(int id);
   // Throws RuleViolation for a requirementId that isn't a University Core requirement.
   void checkCreditRequirements(const std::vector<PlanCredit>& credits);
   // The course_id each credit stands in for, if any. Throws RuleViolation for a course that isn't

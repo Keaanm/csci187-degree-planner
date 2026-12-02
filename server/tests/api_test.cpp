@@ -1057,6 +1057,112 @@ static void testCreditCourseCodes() {
   CHECK(status(vic->Patch("/api/me", json{{"confirmedThrough", 0}, {"planId", planId}}.dump(), "application/json")) == 200);
 }
 
+// A course that isn't in the course list, like a University Core class we don't list, is
+// saved in its quarter with its name, units and Core requirement, in the order it was added,
+// and the share link shows it too.
+static void testUnlistedCourseRoundTrip() {
+  TestServer api;
+  auto alice = api.newStudent("alice@scu.edu");
+  const std::string alicePlan = mainPlanUrl(*alice);
+  auto res = putPlan(*alice, alicePlan, R"({"courses": [
+    {"code": "CSCI 10", "quarter": 0, "status": "completed"},
+    {"name": "  PHIL 26: Ethics ", "units": 4, "requirementId": 27, "quarter": 0, "status": "completed"},
+    {"code": "MATH 11", "quarter": 0, "status": "planned"},
+    {"name": "Rock climbing", "units": 1, "quarter": 3, "status": "planned"}
+  ]})");
+  CHECK(status(res) == 200);
+  const json expected = json::parse(R"([
+    {"code": "CSCI 10", "quarter": 0, "status": "completed"},
+    {"name": "PHIL 26: Ethics", "units": 4, "requirementId": 27, "quarter": 0, "status": "completed"},
+    {"code": "MATH 11", "quarter": 0, "status": "planned"},
+    {"name": "Rock climbing", "units": 1, "requirementId": null, "quarter": 3, "status": "planned"}
+  ])");
+  CHECK(body(alice->Get(alicePlan))["courses"] == expected);
+
+  int planId = body(alice->Get(alicePlan)).value("planId", 0);
+  std::string token = body(alice->Post(planUrl(planId) + "/share", "", ""))["shareToken"];
+  CHECK(body(api.client.Get("/api/shared/" + token))["courses"] == expected);
+}
+
+// The server checks an unlisted course the way it checks the rest of the plan, and a
+// rejected save changes nothing.
+static void testUnlistedCourseRules() {
+  TestServer api;
+  auto alice = api.newStudent("alice@scu.edu");
+  const std::string alicePlan = mainPlanUrl(*alice);
+  auto error = [&](const std::string& course) {
+    auto res = putPlan(*alice, alicePlan, R"({"courses": [)" + course + "]}");
+    return status(res) == 200 ? std::string() : body(res)["error"].get<std::string>();
+  };
+  CHECK(error(R"({"name": "Ethics", "units": 4, "quarter": 0, "status": "planned"})") == "");
+
+  // The field checks.
+  CHECK(error(R"({"name": " ", "units": 4, "quarter": 0, "status": "planned"})") == "A course's \"name\" can't be empty");
+  CHECK(error(R"({"name": "a\tb", "units": 4, "quarter": 0, "status": "planned"})") ==
+        "A course's \"name\" can't contain control characters");
+  CHECK(error(R"({"name": ")" + std::string(101, 'x') + R"(", "units": 4, "quarter": 0, "status": "planned"})") ==
+        "A course's \"name\" must be at most 100 characters");
+  CHECK(error(R"({"name": 5, "units": 4, "quarter": 0, "status": "planned"})") == "A course's \"name\" must be a string");
+  CHECK(error(R"({"name": "x", "code": "CSCI 10", "units": 4, "quarter": 0, "status": "planned"})") ==
+        "A course has a \"code\" or a \"name\", not both");
+  CHECK(error(R"({"name": "x", "quarter": 0, "status": "planned"})") ==
+        "A course with a \"name\" needs an integer \"units\"");
+  CHECK(error(R"({"name": "x", "units": 0, "quarter": 0, "status": "planned"})") == "A course's \"units\" must be 1 to 18");
+  CHECK(error(R"({"name": "x", "units": 19, "quarter": 0, "status": "planned"})") == "A course's \"units\" must be 1 to 18");
+  CHECK(error(R"({"name": "x", "units": 4, "requirementId": 0, "quarter": 0, "status": "planned"})") ==
+        "Requirement 0 doesn't exist");
+
+  // The plan rules.
+  CHECK(error(R"({"name": "csci 61", "units": 4, "quarter": 0, "status": "planned"})") ==
+        "csci 61 is in the course list, so add it from there");
+  CHECK(error(R"({"name": "x", "units": 4, "requirementId": 1, "quarter": 0, "status": "planned"})") ==
+        "\"requirementId\" must be a University Core requirement");
+  CHECK(error(R"({"name": "x", "units": 4, "requirementId": 999, "quarter": 0, "status": "planned"})") ==
+        "Requirement 999 doesn't exist");
+  CHECK(error(R"({"name": "x", "units": 18, "quarter": 0, "status": "planned"},
+                 {"code": "CSCI 10", "quarter": 0, "status": "planned"})") == "Year 1 Fall can't have more than 18 units");
+  // Retaking works like a listed course: only after a failed attempt, in a later quarter.
+  CHECK(error(R"({"name": "Ethics", "units": 4, "quarter": 0, "status": "failed"},
+                 {"name": "Ethics", "units": 4, "quarter": 1, "status": "planned"})") == "");
+  CHECK(error(R"({"name": "Ethics", "units": 4, "quarter": 0, "status": "completed"},
+                 {"name": "Ethics", "units": 4, "quarter": 1, "status": "planned"})") ==
+        "Ethics is in the plan more than once; only a failed attempt can be retaken");
+
+  CHECK(body(alice->Get(alicePlan))["courses"].size() == 2);  // the last save that worked
+}
+
+// Confirming copies unlisted courses into the student's other plans like listed ones, and
+// locks them: their results can change, but not their name, units or requirement. Copies and
+// new plans get them too.
+static void testConfirmedUnlistedCourses() {
+  TestServer api;
+  auto uma = api.newStudent("uma@scu.edu");
+  int planId = body(uma->Get("/api/me/plans"))[0].value("planId", 0);
+  const std::string url = planUrl(planId);
+  int otherId = body(postPlan(*uma, {{"name", "Other"}})).value("planId", 0);
+  CHECK(status(putPlan(*uma, url, R"({"courses": [
+    {"name": "PHIL 26: Ethics", "units": 4, "requirementId": 27, "quarter": 0, "status": "completed"},
+    {"name": "Dance", "units": 2, "quarter": 5, "status": "planned"}
+  ]})")) == 200);
+  CHECK(status(patchMe(*uma, {{"confirmedThrough", 0}, {"planId", planId}})) == 200);
+
+  const json past = json::parse(R"(
+    {"name": "PHIL 26: Ethics", "units": 4, "requirementId": 27, "quarter": 0, "status": "completed"})");
+  CHECK(body(uma->Get(planUrl(otherId)))["courses"] == json::array({past}));
+  int copyId = body(postPlan(*uma, {{"name", "Copy"}, {"copyFrom", planId}})).value("planId", 0);
+  CHECK(body(uma->Get(planUrl(copyId)))["courses"] == body(uma->Get(url))["courses"]);
+  int newId = body(postPlan(*uma, {{"name", "New"}})).value("planId", 0);
+  CHECK(body(uma->Get(planUrl(newId)))["courses"] == json::array({past}));
+
+  auto save = [&](const char* ethics) {
+    return status(putPlan(*uma, url, std::string(R"({"courses": [)") + ethics + "]}"));
+  };
+  CHECK(save(R"({"name": "PHIL 26: Ethics", "units": 4, "requirementId": 27, "quarter": 0, "status": "failed"})") == 200);
+  CHECK(save(R"({"name": "PHIL 26: Ethics", "units": 5, "requirementId": 27, "quarter": 0, "status": "failed"})") == 400);
+  CHECK(save(R"({"name": "PHIL 26: Ethics", "units": 4, "quarter": 0, "status": "failed"})") == 400);
+  CHECK(save(R"({"name": "PHIL 26", "units": 4, "requirementId": 27, "quarter": 0, "status": "failed"})") == 400);
+}
+
 static void testCreditTextWithNul() {
   TestServer api;
   // Text is read back in full, even past a NUL byte. The routes reject control characters,
@@ -2082,6 +2188,9 @@ const Test kTests[] = {
     NAMED(testCredits),
     NAMED(testCreditCourseCodes),
     NAMED(testCreditTextWithNul),
+    NAMED(testUnlistedCourseRoundTrip),
+    NAMED(testUnlistedCourseRules),
+    NAMED(testConfirmedUnlistedCourses),
     NAMED(testConfirmNeedsLogin),
     NAMED(testConfirmRejectsBadBodies),
     NAMED(testConfirmCopiesPastQuarters),
