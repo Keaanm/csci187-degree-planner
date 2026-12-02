@@ -248,7 +248,7 @@ export function CreditDialog({ requirementId = null, editing, onClose }: {
             </NativeSelect>
           </Field>
           <Field label="Description" error={shown.description}>
-            <Input value={description} placeholder="AP Calculus BC" onChange={(e) => setDescription(e.target.value)} autoFocus />
+            <Input value={description} placeholder="e.g. AP Calculus BC" onChange={(e) => setDescription(e.target.value)} autoFocus />
           </Field>
           <Field label="Units" error={shown.units}>
             <Input type="number" min={MIN_CREDIT_UNITS} max={MAX_CREDIT_UNITS} step={1} value={units} onChange={(e) => setUnits(e.target.value)} />
