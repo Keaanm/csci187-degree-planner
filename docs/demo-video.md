@@ -12,7 +12,7 @@ About 4¾ minutes, recorded on the demo account (see "Demo account" in the [READ
 | 0:15 | Sign up page, then log in as the demo student | Each student has an account, and only they can see their plans (requirements 1, 2, 4). |
 | 0:30 | The summary sentence and the requirements | Units out of 175, the quarter the plan finishes, and whether it meets everything to graduate. Requirements check themselves off: completed, covered by the plan, or not covered (requirements 22–26). |
 | 0:55 | Choose the Software emphasis | The emphasis's requirements appear (requirement 9). |
-| 1:05 | Add a course to Year 3 Winter; add one before its prerequisite; remove one and confirm | Only offered courses, at most 18 units a quarter, a warning for a missing prerequisite, and a confirmation before removing (requirements 5–7). |
+| 1:05 | Add a course to Year 3 Winter; add one before its prerequisite; remove one and confirm | Only offered courses, 19 units a quarter as usual and up to 25 with an overload, a warning for a missing prerequisite, and a confirmation before removing (requirements 5–7). |
 | 1:35 | Mark a planned course completed, then one failed; retake the failed one later | Results and retakes (requirements 14–16). |
 | 1:55 | "Confirm results" for Year 2 Spring; then unlock past quarters and fix one | Finished quarters lock in every plan, and can be unlocked to fix a mistake (requirements 17, 18). |
 | 2:20 | AP and transfer credit: the AP credit standing in for MATH 11. Then a quarter's "Add course": "Course not in the list? Add it yourself" for a Core class, choosing its Core area | AP, transfer and study abroad credit, counted as the course it replaces, and Core classes that aren't in the course list, added to their quarter (requirements 19–21). |

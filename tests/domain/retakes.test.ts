@@ -21,11 +21,11 @@ describe('failed courses', () => {
     expect(plan.requirementStatus([intro])[0].missing).toEqual(['CSCI 10']);
   });
 
-  it("still counts a failed course toward its quarter's 18 units", () => {
+  it("still counts a failed course toward its quarter's units", () => {
     const plan = failed10();
     expect(plan.unitsIn(0)).toBe(5);
-    const full = ['CSCI 60', 'MATH 11', 'MATH 12'].reduce((p, code) => p.addCourse(0, code), plan);
-    expect(() => full.addCourse(0, 'MATH 13')).toThrow("Year 1 Fall can't have more than 18 units");
+    const full = ['CSCI 60', 'MATH 11', 'MATH 12', 'CSCI 161'].reduce((p, code) => p.addCourse(0, code), plan);
+    expect(() => full.addCourse(0, 'MATH 13')).toThrow("Year 1 Fall can't have more than 25 units");
   });
 
   it("doesn't meet a prerequisite, and gets no prerequisite warning of its own", () => {

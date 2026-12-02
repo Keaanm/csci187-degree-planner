@@ -242,16 +242,16 @@ describe('loading saved credit', () => {
     expect(DegreePlan.fromRows([], catalog, [credit({ requirementId: 2 })]).credits[0].requirementId).toBe(2);
   });
 
-  it('skips a credit the server would reject, and a course that would put its quarter over 18 units', () => {
+  it('skips a credit the server would reject, and a course that would put its quarter over 25 units', () => {
     // These can only be saved if the rules or the course list changed since. Keeping them
     // would make every later save fail, so they're left out, like a course no longer offered.
     const plan = DegreePlan.fromRows(
-      ['CSCI 10', 'CSCI 60', 'MATH 11', 'MATH 12', 'CHEM 11'].map((code) => ({ code, quarter: 0, status: 'planned' as const })),
+      ['CSCI 10', 'CSCI 60', 'MATH 11', 'MATH 12', 'CSCI 161', 'CHEM 11'].map((code) => ({ code, quarter: 0, status: 'planned' as const })),
       catalog,
       [credit({ units: 0 }), credit({ description: 'Kept' })],
     );
-    expect(plan.toRows().map((r) => r.code)).toEqual(['CSCI 10', 'CSCI 60', 'MATH 11', 'MATH 12']);
-    expect(plan.unitsIn(0)).toBe(18);
+    expect(plan.toRows().map((r) => r.code)).toEqual(['CSCI 10', 'CSCI 60', 'MATH 11', 'MATH 12', 'CSCI 161']);
+    expect(plan.unitsIn(0)).toBe(23);
     expect(plan.credits.map((c) => c.description)).toEqual(['Kept']);
   });
 

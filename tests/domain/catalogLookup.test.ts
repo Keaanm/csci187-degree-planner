@@ -31,6 +31,11 @@ describe('Catalog.search', () => {
     expect(codes(lookup.search('CSCI 10'))).toEqual(['CSCI 10']);
   });
 
+  it('finds a code typed without its space', () => {
+    expect(codes(lookup.search('csci161'))).toEqual(['CSCI 161']);
+    expect(codes(lookup.search('CSCI16'))).toEqual(codes(lookup.search('CSCI 16')));
+  });
+
   it('matches words in the title', () => {
     expect(codes(lookup.search('data structures'))).toEqual(['CSCI 61', 'CSEN 12', 'CSEN 79']);
   });

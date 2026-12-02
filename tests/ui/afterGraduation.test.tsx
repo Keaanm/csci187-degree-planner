@@ -50,7 +50,7 @@ describe('after graduation', () => {
     await screen.findByText(/This plan meets everything to graduate/);
     expect(quarter(1, 'Winter').queryByText('After graduation')).toBeNull();
     expect(quarter(1, 'Spring').getByText('After graduation')).toBeTruthy();
-    expect(quarter(1, 'Spring').queryByText('0/18 units')).toBeNull();
+    expect(quarter(1, 'Spring').queryByText('0/19 units')).toBeNull();
     expect(quarter(1, 'Spring').getByRole('button', { name: 'Add a course to Year 1 Spring' })).toBeTruthy();
     // A year with every quarter after graduation says so too; Year 1 doesn't.
     expect(yearHeading(2)).toBe('Year 2 2026–27 After graduation');
@@ -62,7 +62,7 @@ describe('after graduation', () => {
     renderAt('/');
     await screen.findByText(/units to go/);
     expect(screen.queryByText('After graduation')).toBeNull();
-    expect(quarter(1, 'Spring').getByText('0/18 units')).toBeTruthy();
+    expect(quarter(1, 'Spring').getByText('0/19 units')).toBeTruthy();
   });
 
   it('marks them on the shared page too', async () => {

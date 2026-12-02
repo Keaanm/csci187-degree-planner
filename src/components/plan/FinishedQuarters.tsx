@@ -26,11 +26,12 @@ import { usePlans } from '@/state/PlansContext';
 import { useConfirmedThrough, useMe, useUnlockQuarters } from '@/api/queries';
 import { useConfirmResults } from '@/hooks/useConfirmResults';
 
-// Shown in the plan's summary: once quarters have ended, asks the student which courses in
-// them they passed. Confirming saves the results, copies those quarters into every plan,
+// Shown in the plan's summary: once quarters have ended and have courses, asks the student
+// which courses in them they passed. Confirming saves the results, copies those quarters into every plan,
 // and locks them. `today` is for the tests; otherwise it's today, kept up to date (see useToday).
 export default function FinishedQuarters({ today: todayProp }: { today?: Date }) {
   const student = useMe();
+  const { plan } = usePlan();
   const confirmed = useConfirmedThrough();
   const [editing, setEditing] = useState<'new' | 'all' | null>(null);
   const [unlocking, setUnlocking] = useState(false);
@@ -41,7 +42,10 @@ export default function FinishedQuarters({ today: todayProp }: { today?: Date })
   if (last === null) return null;
   const lastTerm = calendarTerm(student.startYear, last);
 
-  const unconfirmed = confirmed < last;
+  // Empty quarters have nothing to confirm, so a new plan isn't asked about them yet.
+  const unconfirmed = Array.from({ length: last - confirmed }, (_, i) => confirmed + 1 + i).some(
+    (q) => plan.coursesIn(q).length > 0,
+  );
   return (
     <>
       {unconfirmed ? (

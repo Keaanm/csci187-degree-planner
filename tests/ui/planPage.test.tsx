@@ -73,11 +73,13 @@ describe('plan page', () => {
   it('shows why a course could not be added and keeps the menu open', async () => {
     renderPage({
       lastSaved: '2026-11-01T18:00:00.000Z',
-      courses: ['CSCI 10', 'CSCI 60', 'MATH 11', 'MATH 12'].map((code) => ({ code, quarter: 0, status: 'planned' })),
+      courses: ['CSCI 10', 'CSCI 60', 'MATH 11', 'MATH 12', 'CSCI 161'].map((code) => ({ code, quarter: 0, status: 'planned' })),
     });
+    // Over SCU's usual 19 units is an overload: allowed, and the quarter says so.
+    expect(await screen.findByText('23/19 units (overload)')).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: 'Add MATH 13 to the plan' }));
     fireEvent.click(screen.getByRole('button', { name: /^Year 1 Fall/ }));
-    expect(screen.getByText("Year 1 Fall can't have more than 18 units")).toBeTruthy();
+    expect(screen.getByText("Year 1 Fall can't have more than 25 units")).toBeTruthy();
     expect(screen.getByText('Add MATH 13 to…')).toBeTruthy();
   });
 
@@ -87,11 +89,11 @@ describe('plan page', () => {
     Element.prototype.scrollIntoView = () => {};
     renderPage({
       lastSaved: '2026-11-01T18:00:00.000Z',
-      courses: ['CSCI 10', 'CSCI 60', 'MATH 11', 'MATH 12'].map((code) => ({ code, quarter: 0, status: 'planned' })),
+      courses: ['CSCI 10', 'CSCI 60', 'MATH 11', 'MATH 12', 'CSCI 161'].map((code) => ({ code, quarter: 0, status: 'planned' })),
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Add a course to Year 1 Fall' }));
     fireEvent.click(screen.getByRole('option', { name: /^MATH 13/ }));
-    const error = "Year 1 Fall can't have more than 18 units";
+    const error = "Year 1 Fall can't have more than 25 units";
     expect(screen.getByText(error)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove MATH 12 from Year 1 Fall' }));

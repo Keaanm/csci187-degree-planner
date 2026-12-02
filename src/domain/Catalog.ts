@@ -15,10 +15,16 @@ export class Catalog {
     return this.courses.find((c) => c.code === code);
   }
 
-  // Courses whose code, title or description contains the search (ignoring case).
+  // Courses whose code, title or description contains the search (ignoring case). A code
+  // also matches without its space, so "csci161" finds CSCI 161.
   search(search: string): Course[] {
     const term = search.trim().toLowerCase();
-    return this.courses.filter((c) => [c.code, c.title, c.description].some((text) => text.toLowerCase().includes(term)));
+    const squashed = term.replace(/\s+/g, '');
+    return this.courses.filter(
+      (c) =>
+        [c.code, c.title, c.description].some((text) => text.toLowerCase().includes(term)) ||
+        c.code.toLowerCase().replace(/\s+/g, '').includes(squashed),
+    );
   }
 
   requirementsSatisfiedBy(code: string): DegreeRequirement[] {

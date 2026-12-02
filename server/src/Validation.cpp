@@ -185,8 +185,8 @@ UnlistedCourse parseUnlistedCourse(const json& c) {
     throw BadRequest("A course with a \"name\" needs an integer \"units\"");
   }
   auto units = integerOf(c["units"]);
-  if (units < 1 || units > rules::kMaxUnitsPerQuarter) {
-    throw BadRequest("A course's \"units\" must be 1 to " + std::to_string(rules::kMaxUnitsPerQuarter));
+  if (units < 1 || units > rules::kMaxCourseUnits) {
+    throw BadRequest("A course's \"units\" must be 1 to " + std::to_string(rules::kMaxCourseUnits));
   }
   return {static_cast<int>(units), parseRequirementId(c)};
 }

@@ -299,7 +299,7 @@ Rows can be in any order. The frontend shows an error for any non-2xx response.
 
 - **400**: the body isn't in this shape.
 - **400** `"FAKE 1 is not an offered course"`: a course that isn't offered.
-- **400** `"Year 1 Fall can't have more than 18 units"`: a quarter over 18 units. A failed course, and an unlisted course, still count toward them.
+- **400** `"Year 1 Fall can't have more than 25 units"`: a quarter over 25 units (SCU's usual limit is 19; more is an overload a student can get approved). A failed course, and an unlisted course, still count toward them.
 - **400**: a course listed twice in the same quarter.
 - **400**: a course listed more than once where an earlier attempt isn't `"failed"`.
 
@@ -315,7 +315,7 @@ A rejected `PUT` saves nothing, neither courses nor credits.
 
 #### Unlisted courses
 
-A course row with `name` instead of `code` is a course that isn't in our catalog, in its quarter like any other. It counts toward the quarter's 18 units, follows the retake rule by its name, and is copied when quarters are confirmed or a plan is copied.
+A course row with `name` instead of `code` is a course that isn't in our catalog, in its quarter like any other. It counts toward the quarter's units, follows the retake rule by its name, and is copied when quarters are confirmed or a plan is copied.
 
 - `name`: what the student calls it, like "PHIL 26: Ethics". Trimmed like a plan name, 1 to 100 characters, with no control characters. It can't be a catalog course's code, in any case. Names match ignoring case, so a retake must use the same name, letter for letter.
 - `units`: an integer from 1 to 18.
@@ -452,6 +452,6 @@ Implementation notes:
   - They copy `plan_course` from before retakes (keyed by `plan_id, course_id`, no `"failed"`) into a new table.
   - They copy `degree_plan` from before `AUTOINCREMENT` into a new table.
   - Plans from before accounts had no owner, so the migrations drop them.
-- The server does checks that need other tables (an offered course, the 18-unit limit, the retake rule, confirmed quarters, a Core `requirement_id`, a credit's course) before it writes, not with constraints.
+- The server does checks that need other tables (an offered course, the 25-unit limit, the retake rule, confirmed quarters, a Core `requirement_id`, a credit's course) before it writes, not with constraints.
 
 The backend seeds the database from `src/data/courses.json`, `src/data/requirements.json` and `src/data/programs.json` on every start. Every prerequisite and requirement course must be a course in `courses.json`, or the server won't start.

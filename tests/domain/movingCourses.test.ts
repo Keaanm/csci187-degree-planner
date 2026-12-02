@@ -19,8 +19,9 @@ describe('moving a course', () => {
   it("refuses a quarter that's full, and leaves the plan as it was", () => {
     const plan = empty().addCourse(0, 'CSCI 10').addCourse(1, 'CSCI 60').addCourse(1, 'MATH 11').addCourse(1, 'MATH 12');
     expect(plan.unitsIn(1)).toBe(13);
-    expect(() => plan.addCourse(1, 'CSCI 61').moveCourse(0, 'CSCI 10', 1)).toThrow(
-      "Year 1 Winter can't have more than 18 units",
+    const full = plan.addCourse(1, 'CSCI 61').addUnlistedCourse(1, { name: 'Overload', units: 5, requirementId: null });
+    expect(() => full.moveCourse(0, 'CSCI 10', 1)).toThrow(
+      "Year 1 Winter can't have more than 25 units",
     );
     expect(plan.coursesIn(0).map((c) => c.code)).toEqual(['CSCI 10']);
   });

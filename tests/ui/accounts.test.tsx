@@ -59,7 +59,13 @@ describe('accounts', () => {
     fakeBackend({
       loggedIn: false,
       confirmedThrough: 0,
-      saved: { lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 0, status: 'completed' }] },
+      saved: {
+        lastSaved: '2026-11-01T18:00:00.000Z',
+        courses: [
+          { code: 'CSCI 10', quarter: 0, status: 'completed' },
+          { code: 'CSCI 60', quarter: 1, status: 'planned' },
+        ],
+      },
     });
     renderAppAt('/login');
     await screen.findByRole('heading', { name: 'Log in' });

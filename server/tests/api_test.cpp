@@ -551,9 +551,10 @@ static void testSavePlanRejectsBadBodies() {
                       {"code": "CSCI 10", "quarter": 0, "status": "planned"}]})",
       R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "planned"},
                       {"code": "CSCI 10", "quarter": 1, "status": "failed"}]})",
-      // A failed course still counts toward its quarter's 18 units (5 + 5 + 4 + 4 + 4).
+      // A failed course still counts toward its quarter's 25 units (5 + 5 + 5 + 4 + 4 + 4).
       R"({"courses": [{"code": "CSCI 10", "quarter": 0, "status": "failed"},
                       {"code": "CSCI 60", "quarter": 0, "status": "planned"},
+                      {"code": "CSCI 161", "quarter": 0, "status": "planned"},
                       {"code": "MATH 11", "quarter": 0, "status": "planned"},
                       {"code": "MATH 12", "quarter": 0, "status": "planned"},
                       {"code": "MATH 13", "quarter": 0, "status": "planned"}]})",
@@ -598,7 +599,8 @@ static void testSavePlanRetakes() {
   CHECK(body(alice->Get(alicePlan))["courses"] == retakes);
 }
 
-// A quarter can have at most 18 units, the same limit as the app.
+// A quarter can have at most 25 units, the same limit as the app: over SCU's usual 19 is an
+// overload, which a student can get approved.
 static void testSavePlanUnitLimit() {
   TestServer api;
   auto alice = api.newStudent("alice@scu.edu");
@@ -608,20 +610,22 @@ static void testSavePlanUnitLimit() {
     {"code": "CSCI 60", "quarter": 0, "status": "planned"},
     {"code": "MATH 11", "quarter": 0, "status": "planned"},
     {"code": "MATH 12", "quarter": 0, "status": "planned"},
+    {"name": "Overload", "units": 7, "quarter": 0, "status": "planned"},
     {"code": "MATH 13", "quarter": 1, "status": "planned"}
   ]})");
-  CHECK(status(res) == 200);  // exactly 18 units in Year 1 Fall
+  CHECK(status(res) == 200);  // exactly 25 units in Year 1 Fall
 
   res = putPlan(*alice, alicePlan, R"({"courses": [
     {"code": "CSCI 10", "quarter": 0, "status": "planned"},
     {"code": "CSCI 60", "quarter": 0, "status": "planned"},
     {"code": "MATH 11", "quarter": 0, "status": "planned"},
     {"code": "MATH 12", "quarter": 0, "status": "planned"},
+    {"name": "Overload", "units": 7, "quarter": 0, "status": "planned"},
     {"code": "MATH 13", "quarter": 0, "status": "planned"}
   ]})");
   CHECK(status(res) == 400);
-  CHECK(body(res)["error"] == "Year 1 Fall can't have more than 18 units");
-  CHECK(body(alice->Get(alicePlan))["courses"].size() == 5);  // unchanged
+  CHECK(body(res)["error"] == "Year 1 Fall can't have more than 25 units");
+  CHECK(body(alice->Get(alicePlan))["courses"].size() == 6);  // unchanged
 }
 
 // One student can't see or change another's plan.
@@ -1124,7 +1128,8 @@ static void testUnlistedCourseRules() {
   CHECK(error(R"({"name": "x", "units": 4, "requirementId": 999, "quarter": 0, "status": "planned"})") ==
         "Requirement 999 doesn't exist");
   CHECK(error(R"({"name": "x", "units": 18, "quarter": 0, "status": "planned"},
-                 {"code": "CSCI 10", "quarter": 0, "status": "planned"})") == "Year 1 Fall can't have more than 18 units");
+                 {"code": "CSCI 10", "quarter": 0, "status": "planned"},
+                 {"code": "CSCI 60", "quarter": 0, "status": "planned"})") == "Year 1 Fall can't have more than 25 units");
   // Retaking works like a listed course: only after a failed attempt, in a later quarter.
   CHECK(error(R"({"name": "Ethics", "units": 4, "quarter": 0, "status": "failed"},
                  {"name": "Ethics", "units": 4, "quarter": 1, "status": "planned"})") == "");
