@@ -288,7 +288,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F155.** The University Core has 20 requirements, and the plan shows whether each one is met. (requirements 21, 22)
 - **F155b.** Most Core areas list a few SCU classes that meet them, shown as "Add this course:" or "Add one of these courses:". One of them in the plan, planned or completed, meets the area like any course, and counts in its quarter's units and toward 175. No class is listed under two Core areas. (requirements 21, 22)
 - **F155c.** A Core requirement that isn't met has a "+" with "Add a course that isn’t listed…" and "Add AP or transfer credit…". (requirement 21)
-- **F155d.** "Add a course that isn’t listed…" opens F44b's fields with that requirement chosen, and a "Quarter" choice of the quarters that aren't confirmed, starting with the first that has room for 4 units. (requirements 5, 21)
+- **F155d.** "Add a course that isn’t listed…" opens F44b's fields with that requirement chosen, and a "Quarter" choice of the quarters that aren't confirmed, starting with the first that can take 4 more units without an overload (F38b). (requirements 5, 21)
 - **F155e.** An unlisted course that names a Core requirement meets it like one of its courses: covered while planned, met once completed, and not when failed. (requirements 21, 22, 23)
 - **F156.** "Add AP or transfer credit…" opens "Add credit" with that requirement already chosen under "Counts toward a Core requirement" (F140), and "Transfer" as its kind. (requirement 21)
 - **F157.** "Core: Pathway" needs 4 courses or credits that add up to at least 16 units. (requirement 21)
