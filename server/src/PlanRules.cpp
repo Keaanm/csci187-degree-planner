@@ -105,7 +105,7 @@ void checkUnlistedNames(const std::vector<PlanRow>& rows, const std::vector<std:
   for (size_t i = 0; i < rows.size(); ++i) {
     if (!rows[i].unlisted) continue;
     const std::string& name = rows[i].code;
-    if (listedCode[i]) throw RuleViolation(*listedCode[i] + " is in the course list, so search for it instead");
+    if (listedCode[i]) throw RuleViolation(errorPrefix + *listedCode[i] + " is in the course list, so search for it instead");
     auto [first, added] = byLowercase.try_emplace(lowercase(name), name);
     if (!added && first->second != name) {
       throw RuleViolation(errorPrefix + name + " is already in your plan as " + first->second);
