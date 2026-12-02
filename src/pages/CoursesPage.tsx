@@ -2,6 +2,7 @@ import { Link, useLocation, useSearchParams } from 'react-router';
 import StatusBadge from '@/components/plan/StatusBadge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { byCode } from '@/domain/Course';
 import { usePlan } from '@/state/PlanContext';
 import { useCatalog } from '@/api/queries';
 
@@ -12,7 +13,7 @@ export default function CoursesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const search = searchParams.get('q') ?? '';
   const location = useLocation();
-  const matches = catalog.search(search);
+  const matches = catalog.search(search).toSorted(byCode);
 
   return (
     <div className="space-y-6">

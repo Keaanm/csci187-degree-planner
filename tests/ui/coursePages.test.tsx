@@ -59,6 +59,21 @@ describe('course lookup page', () => {
     expect(card('CSCI 61')).toBeTruthy();
   });
 
+  it('lists courses by department, then number', async () => {
+    renderAt('/courses');
+    fireEvent.change(await screen.findByRole('searchbox', { name: 'Search courses' }), { target: { value: 'CSCI 16' } });
+    expect(screen.getAllByRole('link').map((a) => a.textContent?.slice(0, 'CSCI 16x'.length))).toEqual([
+      'CSCI 161',
+      'CSCI 162',
+      'CSCI 163',
+      'CSCI 164',
+      'CSCI 165',
+      'CSCI 166',
+      'CSCI 168',
+      'CSCI 169',
+    ]);
+  });
+
   it('says so when no course matches, instead of an empty list', async () => {
     renderAt('/courses');
     await screen.findByText('70 of 70 courses');

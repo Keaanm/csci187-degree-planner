@@ -24,3 +24,9 @@ export class Course {
     this.prerequisites = prerequisites;
   }
 }
+
+// Orders courses by department, then by number, so CSCI 127 comes before CSCI 187 and
+// ENGL 2A before ENGL 11A.
+export function byCode(a: Course, b: Course): number {
+  return a.code.localeCompare(b.code, 'en', { numeric: true });
+}

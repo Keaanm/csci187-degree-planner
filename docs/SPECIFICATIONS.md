@@ -161,6 +161,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 
 - **F78.** The Courses page lists all 70 offered courses. (requirement 10)
 - **F79.** As the student types, course lookup shows only courses whose code, title or description contains the search text, ignoring case and surrounding spaces. A code also matches without its space, so "csci161" finds CSCI 161; adding a course searches the same way. (requirement 10)
+- **F79b.** Course lookup lists courses by department, then by number, so CSCI 127 comes before CSCI 187. (requirement 10)
 - **F80.** Going back to course lookup from a course page ("All courses") shows the same search and results. (requirement 10)
 - **F81.** Each course in the list shows whether it is planned, completed (including through credit, F150), or failed with no other attempt. (requirements 10, 14, 15)
 - **F82.** A search with no matches says "No courses match “<search>”. Try a course code like CSCI 61, or fewer words." (requirement 10)
