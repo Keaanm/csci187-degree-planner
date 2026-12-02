@@ -72,8 +72,6 @@ _(Photo of the signed page.)_
 
 ### Interviewer notes
 
-Keaan's notes, taken as the participant thought aloud. Quotes are lightly cleaned up from a voice transcript. We didn't time each task.
-
 **Participant:** Rahul Datta, Computer Science, started at SCU in fall 2024 and plans to graduate in three years.
 
 **Warm-up**
