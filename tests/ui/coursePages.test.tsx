@@ -118,7 +118,19 @@ describe('course page', () => {
     const graph = await screen.findByRole('group', { name: 'Prerequisite chain for CSCI 61' });
     expect(within(graph).getByRole('link', { name: 'CSCI 10, completed' }).getAttribute('href')).toBe('/courses/CSCI%2010');
     expect(within(graph).getByRole('link', { name: 'CSCI 60, in your plan' })).toBeTruthy();
-    expect(within(graph).getByRole('img', { name: 'CSCI 61, not in your plan' })).toBeTruthy();
+    expect(within(graph).getByRole('img', { name: 'CSCI 61, not in your plan, this course' })).toBeTruthy();
+  });
+
+  it("has a legend for every status in the graph, and for the page's own course", async () => {
+    renderAt('/courses/CSCI%2061');
+    const legend = await screen.findByRole('list', { name: 'Legend' });
+    expect(within(legend).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'completed',
+      'in your plan',
+      'failed',
+      'not in your plan',
+      'CSCI 61, this course',
+    ]);
   });
 
   it('has no graph for a course without prerequisites', async () => {

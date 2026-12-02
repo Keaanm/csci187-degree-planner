@@ -184,6 +184,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F91b.** Each arrow in the graph goes from a course to a course that needs it. (requirement 13)
 - **F92.** When any one of several courses meets a prerequisite, the graph joins them at a point labeled "or", with one arrow to the course that needs them. (requirement 13)
 - **F93.** Each course in the graph shows whether it is completed, in the plan, failed with no other attempt, or none of these. (requirements 13, 14, 15)
+- **F93b.** A legend under the graph shows a box for each of those four, and the course the page is about has a ring around its box, also in the legend. (requirement 13)
 - **F94.** Each course in the graph links to its own page. (requirement 13)
 
 ### Recording what's done
