@@ -316,6 +316,9 @@ static void testSignUp() {
         R"({"email": "noyear@example.com", "password": "correct horse"})",
         R"({"email": "textyear@example.com", "password": "correct horse", "startYear": "2025"})",
         R"({"email": "oldyear@example.com", "password": "correct horse", "startYear": 1999})",
+        R"({"email": "lateyear@example.com", "password": "correct horse", "startYear": 2101})",
+        R"({"email": "", "password": "correct horse", "startYear": 2025})",
+        R"({"email": "nopw@example.com", "password": "", "startYear": 2025})",
         R"({"email": "a@.", "password": "correct horse", "startYear": 2025})",
         R"({"email": "a@b.c;x", "password": "correct horse", "startYear": 2025})",
         R"({"email": "a,b@c.d", "password": "correct horse", "startYear": 2025})",
@@ -337,6 +340,13 @@ static void testSignUp() {
     CHECK(status(post(api.client, "/api/signup",
                       {{"email", "longpw@example.com"}, {"password", std::string(257, 'x')}, {"startYear", 2025}})) == 400);
     CHECK(!api.db.findStudentByEmail("longpw@example.com"));
+
+    // The limits themselves are fine: a password of 8 or of 256 characters, and the first
+    // and last start years.
+    CHECK(status(post(api.client, "/api/signup",
+                      {{"email", "pw8@example.com"}, {"password", std::string(8, 'x')}, {"startYear", 2000}})) == 201);
+    CHECK(status(post(api.client, "/api/signup",
+                      {{"email", "pw256@example.com"}, {"password", std::string(256, 'x')}, {"startYear", 2100}})) == 201);
 
     // Only ASCII emails, since only ASCII letters are lowercased: "ÉA@" and "éa@" would
     // otherwise be two accounts.
