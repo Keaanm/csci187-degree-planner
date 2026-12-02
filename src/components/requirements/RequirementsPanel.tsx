@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import EmphasisPicker from '@/components/requirements/EmphasisPicker';
 import RequirementItem from '@/components/requirements/RequirementItem';
+import RequirementStateIcon from '@/components/requirements/RequirementStateIcon';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import type { RequirementProgress } from '@/domain/DegreePlan';
@@ -11,7 +13,9 @@ import { usePlanRequirements, usePrograms } from '@/api/queries';
 
 // The plan's requirements in three groups (the major, the emphasis, the University Core),
 // each with how many are completed. Every group can be folded away; the Core, a long list
-// met with other credit, starts folded.
+// met with other credit, starts folded. The emphasis group holds the emphasis picker. Until
+// an emphasis is chosen, choosing one is its only requirement, and it counts in the total
+// like any other, since the B.S. needs an emphasis.
 export default function RequirementsPanel() {
   const requirements = usePlanRequirements();
   const programs = usePrograms();
@@ -22,6 +26,7 @@ export default function RequirementsPanel() {
   const emphasis = programs.find((p) => p.programId === openPlan.programId);
   const completed = progress.filter((p) => p.state === 'completed').length;
   const covered = progress.filter((p) => p.state === 'planned').length;
+  const total = progress.length + (emphasis ? 0 : 1);
 
   return (
     // On wide screens the panel is always the window's height, beside the plan: opening or
@@ -30,17 +35,20 @@ export default function RequirementsPanel() {
       <CardHeader>
         <CardTitle>Requirements</CardTitle>
         <CardDescription>
-          {completed} of {progress.length} requirements completed
+          {completed} of {total} requirements completed
           {covered > 0 && `, ${covered} more covered by your plan`}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
-        <EmphasisPicker />
         <div className="space-y-4 lg:-mr-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-3">
           <Group title="Major" items={progress.filter((p) => kindOf(p) === 'major')} />
-          {emphasis && (
-            <Group title={`${emphasis.name} emphasis`} items={progress.filter((p) => kindOf(p) === 'emphasis')} />
-          )}
+          <Group
+            title={emphasis ? `${emphasis.name} emphasis` : 'Emphasis'}
+            items={progress.filter((p) => kindOf(p) === 'emphasis')}
+            unchosen={!emphasis}
+          >
+            <EmphasisPicker />
+          </Group>
           <Group
             title="University Core"
             hint="Met with Core classes, AP or transfer credit, or study abroad."
@@ -53,14 +61,19 @@ export default function RequirementsPanel() {
   );
 }
 
-function Group({ title, hint, items, startOpen = true }: {
+// `children` come first inside it, like the emphasis picker. `unchosen` is for the emphasis
+// group before one is chosen: its one requirement is to choose it.
+function Group({ title, hint, items, children, unchosen = false, startOpen = true }: {
   title: string;
   hint?: string;
   items: RequirementProgress[];
+  children?: ReactNode;
+  unchosen?: boolean;
   startOpen?: boolean;
 }) {
   const [open, setOpen] = useState(startOpen);
-  if (items.length === 0) return null;
+  const count = items.length + (unchosen ? 1 : 0);
+  if (count === 0) return null;
   const done = items.filter((p) => p.state === 'completed').length;
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="border-t pt-3">
@@ -68,15 +81,25 @@ function Group({ title, hint, items, startOpen = true }: {
         <ChevronRight className={`size-4 text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`} />
         {title}
         <span className="ml-auto shrink-0 font-normal text-muted-foreground" aria-hidden="true">
-          {done}/{items.length}
+          {done}/{count}
         </span>
         <span className="sr-only">
-          , {done} of {items.length} completed
+          , {done} of {count} completed
         </span>
       </CollapsibleTrigger>
       <CollapsibleContent className="space-y-3 pt-3">
         {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+        {children}
         <ul className="space-y-3">
+          {unchosen && (
+            <li className="flex gap-2 text-sm">
+              <RequirementStateIcon state="missing" className="mt-0.5 size-4 shrink-0" label="Not covered" />
+              <div>
+                <div className="font-medium">Choose your emphasis</div>
+                <div className="text-xs text-muted-foreground">The B.S. needs one. Its requirements show here once you do.</div>
+              </div>
+            </li>
+          )}
           {items.map((p) => (
             <RequirementItem key={p.requirement.description} progress={p} />
           ))}

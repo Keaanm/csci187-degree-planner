@@ -3,7 +3,7 @@
 // @vitest-environment jsdom
 import { Suspense } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PlansProvider from '@/state/PlansProvider';
@@ -78,12 +78,23 @@ describe('choosing an emphasis', () => {
     expect(screen.getByText(/0 of 27 requirements completed/)).toBeTruthy();
   });
 
-  it("asks for an emphasis and only checks the major's and the Core's until one is chosen", async () => {
+  it('lists choosing an emphasis as a requirement, in its own group, until one is chosen', async () => {
     fakeBackend({ programId: null });
     renderPanel();
-    expect(await screen.findByText(/Choose your emphasis to see its requirements/)).toBeTruthy();
+    // The emphasis group holds the picker and one requirement: choosing it.
+    const group = await screen.findByRole('button', { name: /^Emphasis, 0 of 1 completed/ });
+    expect(group).toBeTruthy();
+    const item = screen.getByText('Choose your emphasis').closest('li') as HTMLElement;
+    expect(within(item).getByLabelText('Not covered')).toBeTruthy();
     expect(has('Software emphasis')).toBe(false);
-    expect(screen.getByText(/0 of 25 requirements completed/)).toBeTruthy();
+    // It counts like any requirement: the major's 5, the Core's 20, and this one.
+    expect(screen.getByText(/0 of 26 requirements completed/)).toBeTruthy();
+
+    // Once chosen, the emphasis's own requirements take its place.
+    await choose('Software');
+    await waitFor(() => expect(has('Software emphasis')).toBe(true));
+    expect(screen.queryByText('Choose your emphasis')).toBeNull();
+    expect(screen.getByText(/0 of 27 requirements completed/)).toBeTruthy();
   });
 
   it('saves the choice to the plan and checks the new requirements', async () => {
