@@ -73,7 +73,58 @@ _(Photo of the signed page.)_
 
 ### Individual notes: primary interviewer
 
-_(What they did and said, task by task, with times and quotes.)_
+Keaan's notes, taken as the participant thought aloud. Quotes are lightly cleaned up from a voice transcript. We didn't time each task.
+
+**Participant:** Rahul Dada, Computer Science, started at SCU in fall 2024 and plans to graduate in three years.
+
+**Warm-up**
+
+- Last time he planned courses, he used an Excel sheet. He counted the units needed to graduate and the units he already had, then put in the classes he planned to take each quarter.
+- To track requirements he kept checking Workday for what he was missing, and read the bulletin for the emphasis. "I would look at Workday constantly and see which credits I'm missing."
+- His plan rarely changed. Once a class filled up, but he already had a backup schedule saved in Workday, so he took a Core class he could get instead.
+- When he's unsure, he asks his advisor: can you see what I'm taking and the credits I have, am I on track to graduate, and should I take these classes?
+
+**Task 1, make an account.** Went to the sign-up page, entered an email and password, picked fall 2024 as his first quarter, and clicked "Create an account". No trouble.
+
+**Task 2, add courses taken and how each went.**
+
+- The plan opened with the "Confirm results" banner for the quarters that had ended. "This feels odd because I haven't added anything to confirm." He also wasn't sure what the guide's steps, the emphasis picker and the requirements panel were for yet.
+- He chose the Software emphasis first, then added his past courses quarter by quarter.
+- Searching "CSCI161" without a space found nothing, which confused him.
+- For a course he's taking now, he didn't know which status to pick: "What if I'm currently taking it in the quarter?" He left it as Planned.
+- "It definitely takes a while to add all the classes." He had to add most of his Core classes as courses that aren't listed and pick the requirement each one meets: "a bit of friction, but it's not too bad."
+- Second Language showed as covered after one Spanish class, but SCU needs three quarters of a language, so one doesn't count. "That's a bit nuanced there."
+- The 18-unit limit blocked him. He took 19 units in spring 2026, so he had to enter a class with fewer units than it really had. Later it stopped him adding a guitar class he's taking now. "The 18-unit cap isn't always factual."
+
+**Task 3, set up the emphasis.** Done during task 2, from the requirements panel. No trouble.
+
+**Task 4, add AP credit.**
+
+- He did community college classes in high school (Running Start) and wasn't sure whether that is AP or transfer credit. He chose transfer.
+- Adding the credit itself was easy ("that was great"), but the course and requirement lists in the dialog can't be searched, so he scrolled to find each one (MATH 11, MATH 13, CHEM 11). "The no-search thing is so annoying." "It should be more like the adding a course UI."
+- He couldn't tell how to add credit that only counts as an elective, or a course like precalculus that meets no requirement. He left the requirement empty, which works, but he wasn't sure it was right.
+- Typing the units by hand felt odd at first, until he remembered a transfer class can have different units than SCU's version.
+- He gave his organic chemistry credit the Core Natural Science requirement, then the panel still said he was missing "Natural science (one course)". That one is the major's, which only counts the listed courses, and the two names look alike. He then searched the list for CHEM 11 to pick as the matching course.
+
+**Task 5, find what's left to graduate.** Easy. "I can see exactly which requirements I need to fulfill and which classes I can take to fulfill them." Two things confused him: whether classes not listed under a requirement can count too, and how Core pathways work (we don't support pathways). He was glad he could link his social entrepreneurship class to a Core requirement himself.
+
+**Task 6, plan next year.** Added classes without trouble, apart from the 18-unit limit (above).
+
+**Task 7, retake a failed class.** Changed the class to Failed, found the Retake button, and picked a later quarter. No trouble.
+
+**Task 8, study abroad.** He'd add it as other credit, but said it feels odd that the quarter abroad then looks empty in the plan. He'd rather mark that quarter as abroad.
+
+**Task 9, find a course's prerequisites.** His first idea was to add the course to a quarter and read the warning. Then he opened the course and found the full prerequisite chain. No trouble.
+
+**Task 10, get the plan to the advisor.** Found Share, turned on the link, and said he'd copy it into an email. No trouble.
+
+**Follow-up**
+
+- Confirming results made sense once he had courses in his quarters, and he liked that it names the year. It was only confusing on an empty plan.
+- What took longest: entering all his classes, especially the Core classes he had to add by hand with units and a requirement. "Once you have everything set up, I can imagine it's very nice and very maintainable."
+- Suggestions: search in the credit dialog, and more classes in the course list.
+- Compared with today: "Excel spreadsheets are very manual, and I have to calculate things in my head. This is the system doing everything, and it is very readable and nice. I like this much more."
+- He's graduating in three years, so year 4 stays empty. That was fine, since nothing in the requirements or units stopped him.
 
 ### Individual notes: secondary interviewer
 
@@ -81,7 +132,20 @@ _(The secondary interviewer's own notes, kept separate.)_
 
 ### Processed notes
 
-_(Both sets of notes combined: what went smoothly, where they got stuck and why, and what to change.)_
+**What went smoothly.** Making an account, choosing the emphasis, seeing what's left to graduate, retaking a failed class, finding prerequisites and sharing the plan. He needed no help with any of these. He preferred the app to his spreadsheet because it does the counting for him.
+
+**Where he got stuck, and why.**
+
+1. **The 18-unit limit is too strict.** He has taken 19 units, and SCU lets students overload, but the app refuses more than 18. He had to enter wrong units to make his real history fit.
+2. **Lists in the credit dialog can't be searched.** Finding a course or requirement means scrolling a long list, unlike the Add course picker.
+3. **Major and Core requirements look alike.** The major's "Natural science (one course)" and "Core: Natural Science" read almost the same. His credit met the Core one, so he thought the app had lost it when the major's still showed as missing.
+4. **Entering past classes takes a long time,** mostly the Core classes we don't list, each with units and a requirement.
+5. **"Confirm results" shows on an empty plan,** before there is anything to confirm.
+6. **Search needs the space:** "CSCI161" finds nothing.
+7. **No status for a class in progress.** He wasn't sure Planned was right for a class he's taking now.
+8. **Smaller questions:** whether Running Start is AP or transfer credit; how to add credit that meets no requirement; whether unlisted classes can count for a requirement; pathways; one language class covering Second Language; and a quarter abroad looking empty.
+
+**What to change.** _(Filled in once we decide which of these to fix.)_
 
 ## Test 2
 
