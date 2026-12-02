@@ -164,6 +164,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 
 - **F78.** The Courses page lists all 70 listed courses. (requirement 10)
 - **F79.** As the student types, course lookup shows only courses whose code, title or description contains the search text, ignoring case and surrounding spaces. A code also matches without its space, so "csci161" finds CSCI 161; adding a course searches the same way. (requirement 10)
+- **F79b.** Course lookup lists courses by department, then by number, so CSCI 127 comes before CSCI 187. (requirement 10)
 - **F80.** Going back to course lookup from a course page ("All courses") shows the same search and results. (requirement 10)
 - **F81.** Each course in the list shows whether it is planned, completed (including through credit, F150), or failed with no other attempt. (requirements 10, 14, 15)
 - **F82.** A search with no matches says "No courses match “<search>”. Try a course code like CSCI 61, or fewer words." (requirement 10)
@@ -187,7 +188,9 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F91b.** Each arrow in the graph goes from a course to a course that needs it. (requirement 13)
 - **F92.** When any one of several courses meets a prerequisite, the graph joins them at a point labeled "or", with one arrow to the course that needs them. (requirement 13)
 - **F93.** Each course in the graph shows whether it is completed, in the plan, failed with no other attempt, or none of these. (requirements 13, 14, 15)
+- **F93b.** A legend under the graph shows a box for each of those four, and the course the page is about has a ring around its box, also in the legend. (requirement 13)
 - **F94.** Each course in the graph links to its own page. (requirement 13)
+- **F94b.** On a narrow screen the graph shrinks to fit. When that would make its course codes too small to read, it scrolls sideways instead and says "Scroll sideways to see the whole chain." (requirement 13)
 
 ### Recording what's done
 
@@ -300,6 +303,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 
 - **F159.** Each requirement shows whether it is met ("Completed"), covered by the plan ("Covered by your plan") or not covered ("Not covered"). (requirements 22, 23)
 - **F160.** The plan says how many requirements are met and how many more its planned courses cover ("3 of 26 requirements completed, 5 more covered by your plan"). (requirements 22, 23)
+- **F160b.** On a screen too narrow for the requirements to sit beside the plan, a "Go to requirements" link under the summary jumps to them. (requirement 22)
 - **F161.** Requirements are grouped into the major, the emphasis and the University Core. (requirement 22)
 - **F162.** Each group shows how many of its requirements are met ("3/5"). (requirement 22)
 - **F163.** A student can hide or show each group's requirements; the University Core's are hidden when the plan opens. (requirement 22)
@@ -312,6 +316,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 **Summary**
 
 - **F169.** The summary shows units completed (completed courses and AP and transfer credit), units planned, and how many are still to go, out of the 175 units needed to graduate. (requirement 24)
+- **F169b.** When a plan has more than 175 units, the units bar is rescaled to fit them all, marks where 175 is, and the summary says how many units over 175 the plan is ("10 over 175"). (requirement 24)
 - **F171.** When a plan has no courses and no AP and transfer credit, the summary says "Start by adding the courses you've already taken, and any AP or transfer credit:" with three steps: pick an emphasis, add each course to its quarter ("Add course") and credit ("Add credit"), and set each course taken to Completed or Failed with its "Planned" button. (requirements 5, 9, 14, 19)
 
 **When the plan finishes**

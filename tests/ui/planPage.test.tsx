@@ -225,6 +225,28 @@ describe('plan page', () => {
     expect(screen.getByText('166 to go, of 175')).toBeTruthy();
   });
 
+  it('links from the summary to the requirements, which are far down the page on a phone', async () => {
+    renderPage();
+    const link = await screen.findByRole('link', { name: 'Go to requirements' });
+    const target = document.getElementById(link.getAttribute('href')!.slice(1));
+    expect(target?.textContent).toMatch(/^Requirements/);
+  });
+
+  it('stretches the units bar to show every unit when a plan has more than 175', async () => {
+    const transfer = (description: string) => ({ kind: 'transfer' as const, description, units: 60, requirementId: null });
+    renderPage({
+      lastSaved: '2026-11-01T18:00:00.000Z',
+      courses: [{ code: 'CSCI 10', quarter: 0, status: 'planned' }],
+      credits: [transfer('Transfer A'), transfer('Transfer B'), transfer('Transfer C')],
+    });
+    const bar = await screen.findByRole('img', { name: '180 units completed and 5 planned, 10 more than the 175 needed' });
+    // Both parts fit in the bar, so the planned units aren't cut off at the end.
+    const [completed, planned] = Array.from(bar.children) as HTMLElement[];
+    expect(parseFloat(completed.style.width) + parseFloat(planned.style.width)).toBeCloseTo(100);
+    expect(screen.getByText('0 to go, of 175')).toBeTruthy();
+    expect(screen.getByText('10 over 175')).toBeTruthy();
+  });
+
   it('says when the plan finishes and what it still needs to graduate', async () => {
     renderPage();
     expect(await screen.findByText('No courses yet · 27 requirements and 175 units to go')).toBeTruthy();

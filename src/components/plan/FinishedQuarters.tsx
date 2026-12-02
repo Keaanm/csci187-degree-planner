@@ -25,6 +25,7 @@ import { usePlan } from '@/state/PlanContext';
 import { usePlans } from '@/state/PlansContext';
 import { useConfirmedThrough, useMe, useUnlockQuarters } from '@/api/queries';
 import { useConfirmResults } from '@/hooks/useConfirmResults';
+import { TOUCH_TARGET } from '@/lib/touchTarget';
 
 // Shown in the plan's summary: once quarters have ended and have courses, asks the student
 // which courses in them they passed. Confirming saves the results, copies those quarters into every plan,
@@ -65,15 +66,15 @@ export default function FinishedQuarters({ today: todayProp }: { today?: Date })
         </Alert>
       ) : null}
       {confirmed >= 0 && (
-        <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground pointer-coarse:gap-x-3 pointer-coarse:gap-y-5">
           Results confirmed through {quarterLabel(confirmed)}.
-          <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setEditing('all')}>
+          <Button variant="link" size="sm" className={`${TOUCH_TARGET} h-auto p-0`} onClick={() => setEditing('all')}>
             Change results
           </Button>
           <span aria-hidden="true">·</span>
           {/* Change results only changes Completed and Failed, so a course that was left out, or
               is in the wrong quarter, needs the quarters unlocked. */}
-          <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setUnlocking(true)}>
+          <Button variant="link" size="sm" className={`${TOUCH_TARGET} h-auto p-0`} onClick={() => setUnlocking(true)}>
             Unlock past quarters
           </Button>
         </p>

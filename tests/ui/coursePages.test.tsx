@@ -47,6 +47,7 @@ const card = (code: string) => screen.getByRole('link', { name: cardName(code) }
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('course lookup page', () => {
@@ -56,6 +57,21 @@ describe('course lookup page', () => {
     fireEvent.change(search(), { target: { value: 'data structures' } });
     expect(screen.getByText('3 of 70 courses')).toBeTruthy();
     expect(card('CSCI 61')).toBeTruthy();
+  });
+
+  it('lists courses by department, then number', async () => {
+    renderAt('/courses');
+    fireEvent.change(await screen.findByRole('searchbox', { name: 'Search courses' }), { target: { value: 'CSCI 16' } });
+    expect(screen.getAllByRole('link').map((a) => a.textContent?.slice(0, 'CSCI 16x'.length))).toEqual([
+      'CSCI 161',
+      'CSCI 162',
+      'CSCI 163',
+      'CSCI 164',
+      'CSCI 165',
+      'CSCI 166',
+      'CSCI 168',
+      'CSCI 169',
+    ]);
   });
 
   it('says so when no course matches, instead of an empty list', async () => {
@@ -118,7 +134,38 @@ describe('course page', () => {
     const graph = await screen.findByRole('group', { name: 'Prerequisite chain for CSCI 61' });
     expect(within(graph).getByRole('link', { name: 'CSCI 10, completed' }).getAttribute('href')).toBe('/courses/CSCI%2010');
     expect(within(graph).getByRole('link', { name: 'CSCI 60, in your plan' })).toBeTruthy();
-    expect(within(graph).getByRole('img', { name: 'CSCI 61, not in your plan' })).toBeTruthy();
+    expect(within(graph).getByRole('img', { name: 'CSCI 61, not in your plan, this course' })).toBeTruthy();
+  });
+
+  it("has a legend for every status in the graph, and for the page's own course", async () => {
+    renderAt('/courses/CSCI%2061');
+    const legend = await screen.findByRole('list', { name: 'Legend' });
+    expect(within(legend).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'completed',
+      'in your plan',
+      'failed',
+      'not in your plan',
+      'CSCI 61, this course',
+    ]);
+  });
+
+  it('says to scroll sideways when the graph is too wide for the screen', async () => {
+    // jsdom has no layout, so the graph is made wider than the space it shows in.
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(500);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+    vi.stubGlobal('ResizeObserver', class {
+      callback: () => void;
+      constructor(callback: () => void) {
+        this.callback = callback;
+      }
+      observe() {
+        this.callback();
+      }
+      disconnect() {}
+    });
+    renderAt('/courses/CSCI%20183');
+    expect(await screen.findByText('Scroll sideways to see the whole chain.')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Prerequisite chain, scrolls sideways' }).tabIndex).toBe(0);
   });
 
   it('has no graph for a course without prerequisites', async () => {

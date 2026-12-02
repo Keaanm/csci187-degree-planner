@@ -118,13 +118,13 @@ function CreditRow({ credit, toward, onEdit, onRemove }: {
   onRemove: () => void;
 }) {
   return (
-    <li className="flex items-start gap-2 rounded-md border p-2 text-sm">
+    <li className="flex items-start gap-2 rounded-md border p-2 text-sm pointer-coarse:gap-5">
       <div className="min-w-0 flex-1">
         <span className="font-medium">{credit.description}</span>{' '}
         <span className="text-xs text-muted-foreground">
           {CREDIT_KIND_LABELS[credit.kind]} · {credit.units}u
         </span>
-        <div className="text-xs text-muted-foreground">{countsAs(credit, toward)}</div>
+        <div className="text-sm text-muted-foreground">{countsAs(credit, toward)}</div>
       </div>
       <Button
         variant="ghost"
@@ -248,7 +248,7 @@ export function CreditDialog({ requirementId = null, editing, onClose }: {
             </NativeSelect>
           </Field>
           <Field label="Description" error={shown.description}>
-            <Input value={description} placeholder="AP Calculus BC" onChange={(e) => setDescription(e.target.value)} autoFocus />
+            <Input value={description} placeholder="e.g. AP Calculus BC" onChange={(e) => setDescription(e.target.value)} autoFocus />
           </Field>
           <Field label="Units" error={shown.units}>
             <Input type="number" min={MIN_CREDIT_UNITS} max={MAX_CREDIT_UNITS} step={1} value={units} onChange={(e) => setUnits(e.target.value)} />

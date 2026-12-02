@@ -10,7 +10,7 @@ export default function UnlistedCourseNote({ course, requirements, failed = fals
 }) {
   const meets = requirements.find((r) => r.requirementId !== null && r.requirementId === course.requirementId);
   return (
-    <div className={`text-xs text-muted-foreground ${failed ? 'line-through' : ''}`}>
+    <div className={`text-sm text-muted-foreground ${failed ? 'line-through' : ''}`}>
       {meets ? `Counts toward ${meets.description}` : 'Not in the course list'}
     </div>
   );

@@ -53,7 +53,9 @@ export default function CoursePage() {
             <CardDescription>Every course to take before {course.code}, and the prerequisites of those.</CardDescription>
           </CardHeader>
           <CardContent>
-            <PrerequisiteGraph code={course.code} />
+            {/* Keyed by course: following a link in the graph keeps this page mounted, and a new
+                graph must check again whether it needs to scroll. */}
+            <PrerequisiteGraph key={course.code} code={course.code} />
           </CardContent>
         </Card>
       )}

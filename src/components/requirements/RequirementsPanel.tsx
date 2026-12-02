@@ -17,7 +17,7 @@ import { usePlanRequirements, usePrograms } from '@/api/queries';
 // met with other credit, starts folded. The emphasis group holds the emphasis picker. Until
 // an emphasis is chosen, choosing one is its only requirement, and it counts in the total
 // like any other, since the B.S. needs an emphasis.
-export default function RequirementsPanel() {
+export default function RequirementsPanel({ id }: { id?: string }) {
   const requirements = usePlanRequirements();
   const programs = usePrograms();
   const { openPlan } = usePlans();
@@ -30,7 +30,8 @@ export default function RequirementsPanel() {
   return (
     // On wide screens the panel is always the window's height, beside the plan: opening or
     // closing a group never changes its size, and only the groups scroll.
-    <Card className="gap-4 lg:sticky lg:top-16 lg:h-[calc(100vh-5rem)] lg:overflow-hidden">
+    // `scroll-mt` keeps its top below the plan page's sticky bar when a link jumps to `id`.
+    <Card id={id} className="scroll-mt-16 gap-4 lg:sticky lg:top-16 lg:h-[calc(100vh-5rem)] lg:overflow-hidden">
       <CardHeader>
         <CardTitle>Requirements</CardTitle>
         <CardDescription>

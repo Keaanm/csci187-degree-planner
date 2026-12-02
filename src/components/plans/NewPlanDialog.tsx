@@ -78,7 +78,7 @@ export default function NewPlanDialog({ copyable, onClose, onCreated }: {
           <Field label="Name" error={touched && problem ? problem : undefined}>
             <Input
               value={name}
-              placeholder="What if I study abroad"
+              placeholder="e.g. What if I study abroad"
               onChange={(e) => setName(e.target.value)}
               autoFocus
             />

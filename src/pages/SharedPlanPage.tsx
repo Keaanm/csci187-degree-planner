@@ -160,7 +160,7 @@ function Quarter({ plan, quarter, startYear, afterGraduation }: {
                     {c instanceof UnlistedCourse ? (
                       <UnlistedCourseNote course={c} requirements={requirements} />
                     ) : (
-                      <div className="truncate text-xs text-muted-foreground" title={c.title}>
+                      <div className="truncate text-sm text-muted-foreground" title={c.title}>
                         {c.title}
                       </div>
                     )}
