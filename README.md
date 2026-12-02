@@ -100,8 +100,8 @@ A second plan, "Study abroad, Fall 2026", leaves that quarter free for a quarter
 
 We built the app in three stages, adding features only once the ones before them worked.
 
-1. **Walking skeleton (M1).** One path through every layer: add a course to a quarter, warn about a missing prerequisite, check which requirements the plan covers, and save. These are requirements 5, 7, 8 and 23 today.
-2. **MVP (M2).** What a student needs first: record completed courses, look up a course and its prerequisites and requirements, build a 4-year plan, and see which requirements and units remain (requirements 5, 7, 8, 10–12, 14, 22–24). We chose these because both interviewees checked requirements by hand and redid their plans when something changed. After the MVP review we moved saving from the browser to a SQL database.
+1. **Walking skeleton (M1).** One path through every layer: add a course to a quarter, warn about a missing prerequisite, check which requirements the plan covers, and save it in the browser's storage. These are requirements 5, 7, 8 and 23 today.
+2. **MVP (M2).** What a student needs first: record completed courses, look up a course and its prerequisites and requirements, build a 4-year plan, and see which requirements and units remain (requirements 5, 7, 8, 10–12, 14, 22–24). We chose these because both interviewees checked requirements by hand and redid their plans when something changed. From the MVP on, our C++ backend saves the plan in a SQLite database, since the professor asked for a SQL database instead of the browser's storage.
 3. **Final project.** Accounts, the CS emphases, failed courses and retakes, confirming finished quarters, AP and transfer credit, the University Core and unlisted courses, several "what if" plans, the prerequisite graph, and sharing a plan with an advisor. The table below lists the feedback that shaped this stage.
 
 Beyond the proposal, we added failed courses and retakes, confirming finished quarters, the University Core, and turning off a shared link. We dropped the CS minor when Henry left the group (see [the proposal doc](docs/proposal-and-interviews.md)).
@@ -128,7 +128,7 @@ Beyond the proposal, we added failed courses and retakes, confirming finished qu
 | Peer review: keep "what if" plans clearly separate | Several named plans, made, copied, renamed and switched from one plan menu (specs F183, F188) |
 | Peer review: progress was on one page and adding courses on another, so it was hard to see what still needed to change | One My Plan page: the summary on top, the 4-year plan, and the requirements panel beside it, where each missing course has a button that adds it to a quarter |
 | Peer review: how does the plan handle graduating early? | The summary says which quarter the plan finishes, and the quarters after it say "After graduation" (specs F172, F181) |
-| MVP: use a SQL database, not the browser's storage | The C++ backend saves everything in SQLite |
+| Walking skeleton: use a SQL database, not the browser's storage | From the MVP on, the C++ backend saves everything in SQLite |
 
 ## Design
 
