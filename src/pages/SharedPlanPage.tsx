@@ -5,7 +5,7 @@ import CourseStatusIcon from '@/components/plan/CourseStatusIcon';
 import { SharedGraduationStatus } from '@/components/plan/GraduationStatus';
 import { QuarterFrame, QuarterGrid, YearDetail, YearTitle } from '@/components/plan/PlanGrid';
 import RequirementStateIcon from '@/components/requirements/RequirementStateIcon';
-import { afterGraduation as afterGraduationIn, afterGraduationText } from '@/domain/graduation';
+import { afterGraduation as afterGraduationIn, afterGraduationText, requirementCounts } from '@/domain/graduation';
 import Logo from '@/components/layout/Logo';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { COURSE_STATUS_LABELS, CREDIT_KIND_LABELS, YEARS, calendarTerm, yearQuarters } from '@/domain/DegreePlan';
@@ -64,6 +64,7 @@ function SharedPlan({ plan, name, programId, startYear, lastSaved }: SharedPlanD
   const programs = usePrograms();
   const requirements = requirementsFor(useRequirements(), programs, programId);
   const progress = plan.requirementProgress(requirements);
+  const counts = requirementCounts(progress, programId);
   const emphasis = programs.find((p) => p.programId === programId)?.name;
   // Like the plan page, quarters after the plan meets everything to graduate say so.
   const afterGraduation = afterGraduationIn(plan, requirements, programId);
@@ -81,8 +82,7 @@ function SharedPlan({ plan, name, programId, startYear, lastSaved }: SharedPlanD
         <CardContent className="space-y-2">
           <SharedGraduationStatus plan={plan} requirements={requirements} startYear={startYear} emphasisId={programId} />
           <p className="text-sm">
-            {progress.filter((p) => p.state === 'completed').length} of {progress.length} requirements completed,{' '}
-            {progress.filter((p) => p.state === 'planned').length} more covered by the plan
+            {counts.completed} of {counts.total} requirements completed, {counts.covered} more covered by the plan
           </p>
         </CardContent>
       </Card>

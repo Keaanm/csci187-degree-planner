@@ -14,7 +14,8 @@ export default function EmphasisPicker() {
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor="emphasis-picker" className="text-sm font-medium">
+      {/* The group around it says "Emphasis", so the label is for screen readers. */}
+      <label htmlFor="emphasis-picker" className="sr-only">
         Emphasis
       </label>
       <NativeSelect
@@ -31,9 +32,6 @@ export default function EmphasisPicker() {
           </NativeSelectOption>
         ))}
       </NativeSelect>
-      {current === null && !update.isPending && (
-        <p className="text-sm text-muted-foreground">Choose your emphasis to see its requirements.</p>
-      )}
       {update.isError && (
         <p className="text-sm text-destructive" role="alert">
           Couldn't change the emphasis: {update.error.message}

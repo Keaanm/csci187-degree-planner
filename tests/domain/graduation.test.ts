@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { DegreePlan, UNITS_TO_GRADUATE, calendarTerm } from '@/domain/DegreePlan';
 import type { Credit } from '@/domain/DegreePlan';
 import { DegreeRequirement } from '@/domain/DegreeRequirement';
-import { graduationState } from '@/domain/graduation';
+import { graduationState, requirementCounts } from '@/domain/graduation';
 import { catalog } from '../helpers/catalog';
 
 const intro = new DegreeRequirement({ description: 'Intro', courses: ['CSCI 10', 'CSCI 60'], count: 2, programId: 1, requirementId: 1 });
@@ -70,5 +70,14 @@ describe('meeting everything to graduate', () => {
     expect(graduationState(enough(both), [intro, ethics], 1)).toBe('planned');
     const done = enough(both).setStatus(0, 'CSCI 10', 'completed').setStatus(1, 'CSCI 60', 'completed');
     expect(graduationState(done, [intro, ethics], null)).toBeNull();
+  });
+});
+
+describe('requirement counts', () => {
+  it('counts choosing an emphasis as one more requirement until one is chosen', () => {
+    const plan = DegreePlan.empty(catalog).addCourse(0, 'CSCI 10').setStatus(0, 'CSCI 10', 'completed').addCourse(1, 'CSCI 60');
+    const progress = plan.requirementProgress([intro, ethics]);
+    expect(requirementCounts(progress, null)).toEqual({ completed: 0, covered: 1, total: 3 });
+    expect(requirementCounts(progress, 2)).toEqual({ completed: 0, covered: 1, total: 2 });
   });
 });
