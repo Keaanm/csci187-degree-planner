@@ -1,8 +1,8 @@
 import { useId } from 'react';
 import { Link } from 'react-router';
 import { usePlan } from '@/state/PlanContext';
-import { NODE_HEIGHT, NODE_WIDTH, OR_RADIUS, prerequisiteGraph } from '@/domain/prerequisiteGraph';
-import type { GraphGroup, GraphNode } from '@/domain/prerequisiteGraph';
+import { NODE_HEIGHT, NODE_WIDTH, OR_RADIUS, prerequisiteGraph } from '@/components/courses/prerequisiteLayout';
+import type { GraphGroup, GraphNode } from '@/components/courses/prerequisiteLayout';
 import { useCatalog } from '@/api/queries';
 
 type Status = 'completed' | 'planned' | 'failed' | 'none';

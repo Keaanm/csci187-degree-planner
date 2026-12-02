@@ -1,8 +1,10 @@
 import type { Catalog } from '@/domain/Catalog';
+import { prerequisiteChain } from '@/domain/prerequisiteChain';
+import type { ChainEdge, ChainGroup } from '@/domain/prerequisiteChain';
 
-// A course's whole chain of prerequisites, laid out in rows: the course itself in the
-// bottom row (level 0), and each prerequisite one row above the highest course that
-// needs it, so every arrow points down and the courses to take first are at the top.
+// Lays out a course's chain of prerequisites (see domain/prerequisiteChain.ts) for
+// PrerequisiteGraph to draw: each level is a row, with the course itself in the bottom
+// row, so every arrow points down and the courses to take first are at the top.
 // An arrow that skips rows gets a narrow lane of its own in each row it passes, so it
 // never runs through a box.
 
@@ -53,28 +55,16 @@ export interface PrerequisiteGraph {
 
 type Item = { kind: 'node'; code: string } | { kind: 'lane'; edge: number };
 
-// Every course in the chain, with its prerequisite groups.
-type Chain = Map<string, string[][]>;
-
-// A prerequisite group, and where it meets its course: slot `slot` of `slots` along the top.
-interface Group {
-  target: string;
-  options: string[];
-  slot: number;
-  slots: number;
-}
-
-// One arrow, from an option to the group (by index) it belongs to.
-interface Edge {
-  from: string;
-  group: number;
+// One arrow, from an option to the group (by index) it belongs to. An option of an
+// either/or group is dashed.
+interface Edge extends ChainEdge {
   dashed: boolean;
 }
 
-// The graph before it has coordinates: each course's level, the groups and the arrows.
+// The chain with its arrows, before it has coordinates.
 interface Structure {
   level: Map<string, number>;
-  groups: Group[];
+  groups: ChainGroup[];
   edges: Edge[];
 }
 
@@ -85,59 +75,9 @@ interface Placement {
 }
 
 export function prerequisiteGraph(catalog: Catalog, code: string): PrerequisiteGraph {
-  const chain = chainOf(catalog, code);
-  const level = levelsOf(chain, code);
-  const groups = groupsOf(chain);
-  const structure = { level, groups, edges: edgesOf(groups, level) };
+  const { level, groups, edges } = prerequisiteChain(catalog, code);
+  const structure = { level, groups, edges: edges.map((e) => ({ ...e, dashed: groups[e.group].options.length > 1 })) };
   return withCoordinates(structure, placeRows(rowsOf(structure), structure));
-}
-
-// Every course in the chain, and the groups of each, skipping codes that aren't offered.
-function chainOf(catalog: Catalog, code: string): Chain {
-  const chain: Chain = new Map();
-  const visit = (c: string) => {
-    if (chain.has(c)) return;
-    const groups = (catalog.find(c)?.prerequisites ?? [])
-      .map((g) => g.filter((p) => catalog.find(p)))
-      .filter((g) => g.length > 0);
-    chain.set(c, groups);
-    for (const g of groups) for (const p of g) visit(p);
-  };
-  visit(code);
-  return chain;
-}
-
-// A prerequisite's level is one more than the highest level of the courses needing it.
-function levelsOf(chain: Chain, code: string): Map<string, number> {
-  const neededBy = new Map<string, string[]>();
-  for (const [c, groups] of chain) {
-    for (const p of groups.flat()) neededBy.set(p, [...(neededBy.get(p) ?? []), c]);
-  }
-  const level = new Map<string, number>([[code, 0]]);
-  const levelOf = (c: string, seen: Set<string>): number => {
-    const known = level.get(c);
-    if (known !== undefined) return known;
-    if (seen.has(c)) return 0; // a loop in the data, cut short
-    const next = new Set(seen).add(c);
-    const l = 1 + Math.max(...(neededBy.get(c) ?? []).map((n) => levelOf(n, next)));
-    level.set(c, l);
-    return l;
-  };
-  for (const c of chain.keys()) levelOf(c, new Set());
-  return level;
-}
-
-function groupsOf(chain: Chain): Group[] {
-  return [...chain].flatMap(([target, list]) => list.map((options, slot) => ({ target, options, slot, slots: list.length })));
-}
-
-// One edge per option. Arrows only point down, so a loop's edge is dropped.
-function edgesOf(groups: Group[], level: Map<string, number>): Edge[] {
-  return groups.flatMap((g, group) =>
-    g.options
-      .filter((o) => level.get(o)! > level.get(g.target)!)
-      .map((o) => ({ from: o, group, dashed: g.options.length > 1 })),
-  );
 }
 
 // Each row's items: its courses, and a lane for every edge passing through it.
@@ -219,7 +159,7 @@ function withCoordinates({ level, groups: groupList, edges: edgeList }: Structur
 }
 
 // Where a group meets its course, before the padding shift.
-function groupX({ target, slot, slots }: Group, nodeX: Map<string, number>): number {
+function groupX({ target, slot, slots }: ChainGroup, nodeX: Map<string, number>): number {
   return nodeX.get(target)! + (NODE_WIDTH * (slot + 1)) / (slots + 1);
 }
 
