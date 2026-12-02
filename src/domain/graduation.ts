@@ -34,12 +34,6 @@ export function afterGraduation(
   return (quarter) => graduated !== null && quarter > graduated;
 }
 
-// What a year's or quarter's heading says once it's after graduation, with its units if it
-// has any. `unitsText` is how the heading writes them, like "12/19 units".
-export function afterGraduationText(units: number, unitsText = `${units} units`): string {
-  return units > 0 ? `After graduation · ${unitsText}` : 'After graduation';
-}
-
 // How many of a plan's requirements are completed and covered, out of how many. The B.S.
 // needs an emphasis, so a plan without one (`emphasisId` null) has one more requirement,
 // not yet met: choosing it. Once chosen, its own requirements are in `progress` instead.

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { afterGraduation as afterGraduationIn, afterGraduationText } from '@/domain/graduation';
+import { afterGraduation as afterGraduationIn } from '@/domain/graduation';
 import QuarterCard from '@/components/plan/QuarterCard';
-import { QuarterGrid, YearDetail, YearTitle } from '@/components/plan/PlanGrid';
+import { AfterGraduationDetail, QuarterGrid, YearDetail, YearTitle } from '@/components/plan/PlanGrid';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { yearQuarters } from '@/domain/DegreePlan';
 import type { PrerequisiteWarning } from '@/domain/DegreePlan';
@@ -26,7 +26,7 @@ export default function YearRow({ year }: { year: number }) {
   const detail = (
     <YearDetail>
       {confirmed && 'Confirmed · '}
-      {quarters.every(afterGraduation) ? afterGraduationText(units) : `${units} units`}
+      {quarters.every(afterGraduation) ? <AfterGraduationDetail units={units} /> : `${units} units`}
     </YearDetail>
   );
 
