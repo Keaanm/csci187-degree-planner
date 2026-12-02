@@ -96,7 +96,7 @@ describe('courses that are not in the course list', () => {
     type('Units', '15');
     fireEvent.click(dialog().getByRole('button', { name: 'Add course' }));
     expect(dialog().getByText('CSCI 10 is in the course list, so search for it instead')).toBeTruthy();
-    expect(dialog().getByText('Year 1 Fall would have more than 18 units')).toBeTruthy();
+    expect(dialog().getByText("Year 1 Fall can\'t have more than 18 units")).toBeTruthy();
     expect(document.activeElement).toBe(dialog().getByLabelText('Course'));
     type('Course', 'Dance');
     type('Units', '2');

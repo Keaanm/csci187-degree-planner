@@ -8,7 +8,7 @@ import { yearQuarters } from '@/domain/DegreePlan';
 import type { PrerequisiteWarning } from '@/domain/DegreePlan';
 import { usePlan } from '@/state/PlanContext';
 import { usePlans } from '@/state/PlansContext';
-import { useConfirmedThrough, usePlanRequirements } from '@/api/queries';
+import { useConfirmedThrough, useMe, usePlanRequirements } from '@/api/queries';
 
 // One year of the plan. A year whose results are all confirmed can't change, so it starts
 // folded into one line, which opens on click.
@@ -21,7 +21,8 @@ export default function YearRow({ year }: { year: number }) {
   const units = quarters.reduce((sum, q) => sum + plan.unitsIn(q), 0);
   // Once the plan meets everything to graduate, the quarters after it say so.
   const afterGraduation = afterGraduationIn(plan, usePlanRequirements(), usePlans().openPlan.programId);
-  const name = <YearTitle id={`year-${year + 1}`} year={year} />;
+  const startYear = useMe()?.startYear ?? null;
+  const name = <YearTitle id={`year-${year + 1}`} year={year} startYear={startYear} />;
   const detail = (
     <YearDetail>
       {confirmed && 'Confirmed · '}

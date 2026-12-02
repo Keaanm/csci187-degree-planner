@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Pencil, TriangleAlert, X } from 'lucide-react';
+import { ChevronDown, Pencil, TriangleAlert, X } from 'lucide-react';
 import AddToPlan from '@/components/plan/AddToPlan';
+import MoveCourse from '@/components/plan/MoveCourse';
 import CourseStatusIcon from '@/components/plan/CourseStatusIcon';
 import UnlistedCourseDialog from '@/components/plan/UnlistedCourseDialog';
 import UnlistedCourseNote from '@/components/plan/UnlistedCourseNote';
@@ -26,18 +27,27 @@ import {
 } from '@/components/ui/dropdown-menu';
 import type { Course } from '@/domain/Course';
 import { COURSE_STATUS_LABELS, quarterLabel } from '@/domain/DegreePlan';
-import type { CourseStatus, PrerequisiteWarning } from '@/domain/DegreePlan';
+import type { CourseStatus, DegreePlan, PrerequisiteWarning } from '@/domain/DegreePlan';
 import { UnlistedCourse } from '@/domain/UnlistedCourse';
 import { usePlan } from '@/state/PlanContext';
 import { usePlanRequirements } from '@/api/queries';
 import { TOUCH_TARGET } from '@/lib/touchTarget';
 
+// A course removed from a quarter: the plan before and the plan after, so it can be undone
+// while the plan is still the one after.
+export interface Removal {
+  code: string;
+  before: DegreePlan;
+  after: DegreePlan;
+}
+
 // `locked` is for a confirmed quarter: its results change with "Change results" instead.
-export default function PlannedCourse({ course, quarter, warning, locked = false }: {
+export default function PlannedCourse({ course, quarter, warning, locked = false, onRemove }: {
   course: Course;
   quarter: number;
   warning?: PrerequisiteWarning;
   locked?: boolean;
+  onRemove: (removal: Removal) => void;
 }) {
   const { plan, changePlan } = usePlan();
   const status = plan.statusIn(quarter, course.code);
@@ -49,7 +59,9 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
   const unlisted = course instanceof UnlistedCourse ? course : null;
   const requirements = usePlanRequirements();
   const remove = () => {
-    changePlan(plan.removeCourse(quarter, course.code));
+    const after = plan.removeCourse(quarter, course.code);
+    onRemove({ code: course.code, before: plan, after });
+    changePlan(after);
     // The course (and its remove button) is gone, so focus moves to the quarter's "Add course"
     // instead of falling back to the top of the page, once React has removed it.
     const addLabel = `Add a course to ${quarterLabel(quarter)}`;
@@ -58,7 +70,6 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
 
   return (
     <li className="flex items-start gap-2 rounded-md border p-2 text-sm">
-      <StatusMenu course={course} quarter={quarter} locked={locked} />
       <div className="min-w-0 flex-1">
         {unlisted ? <span className="font-medium break-words">{unlisted.name}</span> : <CourseLink code={course.code} />}{' '}
         <span className="text-xs text-muted-foreground">{course.units}u</span>
@@ -69,6 +80,10 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
             {course.title}
           </div>
         )}
+        <div className="mt-1 flex flex-wrap items-center gap-1">
+          <StatusMenu course={course} quarter={quarter} locked={locked} />
+          {!locked && !retake && <MoveCourse code={course.code} quarter={quarter} />}
+        </div>
         {failed && (
           <div className="mt-1 flex items-center gap-1 text-xs text-destructive">
             {retake ? (
@@ -132,7 +147,7 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
   );
 }
 
-// The course's status icon, which opens a menu to change it.
+// The course's status as a small labeled button, like "Planned", which opens a menu to change it.
 function StatusMenu({ course, quarter, locked }: { course: Course; quarter: number; locked: boolean }) {
   const { plan, changePlan } = usePlan();
   const status = plan.statusIn(quarter, course.code);
@@ -141,7 +156,7 @@ function StatusMenu({ course, quarter, locked }: { course: Course; quarter: numb
     // Not modal, so the plan behind it doesn't jump while it's open.
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger
-        className={`${TOUCH_TARGET} mt-0.5 shrink-0 rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed`}
+        className={`${TOUCH_TARGET} flex h-6 shrink-0 items-center gap-1 rounded-md border px-1.5 text-xs outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:hover:bg-transparent`}
         aria-label={`${course.code} status: ${COURSE_STATUS_LABELS[status]}`}
         title={
           retake
@@ -152,7 +167,9 @@ function StatusMenu({ course, quarter, locked }: { course: Course; quarter: numb
         }
         disabled={!!retake || locked}
       >
-        <CourseStatusIcon status={status} className={status === 'planned' ? 'size-4 hover:text-foreground' : 'size-4'} />
+        <CourseStatusIcon status={status} className="size-3.5" />
+        {COURSE_STATUS_LABELS[status]}
+        {!retake && !locked && <ChevronDown className="size-3 text-muted-foreground" />}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         <DropdownMenuLabel>{course.code}</DropdownMenuLabel>

@@ -126,5 +126,38 @@ describe('course page', () => {
     await screen.findByRole('heading', { name: /CSCI 10/ });
     expect(screen.queryByText('Prerequisite chain')).toBeNull();
   });
+
+  it('adds a course to the plan from its page, and only offers it when it is not in the plan', async () => {
+    renderAt('/courses/CSCI 61');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to plan' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Year 2 Fall/ }));
+    expect(await screen.findByText('Planned in Year 2 Fall')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add to plan' })).toBeNull();
+  });
+
+  it('links to the course list from a code that is not a course', async () => {
+    renderAt('/courses/CSCI 999');
+    expect((await screen.findByRole('link', { name: 'Search all courses' })).getAttribute('href')).toBe('/courses');
+  });
+
+  it("offers a failed course's retake only in the quarters after it", async () => {
+    fakeBackend({ saved: { lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 61', quarter: 3, status: 'failed' }] } });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/courses/CSCI 61']}>
+          <Suspense fallback={<p>Loading…</p>}>
+            <PlansProvider student={ACCOUNT}>
+              <Routes>
+                <Route path="/courses/:code" element={<CoursePage />} />
+              </Routes>
+            </PlansProvider>
+          </Suspense>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to plan' }));
+    expect(screen.queryByRole('button', { name: /^Year 2 Fall/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Year 2 Winter/ })).toBeTruthy();
+  });
 });
 

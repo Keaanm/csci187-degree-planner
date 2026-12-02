@@ -16,7 +16,7 @@ export default function CoursesPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Course Lookup</h1>
+      <h1 className="text-2xl font-semibold">Courses</h1>
       <Input
         type="search"
         placeholder="Code, title or description"

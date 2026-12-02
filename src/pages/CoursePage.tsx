@@ -1,4 +1,7 @@
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
+import { Plus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import AddToPlan from '@/components/plan/AddToPlan';
 import BackLink from '@/components/layout/BackLink';
 import CourseLink from '@/components/courses/CourseLink';
 import StatusBadge from '@/components/plan/StatusBadge';
@@ -21,7 +24,13 @@ export default function CoursePage() {
       <div className="space-y-4">
         <BackLink />
         <h1 className="text-2xl font-semibold">Course not found</h1>
-        <p className="text-muted-foreground">No offered course has the code {code}. Search all courses instead.</p>
+        <p className="text-muted-foreground">
+          No offered course has the code {code}.{' '}
+          <Link to="/courses" className="underline underline-offset-4 hover:text-foreground">
+            Search all courses
+          </Link>{' '}
+          instead.
+        </p>
       </div>
     );
   }
@@ -72,6 +81,21 @@ function CourseHeading({ course }: { course: Course }) {
         ))}
         {credit && <StatusBadge status="completed">Completed with credit: {credit.description}</StatusBadge>}
       </div>
+      {/* Straight from looking it up, without going back to the plan to search again. A course
+          whose every attempt failed can be added again, as a retake. */}
+      {!plan.hasCourse(course.code) && (
+        <div className="mt-3">
+          <AddToPlan
+            code={course.code}
+            after={plan.attempts(course.code).at(-1)?.quarter}
+            trigger={
+              <Button variant="outline" size="sm">
+                <Plus /> Add to plan
+              </Button>
+            }
+          />
+        </div>
+      )}
     </div>
   );
 }

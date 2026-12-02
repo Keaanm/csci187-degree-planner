@@ -402,6 +402,20 @@ describe('another tab changing the session', () => {
     expect(screen.getByRole('heading', { name: 'My Plan' })).toBeTruthy();
   });
 
+  it("takes back Undo once another tab confirms the quarter, since it can't change now", async () => {
+    const backend = fakeBackend({ saved });
+    renderAppAt('/');
+    const year1 = within(await screen.findByRole('region', { name: 'Year 1' }));
+    fireEvent.click(await year1.findByRole('button', { name: 'Remove CSCI 10 from Year 1 Fall' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove course' }));
+    expect(await year1.findByRole('button', { name: 'Undo' })).toBeTruthy();
+    // Saved first, so the confirmed past the server sends back is this plan's, unchanged.
+    expect(await screen.findByText(/^Saved /, {}, { timeout: 3000 })).toBeTruthy();
+    backend.setConfirmedThrough(0);
+    comeBack();
+    await waitFor(() => expect(year1.queryByRole('button', { name: 'Undo' })).toBeNull());
+  });
+
   it('takes the confirmed past from the server when another tab confirms during an unsaved edit', async () => {
     const backend = fakeBackend({ saved, saveFailures: 1 });
     renderAppAt('/');

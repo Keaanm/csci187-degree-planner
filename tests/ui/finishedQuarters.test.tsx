@@ -36,7 +36,7 @@ function renderPlan(today: Date | undefined) {
 
 const year = (n: number) => screen.getByRole('region', { name: `Year ${n}` });
 const dialog = () => screen.getByRole('dialog');
-const choose = (course: string, result: 'Passed' | 'Failed') =>
+const choose = (course: string, result: 'Completed' | 'Failed') =>
   fireEvent.click(within(within(dialog()).getByRole('group', { name: course })).getByRole('radio', { name: result }));
 
 afterEach(() => {
@@ -77,7 +77,7 @@ describe('when quarters end', () => {
       act(() => {
         window.dispatchEvent(new Event('focus'));
       });
-      expect(await screen.findByText('Year 1 Fall has ended')).toBeTruthy();
+      expect(await screen.findByText('Year 1 Fall (Fall 2025) has ended')).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }
@@ -105,15 +105,15 @@ describe('confirming results', () => {
   it('asks for every course in the ended quarters, then copies them into every plan and locks them', async () => {
     const backend = fakeBackend({ saved, extraPlans: [{ name: 'Abroad', courses: [{ code: 'CHEM 11', quarter: 0, status: 'planned' }] }] });
     renderPlan(SUMMER_2026);
-    expect(await screen.findByText(/Year 1 Fall to Year 1 Spring have ended/)).toBeTruthy();
+    expect(await screen.findByText(/Year 1 Fall to Year 1 Spring \(Spring 2026\) have ended/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm results' }));
 
     // MATH 11 starts as passed, from the plan. CSCI 10 needs a choice first.
     expect(within(dialog()).getByText('No courses')).toBeTruthy();
-    expect((within(dialog()).getByRole('group', { name: 'MATH 11 in Year 1 Winter' }).querySelector('input:checked') as HTMLInputElement).parentElement?.textContent).toBe('Passed');
+    expect((within(dialog()).getByRole('group', { name: 'MATH 11 in Year 1 Winter' }).querySelector('input:checked') as HTMLInputElement).parentElement?.textContent).toBe('Completed');
     const confirm = within(dialog()).getByRole('button', { name: 'Confirm' }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
-    expect(within(dialog()).getByText('Choose Passed or Failed for CSCI 10.')).toBeTruthy();
+    expect(within(dialog()).getByText('Choose Completed or Failed for CSCI 10.')).toBeTruthy();
     expect(within(dialog()).queryByText(/CSCI 60/)).toBeNull();
 
     choose('CSCI 10 in Year 1 Fall', 'Failed');
@@ -157,7 +157,7 @@ describe('confirming results', () => {
     const puts = fakeBackend({ saved, confirmError: 'In "Abroad": CSCI 62 is in the plan more than once' });
     renderPlan(SUMMER_2026);
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm results' }));
-    choose('CSCI 10 in Year 1 Fall', 'Passed');
+    choose('CSCI 10 in Year 1 Fall', 'Completed');
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Confirm' }));
     expect(
       await within(dialog()).findByText('Couldn\'t confirm: In "Abroad": CSCI 62 is in the plan more than once'),
@@ -175,7 +175,7 @@ describe('confirming results', () => {
     const backend = fakeBackend({ saved, saveFailures: 1 });
     renderPlan(SUMMER_2026);
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm results' }));
-    choose('CSCI 10 in Year 1 Fall', 'Passed');
+    choose('CSCI 10 in Year 1 Fall', 'Completed');
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Confirm' }));
     expect(
       await within(dialog()).findByText("Your results couldn't be saved: The server returned 500"),
@@ -191,7 +191,7 @@ describe('confirming results', () => {
     fakeBackend({ saved, saveFailures: 1 });
     renderPlan(SUMMER_2026);
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm results' }));
-    choose('CSCI 10 in Year 1 Fall', 'Passed');
+    choose('CSCI 10 in Year 1 Fall', 'Completed');
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Confirm' }));
     await within(dialog()).findByText(/Your results couldn't be saved/);
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Confirm' }));
@@ -224,8 +224,8 @@ describe('confirming results', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm results' }));
     const first = within(within(dialog()).getByRole('group', { name: 'CSCI 10 in Year 1 Fall' }));
     expect((first.getByRole('radio', { name: 'Failed' }) as HTMLInputElement).checked).toBe(true);
-    expect((first.getByRole('radio', { name: 'Passed' }) as HTMLInputElement).disabled).toBe(true);
-    expect(within(dialog()).getByText('Choose Passed or Failed for CSCI 10.')).toBeTruthy();
+    expect((first.getByRole('radio', { name: 'Completed' }) as HTMLInputElement).disabled).toBe(true);
+    expect(within(dialog()).getByText('Choose Completed or Failed for CSCI 10.')).toBeTruthy();
   });
 
   it('only asks about new quarters, and "Change results" fixes a confirmed one', async () => {
@@ -235,7 +235,7 @@ describe('confirming results', () => {
     });
     renderPlan(new Date(2026, 3, 1));
     // Year 1 Winter has ended too, and it has no courses.
-    expect(await screen.findByText(/Year 1 Winter has ended/)).toBeTruthy();
+    expect(await screen.findByText(/Year 1 Winter \(Winter 2026\) has ended/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm results' }));
     expect(within(dialog()).queryByRole('region', { name: 'Year 1 Fall' })).toBeNull();
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Confirm' }));
@@ -287,7 +287,7 @@ describe('confirming results', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Unlock past quarters' }));
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Unlock' }));
     // The quarters ask to be confirmed again, and Year 1 Fall takes courses again.
-    expect(await screen.findByText(/Year 1 Fall to Year 1 Spring have ended/)).toBeTruthy();
+    expect(await screen.findByText(/Year 1 Fall to Year 1 Spring \(Spring 2026\) have ended/)).toBeTruthy();
     expect(screen.queryByText(/Results confirmed through/)).toBeNull();
     expect(await within(year(1)).findByRole('button', { name: 'Add a course to Year 1 Fall' })).toBeTruthy();
   });
@@ -300,7 +300,7 @@ describe('confirming results', () => {
     renderPlan(SUMMER_2026);
     // The fold is a button inside the year's heading, so the heading is still a heading.
     const toggle = within(await screen.findByRole('heading', { level: 2, name: /^Year 1/ })).getByRole('button', {
-      name: 'Year 1 Confirmed · 5 units',
+      name: 'Year 1 2025–26 Confirmed · 5 units',
     });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(within(year(1)).getByText('Confirmed · 5 units')).toBeTruthy();

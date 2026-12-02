@@ -75,7 +75,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 **Adding a course**
 
 - **F34.** A code that isn't in the course list can't be added as a listed course; the plan shows "<code> is not an offered course" (for example "CSCI 999 is not an offered course"). The app only offers courses in the list, so this is checked by a coded test. A class we don't list is added as an unlisted course instead (F44b). (requirement 5)
-- **F35.** The search when adding a course shows every offered course except those in the plan with an attempt that isn't failed and those a credit stands in for (F147). A course whose every attempt in the plan failed is shown (F104). (requirements 5, 16)
+- **F35.** The search when adding a course shows every offered course. One in the plan with an attempt that isn't failed, or that a credit stands in for (F147), is greyed out, can't be picked, and says where it is ("In Year 1 Fall") or "Have credit". A course whose every attempt in the plan failed can be picked (F104). (requirements 5, 16)
 - **F35b.** The search groups its courses under "Major and other courses" and "University Core (a few of the classes)". A course a major or emphasis requirement lists, like MATH 11, is in the first group even if it also meets a Core area. (requirements 5, 21)
 - **F35c.** Below the search results, outside the scrolling list and always in view, is "Course not in the list? Add it yourself". Once something is typed, it says "Add “PHIL 26” as a course that isn’t listed" and fills in that name (F44b). (requirements 5, 21)
 - **F36.** A user cannot add a course that is already in the plan ("CSCI 10 is already in the plan"), unless it is retaken after failing it (F102). (requirement 5)
@@ -94,7 +94,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F44c.** An unlisted course's name is 1 to 100 characters, surrounding spaces ignored, with no tabs or line breaks. (requirement 21)
 - **F44d.** An unlisted course can't have a listed course's code as its name, in any case ("CSCI 10 is in the course list, so search for it instead"). (requirement 21)
 - **F44d2.** Unlisted course names match ignoring case, so "phil 26" can't be added while "PHIL 26" is in the plan ("phil 26 is already in your plan as PHIL 26"), and a retake uses the same name. (requirements 16, 21)
-- **F44e.** An unlisted course's units are a whole number from 1 to 18, and they count toward its quarter's 18 units ("Year 1 Fall would have more than 18 units"). (requirements 5, 21)
+- **F44e.** An unlisted course's units are a whole number from 1 to 18, and they count toward its quarter's 18 units ("Year 1 Fall can't have more than 18 units"). (requirements 5, 21)
 - **F44f.** An unlisted course with a problem isn't added; each problem shows with its field. (requirement 21)
 - **F44g.** An unlisted course shows in its quarter, on the plan page and the shared page, with its name, its units and "Counts toward Core: Ethics", or "Not in the course list" when it meets no requirement. (requirements 5, 21, 32)
 - **F44h.** An unlisted course has a status, is retaken, removed, saved, confirmed and copied into other plans like any course (F95, F102, F49, F53, F120b, F188). (requirements 6, 14, 15, 16, 17, 21, 28)
@@ -114,6 +114,13 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F50.** Removing a completed or failed course asks first ("Remove CSCI 10 from Year 1 Fall?", "It's marked completed. Removing it clears that too.", with "Keep it" and "Remove course"). (requirements 6, 14, 15)
 - **F51.** Removing a course from the plan also removes its status. (requirement 6)
 - **F52.** After a course is removed, focus moves to that quarter's "Add a course to <quarter>" button (for example "Add a course to Year 1 Fall"). (requirement 6)
+- **F52b.** After a course is removed, its quarter says "Removed CSCI 10." with "Undo", which puts the course back with its status. It goes away once the plan changes in any other way, or once the quarter is confirmed. After "Undo", focus moves to the quarter's "Add course". (requirement 6)
+
+**Moving a course**
+
+- **F52c.** Each course in a quarter that isn't confirmed has "Move", which lists the other quarters that aren't confirmed, each with its units; choosing one moves the course there, keeping its status. (requirements 5, 6)
+- **F52d.** A move that would put the quarter over 18 units, or put a retake before its failed attempt, is refused with the same message as adding (F37, F105), and the course stays where it was. (requirements 5, 16)
+- **F52e.** A failed course that was retaken has no "Move"; its retake can be moved instead. (requirement 16)
 
 **Saving**
 
@@ -155,7 +162,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 
 **Course lookup**
 
-- **F78.** Course lookup lists all 51 offered courses. (requirement 10)
+- **F78.** The Courses page lists all 70 offered courses. (requirement 10)
 - **F79.** As the student types, course lookup shows only courses whose code, title or description contains the search text, ignoring case and surrounding spaces. (requirement 10)
 - **F80.** Going back to course lookup from a course page ("All courses") shows the same search and results. (requirement 10)
 - **F81.** Each course in the list shows whether it is planned, completed (including through credit, F150), or failed with no other attempt. (requirements 10, 14, 15)
@@ -166,6 +173,8 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F83.** Each course's page shows its title, units and description. (requirement 11)
 - **F84.** The course page lists every quarter the course is in the plan with its status (for example "Failed in Year 1 Fall" and "Completed in Year 1 Spring"). (requirements 11, 16)
 - **F85.** When credit stands in for the course, its page says "Completed with credit:" and the credit's description (F150). (requirements 11, 20)
+- **F85b.** A course's page has "Add to plan", which adds it to a quarter the student picks, like F166, unless it's already in the plan or a credit stands in for it. For a course whose every attempt failed, it offers only the quarters after the last one (F102). (requirements 5, 11, 16)
+- **F85c.** An address for a code that isn't a course says "Course not found", with a "Search all courses" link to the Courses page. (requirement 10)
 - **F86.** The course page lists its prerequisites, with either/or groups joined by "or". (requirement 11)
 - **F87.** The course page lists the degree requirements it counts toward. (requirement 12)
 - **F88.** The course page lists the courses it is a prerequisite for. (requirement 13)
@@ -185,6 +194,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 **Course status**
 
 - **F95.** Each course in the plan has a status: planned, completed or failed. (requirements 14, 15)
+- **F95b.** Each course shows its status as a button with its icon and name ("Planned", "Completed" or "Failed"), which opens the choices (F96). (requirements 14, 15)
 - **F96.** A student can set a course in the plan to planned, completed or failed, except where F109 and F124b say it can't change. (requirements 14, 15)
 - **F97.** Only courses in the plan have a status. (requirements 14, 15)
 - **F98.** A failed course doesn't count toward requirements. (requirement 15)
@@ -213,12 +223,13 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 
 **Confirming results**
 
-- **F114.** Once a quarter has ended and isn't confirmed, the plan says so (for example "Year 1 Fall to Year 1 Spring have ended") and offers "Confirm results". (requirement 17)
-- **F115.** "Confirm results" opens a list of every course in those quarters of the open plan, each with Passed and Failed. (requirement 17)
+- **F114.** Once a quarter has ended and isn't confirmed, the plan says so, with the last one's term (for example "Year 1 Fall to Year 1 Spring (Spring 2026) have ended"), and offers "Confirm results". (requirement 17)
+- **F114b.** Each quarter's card names its term and year ("Fall 2025"), and each year its school year ("2025–26"), counting from the fall the student started; the shared page does too. (requirements 1, 25)
+- **F115.** "Confirm results" opens a list of every course in those quarters of the open plan, each with Completed and Failed. (requirement 17)
 - **F116.** A course already marked completed or failed starts with that choice. (requirement 17)
 - **F117.** A quarter with no courses says "No courses". (requirement 17)
 - **F118.** An attempt that was retaken later stays Failed. (requirements 16, 17)
-- **F119.** Results can't be confirmed until every course in the list is marked Passed or Failed. (requirement 17)
+- **F119.** Results can't be confirmed until every course in the list is marked Completed or Failed. (requirement 17)
 - **F120.** Confirming saves the results to the open plan. (requirement 17)
 - **F120b.** Confirming then copies those quarters into every one of the student's other plans. (requirement 17)
 - **F121.** The other plans keep their later quarters. (requirement 17)
@@ -300,7 +311,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F168.** (Removed: covered by F172.)
 - **F169.** The summary shows units completed (completed courses and AP and transfer credit), units planned, and how many are still to go, out of the 175 units needed to graduate. (requirement 24)
 - **F170.** (Removed: covered by F114.)
-- **F171.** When a plan has no courses and no AP and transfer credit, the summary says "Start by adding the courses you've already taken, and any AP or transfer credit." (requirements 5, 19)
+- **F171.** When a plan has no courses and no AP and transfer credit, the summary says "Start by adding the courses you've already taken, and any AP or transfer credit:" with three steps: pick an emphasis, add each course to its quarter ("Add course") and credit ("Add credit"), and set each course taken to Completed or Failed with its "Planned" button. (requirements 5, 9, 14, 19)
 
 **When the plan finishes**
 
@@ -325,6 +336,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 **Opening a plan**
 
 - **F183.** The student can open any of their plans from a list of all their plans by name. (requirements 27, 29)
+- **F183b.** Beside the plan's name, "New plan" and "Share" ("Sharing" while the plan has a link) open the same dialogs as the plan menu's "New plan…" and "Share…". (requirements 27, 28, 32)
 - **F184.** (Removed: covered by F188, F197, F198 and F207.)
 - **F185.** An opened plan shows its own courses, requirements and save status. (requirement 29)
 - **F186.** Every edit saves to the plan it was made in. (requirements 8, 29)
@@ -404,8 +416,8 @@ Each of these names the requirements it serves and how it is checked: an automat
 - **N26.** A student can add a course listed under a requirement in 2 clicks or less: the course's "Add <code> to the plan" button, then the quarter. (requirements 5, 23; checked in the usability tests, task 6)
 - **N27.** A student can mark a course completed or failed in 2 clicks or less: the course's status button, then "Completed" or "Failed". (requirements 14, 15; checked in the usability tests, task 2)
 - **N28.** A student can retake a failed course in 2 clicks or less: "Retake", then the quarter. (requirement 16; checked in the usability tests, task 7)
-- **N29.** A student can copy a plan in 4 clicks or less, plus typing its name: the plan's name, "New plan…", "A copy of “<name>”", then "Make plan". (requirement 28; checked in the usability tests, task 8)
-- **N30.** A student can turn on a plan's link and copy it in 4 clicks or less: the plan's name, "Share…", "Turn on link", then "Copy link". (requirement 32; checked in the usability tests, task 10)
+- **N29.** A student can copy a plan in 3 clicks or less, plus typing its name: "New plan", "A copy of “<name>”", then "Make plan". (requirement 28; checked in the usability tests, task 8)
+- **N30.** A student can turn on a plan's link and copy it in 3 clicks or less: "Share", "Turn on link", then "Copy link". (requirement 32; checked in the usability tests, task 10)
 
 ### Reliability
 

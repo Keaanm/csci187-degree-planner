@@ -52,6 +52,16 @@ describe('sharing a plan', () => {
     expect((await planMenuItem('Share…')).textContent?.trim()).toBe('Share…');
   });
 
+  it('opens from the Share button beside the plan name too, which says when the plan is shared', async () => {
+    fakeBackend();
+    renderAt('/');
+    fireEvent.click(await screen.findByRole('button', { name: 'Share' }));
+    fireEvent.click(dialog().getByRole('button', { name: 'Turn on link' }));
+    await dialog().findByRole('textbox', { name: 'Share link' });
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(await screen.findByRole('button', { name: 'Sharing' })).toBeTruthy();
+  });
+
   it('shows the same link again for a plan that is already shared', async () => {
     fakeBackend();
     renderAt('/');

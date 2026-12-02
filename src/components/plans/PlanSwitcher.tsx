@@ -22,12 +22,14 @@ import { usePlans } from '@/state/PlansContext';
 type OpenDialog = 'new' | 'rename' | 'delete' | 'share' | null;
 
 // The open plan's name, as a menu: it lists the student's plans to switch between, and
-// makes, renames, shares and deletes plans, each in its own dialog.
+// makes, renames, shares and deletes plans, each in its own dialog. "New plan" and "Share"
+// are buttons beside it too.
 // Opening another plan waits until the open plan's changes are saved, so none are lost.
 export default function PlanSwitcher() {
   const { plans, openPlan: current, planId, selectPlan, opening } = usePlans();
   const { saved } = usePlan();
   const [dialog, setDialog] = useState<OpenDialog>(null);
+  const shareLabel = current.shared ? 'Sharing' : 'Share';
   // The dialog picked from the menu, opened when the menu has closed.
   const chosen = useRef<OpenDialog>(null);
   // A plan to open as soon as the open plan's changes are saved. It never needs clearing
@@ -97,6 +99,14 @@ export default function PlanSwitcher() {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {/* The two things students look for most, in view as well as in the menu. On a phone
+          they're icons, with the same names for screen readers. */}
+      <Button variant="outline" size="sm" onClick={() => setDialog('new')} disabled={opening} aria-label="New plan">
+        <Plus /> <span className="hidden sm:inline">New plan</span>
+      </Button>
+      <Button variant="outline" size="sm" onClick={() => setDialog('share')} disabled={opening} aria-label={shareLabel}>
+        <Link2 /> <span className="hidden sm:inline">{shareLabel}</span>
+      </Button>
       {opening && (
         <span className="text-sm text-muted-foreground" role="status">
           Opening…

@@ -1,16 +1,21 @@
 import type { ReactNode } from 'react';
 import { cn } from 'cn';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { TERMS } from '@/domain/DegreePlan';
+import { TERMS, calendarTerm, schoolYear } from '@/domain/DegreePlan';
 
 // Read-only pieces of the 4-year grid, shared by the plan page and a shared plan, so the
 // two look the same.
 
-// A year's name in its heading, labeling its section by `id`.
-export function YearTitle({ id, year }: { id: string; year: number }) {
+// A year's name in its heading, labeling its section by `id`, with its school year (like
+// 2025–26) once the start year is known.
+export function YearTitle({ id, year, startYear }: { id: string; year: number; startYear: number | null }) {
   return (
-    <span id={id} className="text-lg font-semibold">
-      Year {year + 1}
+    <span className="text-lg font-semibold">
+      {/* Only "Year 1" names the section, so screen readers hear it as before. */}
+      <span id={id}>Year {year + 1}</span>{' '}
+      {startYear !== null && (
+        <span className="ml-2 text-sm font-normal text-muted-foreground">{schoolYear(startYear, year)}</span>
+      )}
     </span>
   );
 }
@@ -24,10 +29,12 @@ export function QuarterGrid({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">{children}</div>;
 }
 
-// A quarter's card: its term and `detail` (like its units) at the top, then `children`.
-// A quarter after the plan meets everything to graduate is muted.
-export function QuarterFrame({ quarter, detail, afterGraduation, className, children }: {
+// A quarter's card: its term (like "Fall 2025", once the start year is known) and `detail`
+// (like its units) at the top, then `children`. A quarter after the plan meets everything
+// to graduate is muted.
+export function QuarterFrame({ quarter, startYear, detail, afterGraduation, className, children }: {
   quarter: number;
+  startYear: number | null;
   detail: ReactNode;
   afterGraduation: boolean;
   className: string;
@@ -36,7 +43,9 @@ export function QuarterFrame({ quarter, detail, afterGraduation, className, chil
   return (
     <Card className={cn(className, 'py-3', afterGraduation && 'border-dashed bg-muted/40 shadow-none')}>
       <CardHeader className="flex items-baseline justify-between px-3">
-        <CardTitle className="text-sm">{TERMS[quarter % TERMS.length]}</CardTitle>
+        <CardTitle className="text-sm">
+          {startYear === null ? TERMS[quarter % TERMS.length] : calendarTerm(startYear, quarter)}
+        </CardTitle>
         <CardDescription className="text-xs">{detail}</CardDescription>
       </CardHeader>
       {children}
