@@ -2,11 +2,11 @@
 
 CSCI 187 Group 6: Darren Hu, Keaan Mirchandani, William Tran-Nguyen
 
-We ran two usability tests of the finished app, each with two of us interviewing one SCU student. Everyone interviewed at least once, and nobody led more than one test. Each test took about 25 minutes, on one of our laptops running the app.
+We ran two usability tests of the finished app, each with one SCU student. With three of us, Keaan ran test 1 alone and two of us ran test 2, so everyone interviewed once and nobody led more than one test. Each test took about 25 minutes, on one of our laptops running the app.
 
 | Test | Primary interviewer (leads) | Secondary interviewer (notes, asks what the primary misses) | Participant (name, year, major) |
 | --- | --- | --- | --- |
-| 1 | Keaan Mirchandani | Darren Hu | Rahul Datta, third year, Computer Science |
+| 1 | Keaan Mirchandani | None | Rahul Datta, third year, Computer Science |
 | 2 | William Tran-Nguyen | Darren Hu | |
 
 Both participants were Computer Science students in their second year or later, since the app covers the CS major, so they had real courses to enter and quarters that had ended.
@@ -19,7 +19,7 @@ _(Then one line per part of the UX framework from class, each with an example fr
 
 ## How we ran each test
 
-1. Asked for consent to take notes. We didn't record. The participant and both interviewers signed a printed copy of the consent section, and a photo of it is below.
+1. Asked for consent to take notes. We didn't record. The participant and the interviewers signed a printed copy of the consent section, and a photo of it is below.
 2. Asked the warm-up questions about how they plan their courses today, before showing the app.
 3. Gave one task at a time, read aloud as written, and asked the participant to think aloud. We didn't explain the app, point at the screen, or say whether they were right. If they asked us something, we answered "What would you try?"
 4. Asked the follow-up questions.
@@ -61,17 +61,16 @@ Each participant started from the sign-up page on a fresh account, as themselves
 
 ### Consent
 
-By signing, the participant agrees to take part and to our notes being used for this course project. Print this section, have all three people sign it, and add a photo of the signed page here.
+By signing, the participant agrees to take part and to our notes being used for this course project. Print this section, have the participant and interviewer sign it, and add a photo of the signed page here.
 
 | Role | Name | Signature | Date |
 | --- | --- | --- | --- |
 | Participant | Rahul Datta | | |
-| Primary interviewer | Keaan Mirchandani | | |
-| Secondary interviewer | Darren Hu | | |
+| Interviewer | Keaan Mirchandani | | |
 
 _(Photo of the signed page.)_
 
-### Individual notes: primary interviewer
+### Interviewer notes
 
 Keaan's notes, taken as the participant thought aloud. Quotes are lightly cleaned up from a voice transcript. We didn't time each task.
 
@@ -125,10 +124,6 @@ Keaan's notes, taken as the participant thought aloud. Quotes are lightly cleane
 - Suggestions: search in the credit dialog, and more classes in the course list.
 - Compared with today: "Excel spreadsheets are very manual, and I have to calculate things in my head. This is the system doing everything, and it is very readable and nice. I like this much more."
 - He's graduating in three years, so year 4 stays empty. That was fine, since nothing in the requirements or units stopped him.
-
-### Individual notes: secondary interviewer
-
-_(The secondary interviewer's own notes, kept separate.)_
 
 ### Processed notes
 
