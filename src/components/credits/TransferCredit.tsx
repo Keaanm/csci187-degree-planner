@@ -118,7 +118,7 @@ function CreditRow({ credit, toward, onEdit, onRemove }: {
   onRemove: () => void;
 }) {
   return (
-    <li className="flex items-start gap-2 rounded-md border p-2 text-sm">
+    <li className="flex items-start gap-2 rounded-md border p-2 text-sm pointer-coarse:gap-5">
       <div className="min-w-0 flex-1">
         <span className="font-medium">{credit.description}</span>{' '}
         <span className="text-xs text-muted-foreground">

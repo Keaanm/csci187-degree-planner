@@ -69,7 +69,7 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
   };
 
   return (
-    <li className="flex items-start gap-2 rounded-md border p-2 text-sm">
+    <li className="flex items-start gap-2 rounded-md border p-2 text-sm pointer-coarse:gap-5">
       <div className="min-w-0 flex-1">
         {unlisted ? <span className="font-medium break-words">{unlisted.name}</span> : <CourseLink code={course.code} />}{' '}
         <span className="text-xs text-muted-foreground">{course.units}u</span>
