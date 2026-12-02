@@ -41,7 +41,7 @@ const DEFAULT_CREDIT_UNITS = 4;
 
 // The open plan's requirements that credit can count toward by id: the University Core's.
 function useCoreRequirements() {
-  return usePlanRequirements().filter((r) => r.takesCredit && r.requirementId !== null);
+  return usePlanRequirements().filter((r) => r.isCreditTarget);
 }
 
 // AP and transfer credit ("other credit" in the API): units earned outside the student's

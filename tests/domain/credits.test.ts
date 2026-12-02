@@ -51,6 +51,13 @@ describe('a Core area that lists classes', () => {
     expect(new DegreeRequirement({ description: 'Mathematics', courses: [], programKind: 'major' }).takesCredit).toBe(false);
   });
 
+  it('can be picked for credit only when it takes credit and has an id', () => {
+    expect(ethicsWithClasses.isCreditTarget).toBe(true);
+    expect(ethics.isCreditTarget).toBe(true);
+    expect(math.isCreditTarget).toBe(false);
+    expect(new DegreeRequirement({ description: 'Core: Ethics', courses: [], programKind: 'core' }).isCreditTarget).toBe(false);
+  });
+
   it('falls back to "no courses means Core" without a programKind', () => {
     expect(ethics.takesCredit).toBe(true);
     expect(math.takesCredit).toBe(false);

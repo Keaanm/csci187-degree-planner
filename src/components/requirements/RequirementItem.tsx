@@ -24,7 +24,7 @@ export default function RequirementItem({ progress }: { progress: RequirementPro
   const [adding, setAdding] = useState<'course' | 'credit' | null>(null);
   // Some Core requirements, like the Pathway, list no classes at all.
   const listsNone = requirement.courses.length === 0;
-  const canAddMore = state === 'missing' && requirement.requirementId !== null && requirement.takesCredit;
+  const canAddMore = state === 'missing' && requirement.isCreditTarget;
   const meetsWith = [...unlisted.map((c) => c.name), ...credits.map((c) => c.description)];
 
   return (
