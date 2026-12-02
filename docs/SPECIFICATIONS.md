@@ -306,6 +306,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 **Summary**
 
 - **F169.** The summary shows units completed (completed courses and AP and transfer credit), units planned, and how many are still to go, out of the 175 units needed to graduate. (requirement 24)
+- **F169b.** When a plan has more than 175 units, the units bar grows to fit them all, marks where 175 is, and the summary says how many units over 175 the plan is ("10 over 175"). (requirement 24)
 - **F171.** When a plan has no courses and no AP and transfer credit, the summary says "Start by adding the courses you've already taken, and any AP or transfer credit:" with three steps: pick an emphasis, add each course to its quarter ("Add course") and credit ("Add credit"), and set each course taken to Completed or Failed with its "Planned" button. (requirements 5, 9, 14, 19)
 
 **When the plan finishes**
