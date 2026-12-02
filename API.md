@@ -428,12 +428,12 @@ session             (token PK, student_id FK, expires_at)                       
 course              (course_id PK, code UNIQUE, title, units, description)
 course_prerequisite (course_id FK, prerequisite_id FK, prereq_group)                   -- requires; PK (all three)
 program             (program_id PK, name, kind)
-degree_requirement  (requirement_id PK, description, count, program_id FK, units)
+degree_requirement  (requirement_id PK, description, count, program_id FK, units)               -- belongs to (program_id)
 course_requirement  (course_id FK, requirement_id FK, position)                       -- satisfies; PK (course_id, requirement_id)
-degree_plan         (plan_id PK, student_id FK, last_saved, name, program_id FK, share_token UNIQUE) -- owns
+degree_plan         (plan_id PK, student_id FK, last_saved, name, program_id FK, share_token UNIQUE) -- owns; follows (program_id)
 plan_course         (plan_id FK, course_id FK, quarter, status, position)             -- contains; PK (plan_id, course_id, quarter)
-plan_unlisted_course (plan_id FK, name, units, requirement_id, quarter, status, position) -- PK (plan_id, name, quarter)
-plan_credit         (credit_id PK, plan_id FK, kind, description, units, requirement_id, position, course_id FK) -- includes
+plan_unlisted_course (plan_id FK, name, units, requirement_id, quarter, status, position) -- includes; counts toward (requirement_id); PK (plan_id, name, quarter)
+plan_credit         (credit_id PK, plan_id FK, kind, description, units, requirement_id, position, course_id FK) -- includes; counts toward (requirement_id); stands in for (course_id)
 ```
 
 Schema changes must keep existing students and plans: add columns with `ALTER TABLE ... ADD COLUMN`, or copy into a new table and rename it. Don't drop a table that holds student data.

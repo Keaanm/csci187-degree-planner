@@ -7,14 +7,17 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - Each specification is one thing a student or a test can check.
 - The server checks the plan and credit rules again (F41–F44, F44j, F126, F154), so a save sent without the app is refused for the same reasons.
 - For developers, the server's routes are documented in [API.md](../API.md).
+- Numbers that are skipped belong to specifications we removed; the rest keep their numbers so tests and docs that cite them still match.
 
 ## Terms used below
 
 - *Quarter*: one of a plan's 12 quarters, Fall, Winter and Spring of Years 1–4.
 - *Status*: planned, completed or failed (F95).
+- *Met*: a requirement the student's completed courses and credit already satisfy. The requirements list labels it "Completed".
 - *Covered by the plan*: met once the courses whose status is planned are counted, but not yet by completed courses and AP and transfer credit alone.
+- *Credit*: AP, transfer or study abroad credit, units earned outside the student's SCU quarters (F137). The API and the diagrams call it other credit.
 - *Unlisted course*: a course the student adds to a quarter that isn't in the course list, like most University Core classes (F44b).
-- *Offered course*: one of the 70 courses in the preloaded course list. Degree requirements come from a preloaded list too.
+- *Listed course*: one of the 70 courses in the preloaded course list. The app's error messages call it an offered course. Degree requirements come from a preloaded list too.
 
 ## Functional specifications
 
@@ -38,6 +41,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F10.** A password under 8 characters shows "Use at least 8 characters". (requirement 1)
 - **F11.** A sign-up with no start quarter shows "Choose the quarter you started at SCU". (requirement 1)
 - **F12.** Logging in only checks that both the email and password are filled in. (requirement 2)
+- **F12b.** A login with no password shows "Enter your password". (requirement 2)
 - **F13.** In every form, focus moves to the first field with a problem. (requirements 1, 2, 19, 27, 30)
 - **F14.** When the server refuses a sign-up or login, its message is shown. It is one of these: (1) "Enter a valid email address", (2) "Password must be at least 8 characters", (3) "Password must be at most 256 characters", (4) "An account with that email already exists", (5) "Wrong email or password". (requirements 1, 2)
 - **F15.** A wrong email and a wrong password get the same message, "Wrong email or password", so the app doesn't reveal which emails have accounts. (requirements 2, 4)
@@ -66,23 +70,22 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F29.** A login lasts 30 days. (requirement 2)
 - **F30.** If the login ends while the app is open (it expired, or the student logged out in another tab), the next time the app reaches the server (a save, opening a page, or the window coming back into focus) it opens the login page, which says "You were logged out because your session ended. Log in again to keep planning. Changes made after your last save weren't kept." (requirements 2, 4)
 - **F32.** When the window comes back into focus after another tab logged out or logged in as someone else, this tab opens the login page, so it never shows another student's plans under this one's name. (requirement 4)
-- **F33.** In that case, edits that hadn't saved yet are lost. (requirement 8)
 
 ### Building a plan
 
 **Adding a course**
 
 - **F34.** A code that isn't in the course list can't be added as a listed course; the plan shows "<code> is not an offered course" (for example "CSCI 999 is not an offered course"). The app only offers courses in the list, so this is checked by a coded test. A class we don't list is added as an unlisted course instead (F44b). (requirement 5)
-- **F35.** The search when adding a course shows every offered course. One in the plan with an attempt that isn't failed, or that a credit stands in for (F147), is greyed out, can't be picked, and says where it is ("In Year 1 Fall") or "Have credit". A course whose every attempt in the plan failed can be picked (F104). (requirements 5, 16)
+- **F35.** The search when adding a course shows every listed course. One in the plan with an attempt that isn't failed, or that a credit stands in for (F147), is greyed out, can't be picked, and says where it is ("In Year 1 Fall") or "Have credit". A course whose every attempt in the plan failed can be picked (F104). (requirements 5, 16)
 - **F35b.** The search groups its courses under "Major and other courses" and "University Core (a few of the classes)". A course a major or emphasis requirement lists, like MATH 11, is in the first group even if it also meets a Core area. (requirements 5, 21)
 - **F35c.** Below the search results, outside the scrolling list and always in view, is "Course not in the list? Add it yourself". Once something is typed, it says "Add “PHIL 26” as a course that isn’t listed" and fills in that name (F44b). (requirements 5, 21)
 - **F36.** A user cannot add a course that is already in the plan ("CSCI 10 is already in the plan"), unless it is retaken after failing it (F102). (requirement 5)
 - **F37.** A user cannot add a course that would put a quarter over 25 units; the plan shows "Year 1 Fall can't have more than 25 units". (requirement 5)
 - **F38.** A quarter with exactly 25 units is allowed. (requirement 5)
-- **F38b.** Each quarter shows its units out of SCU's usual 19 ("12/19 units"). Over 19 is an overload, which a student can get approved, so it's allowed and the quarter says "23/19 units (overload)". The quarter choices when adding or moving a course, and the shared page, mark an overload too ("(overload)", or "23/19 units, overload" inside a choice's unit count). (requirements 5, 32)
+- **F38b.** Each quarter shows its units out of SCU's usual 19 ("12/19 units"). Over 19 is an overload, which a student can get approved, so it's allowed and the quarter says "23/19 units (overload)". The quarter choices when adding, moving or retaking a course say "23/19 (overload)", the "Quarter" choice for an unlisted course says "23/19 units, overload", and the shared page says "23 units (overload)". (requirements 5, 32)
 - **F39.** The 25-unit error stays with that quarter until the plan changes. (requirement 5)
 - **F40.** When a course added from a requirement's course list (F166) would put the chosen quarter over 25 units, "Year 1 Fall can't have more than 25 units" shows with the quarter choices until the student closes them. (requirement 5)
-- **F41.** A save with a course that isn't offered is refused, even if sent without the app. (requirement 5)
+- **F41.** A save with a course that isn't in the course list is refused, even if sent without the app. (requirement 5)
 - **F42.** A save with a course listed twice in a quarter is refused. (requirement 5)
 - **F43.** A save with a course listed again after an attempt that wasn't failed is refused. (requirements 5, 16)
 - **F44.** A save with a quarter over 25 units is refused. (requirement 5)
@@ -97,7 +100,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F44f.** An unlisted course with a problem isn't added; each problem shows with its field. (requirement 21)
 - **F44g.** An unlisted course shows in its quarter, on the plan page and the shared page, with its name, its units and "Counts toward Core: Ethics", or "Not in the course list" when it meets no requirement. (requirements 5, 21, 32)
 - **F44h.** An unlisted course has a status, is retaken, removed, saved, confirmed and copied into other plans like any course (F95, F102, F49, F53, F120b, F188). (requirements 6, 14, 15, 16, 17, 21, 28)
-- **F44i.** An unlisted course's edit button changes its name, units and Core requirement, keeping its place and status, including a failed one that was retaken later. It has none in a confirmed quarter. (requirements 18, 21)
+- **F44i.** An unlisted course's edit button changes its name, units and Core requirement, keeping its place and status, including a failed one that was retaken later. It has none in a confirmed quarter. (requirement 38)
 - **F44j.** A save with an unlisted course that breaks F44c, F44d, F44d2 or F44e, names a requirement that isn't a University Core one, or changes a confirmed quarter's unlisted course other than its result, is refused. (requirements 17, 21)
 
 **Prerequisites**
@@ -111,15 +114,15 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 
 - **F49.** Removing a course whose status is planned removes it without asking. (requirement 6)
 - **F50.** Removing a completed or failed course asks first ("Remove CSCI 10 from Year 1 Fall?", "It's marked completed. Removing it clears that too.", with "Keep it" and "Remove course"). (requirements 6, 14, 15)
-- **F51.** Removing a course from the plan also removes its status. (requirement 6)
 - **F52.** After a course is removed, focus moves to that quarter's "Add a course to <quarter>" button (for example "Add a course to Year 1 Fall"). (requirement 6)
-- **F52b.** After a course is removed, its quarter says "Removed CSCI 10." with "Undo", which puts the course back with its status. It goes away once the plan changes in any other way, or once the quarter is confirmed. After "Undo", focus moves to the quarter's "Add course". (requirement 6)
+- **F52b.** After a course is removed, its quarter says "Removed CSCI 10." with "Undo", which puts the course back with its status. It goes away once the plan changes in any other way, or once the quarter is confirmed. After "Undo", focus moves to the quarter's "Add course". (requirements 6, 35)
 
 **Moving a course**
 
-- **F52c.** Each course in a quarter that isn't confirmed has "Move", which lists the other quarters that aren't confirmed, each with its units; choosing one moves the course there, keeping its status. (requirements 5, 6)
-- **F52d.** A move that would put the quarter over 25 units, or put a retake before its failed attempt, is refused with the same message as adding (F37, F105), and the course stays where it was. (requirements 5, 16)
-- **F52e.** A failed course that was retaken has no "Move"; its retake can be moved instead. (requirement 16)
+- **F52c.** Each course in a quarter that isn't confirmed has "Move", which lists the other quarters that aren't confirmed, each with its units; choosing one moves the course there, keeping its status. (requirement 34)
+- **F52d.** A move that would put the quarter over 25 units, or put a retake before its failed attempt, is refused with the same message as adding (F37, F105), and the course stays where it was. (requirements 16, 34)
+- **F52e.** A failed course that was retaken has no "Move"; its retake can be moved instead. (requirements 16, 34)
+- **F52f.** When no other quarter is open, "Move" says "There's no other open quarter to move it to." (requirement 34)
 
 **Saving**
 
@@ -140,7 +143,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 
 - **F66.** When the student comes back, the saved plan is loaded, including which courses are completed. (requirement 8)
 - **F67.** If nothing is saved yet, the student starts with an empty plan. (requirement 8)
-- **F68.** Saved courses the server would now refuse (no longer offered, over 25 units in a quarter, listed again after an attempt that wasn't failed (F43), or a course a credit stands in for) are skipped when loading, so the plan can still save. (requirement 8)
+- **F68.** Saved courses the server would now refuse (no longer in the course list, over 25 units in a quarter, listed again after an attempt that wasn't failed (F43), or a course a credit stands in for) are skipped when loading, so the plan can still save. (requirement 8)
 
 **Emphasis**
 
@@ -159,7 +162,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 
 **Course lookup**
 
-- **F78.** The Courses page lists all 70 offered courses. (requirement 10)
+- **F78.** The Courses page lists all 70 listed courses. (requirement 10)
 - **F79.** As the student types, course lookup shows only courses whose code, title or description contains the search text, ignoring case and surrounding spaces. A code also matches without its space, so "csci161" finds CSCI 161; adding a course searches the same way. (requirement 10)
 - **F80.** Going back to course lookup from a course page ("All courses") shows the same search and results. (requirement 10)
 - **F81.** Each course in the list shows whether it is planned, completed (including through credit, F150), or failed with no other attempt. (requirements 10, 14, 15)
@@ -202,7 +205,6 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 **Retakes**
 
 - **F102.** A failed course can be retaken in any quarter that is after the one it was failed in and isn't confirmed (F125). (requirement 16)
-- **F102b.** A failed course shows "Failed". (requirement 15)
 - **F103.** A course failed in the last quarter can't be retaken; "Retake" says "There's no quarter left to add it to." (requirement 16)
 - **F104.** A course whose every attempt failed can be added again, both from the course search and from a requirement's course list (F166). (requirements 5, 16)
 - **F105.** A user cannot retake a course in the quarter it was failed or an earlier one; the plan shows "Retake CSCI 10 after Year 1 Fall, when it was failed". The app only offers later quarters (F102), so this is checked by a coded test. (requirement 16)
@@ -216,11 +218,11 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 
 - **F111.** A quarter ends on Dec 15 (Fall), Mar 25 (Winter) or Jun 15 (Spring) of its school year, counting from the fall the student started. (requirement 17)
 - **F112.** A quarter counts as ended from its end date (F111) on, using the date in California. (requirement 17)
-- **F113.** A quarter that ends while the page is open is noticed when the window comes back into focus. (requirement 17)
+- **F113.** A quarter that ends while the page is open is noticed when the window comes back into focus, or within an hour. (requirement 17)
 
 **Confirming results**
 
-- **F114.** Once a quarter has ended and isn't confirmed, and the open plan has courses in the quarters waiting to be confirmed, the plan says so, with the last one's term (for example "Year 1 Fall to Year 1 Spring (Spring 2026) have ended"), and offers "Confirm results". (requirement 17)
+- **F114.** Once a quarter has ended and isn't confirmed, and the open plan has courses in the quarters waiting to be confirmed, the plan says so, with the last one's term ("Year 1 Spring (Spring 2026) has ended" for one quarter, "Year 1 Fall to Year 1 Spring (Spring 2026) have ended" for several), and offers "Confirm results". (requirement 17)
 - **F114b.** Each quarter's card names its term and year ("Fall 2025"), and each year its school year ("2025–26"), counting from the fall the student started; the shared page does too. (requirements 1, 25)
 - **F115.** "Confirm results" opens a list of every course in those quarters of the open plan, each with Completed and Failed. (requirement 17)
 - **F116.** A course already marked completed or failed starts with that choice. (requirement 17)
@@ -242,7 +244,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F126.** A save that changes which courses are in a confirmed quarter, or leaves one planned, is refused, even if sent without the app. (requirement 17)
 - **F127.** Quarters confirmed in another tab lock in this one too when the window comes back into focus. (requirement 17)
 - **F128.** If another tab confirms quarters while this one has unsaved edits, the edits to later quarters are kept, and the confirmed quarters show what was confirmed. (requirements 8, 17)
-- **F129.** A year whose quarters are all confirmed shows as one line, "Year 1 Confirmed · 27 units", until the student opens it. (requirement 17)
+- **F129.** A year whose quarters are all confirmed shows as one line, "Year 1 2025–26 Confirmed · 27 units", until the student opens it. (requirement 17)
 - **F130.** A new plan started empty (F188) still gets the confirmed quarters' courses and results; its later quarters are empty. (requirements 17, 27)
 
 **Changing results**
@@ -257,16 +259,17 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 
 **AP and transfer credit**
 
-- **F137.** A plan can hold AP and transfer credit (called "other credit" in the API): units earned outside the student's SCU quarters. A new credit is one of three kinds: (1) AP, (2) transfer, (3) study abroad. A credit saved earlier as a Core class or an elective keeps that kind; a class taken at SCU is an unlisted course in its quarter now (F44b). (requirement 19)
+- **F137.** A plan can hold AP and transfer credit: units earned outside the student's SCU quarters. A new credit is one of three kinds: (1) AP, (2) transfer, (3) study abroad. A credit saved earlier as a Core class or an elective keeps that kind; a class taken at SCU is an unlisted course in its quarter now (F44b). (requirement 19)
 - **F138.** Each credit shows its description, kind, units and what it counts as: "Counts as MATH 11", "Counts as MATH 11 and toward Core: Ethics", "Counts toward Core: Ethics", or "Doesn't count toward a requirement". (requirements 19, 20, 21)
 - **F139.** "AP and transfer credit" shows the total units of all credit. (requirement 19)
+- **F139b.** With more than 4 credits, the list shows the first 4 and "Show all 6 credits (2 more)" (with the plan's counts), which shows the rest and then says "Show fewer". (requirement 19)
 - **F140.** "Add credit" asks for the kind, a description, units, "Counts as course" (optional: the course it stands in for, "Like MATH 11 for AP Calculus AB. It then meets that course's prerequisites and requirements.") and "Counts toward a Core requirement" ("None" or one of the University Core's requirements; "None" is for credit that only counts toward units, like an elective). It says community college classes, even ones taken in high school, are transfer credit. (requirements 19, 20, 21)
 - **F140b.** "Counts as course" and "Counts toward a Core requirement" are lists that can be searched, like adding a course. The courses are grouped like the course search (F35b). (requirements 19, 20, 21)
 - **F141.** A credit's description is 1 to 100 characters, surrounding spaces ignored, with no tabs or line breaks. (requirement 19)
 - **F142.** A credit's units are a whole number from 1 to 60. (requirement 19)
 - **F143.** A credit with a problem isn't added; each problem shows with its field. (requirement 19)
-- **F143b.** A credit's edit button opens "Add credit"'s fields (F140) with its values; saving keeps its place. A credit being edited doesn't count against itself for F146 or F148. (requirements 19, 20)
-- **F144.** Removing a credit asks first ("Remove “PHIL 6”?", with "Keep it" and "Remove credit"). (requirement 19)
+- **F143b.** A credit's edit button opens "Add credit"'s fields (F140) with its values; saving keeps its place. A credit being edited doesn't count against itself for F146 or F148. (requirements 20, 36)
+- **F144.** Removing a credit asks first ("Remove “PHIL 6”?", with "Keep it" and "Remove credit"). (requirement 37)
 - **F145.** A user cannot make a credit stand in for a course that's in the plan ("MATH 11 is already in your plan. Remove it from the plan first."). (requirement 20)
 - **F146.** A user cannot make a credit stand in for a course another credit stands in for ("Another credit already counts as MATH 11"). (requirement 20)
 - **F147.** A user cannot add a course to the plan that a credit stands in for ("You already have credit for MATH 11"). (requirement 20)
@@ -284,6 +287,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F155b.** Most Core areas list a few SCU classes that meet them, shown as "Add this course:" or "Add one of these courses:". One of them in the plan, planned or completed, meets the area like any course, and counts in its quarter's units and toward 175. No class is listed under two Core areas. (requirements 21, 22)
 - **F155c.** A Core requirement that isn't met has a "+" with "Add a course that isn’t listed…" and "Add AP or transfer credit…". (requirement 21)
 - **F155d.** "Add a course that isn’t listed…" opens F44b's fields with that requirement chosen, and a "Quarter" choice of the quarters that aren't confirmed, starting with the first that can take 4 more units without an overload (F38b). (requirements 5, 21)
+- **F155d2.** When every quarter is confirmed, the "Quarter" choice says "Every quarter is confirmed" once the student tries to add the course, and nothing is added. (requirement 21)
 - **F155e.** An unlisted course that names a Core requirement meets it like one of its courses: covered while planned, met once completed, and not when failed. (requirements 21, 22, 23)
 - **F156.** "Add AP or transfer credit…" opens "Add credit" with that requirement already chosen under "Counts toward a Core requirement" (F140), and "Transfer" as its kind. (requirement 21)
 - **F157.** "Core: Pathway" needs 4 courses or credits that add up to at least 16 units. (requirement 21)
@@ -294,15 +298,16 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 
 **Requirements**
 
-- **F159.** Each requirement shows whether it is completed, covered by the plan, or not covered. (requirements 22, 23)
-- **F160.** The plan says how many requirements are completed and how many more its planned courses cover. (requirements 22, 23)
+- **F159.** Each requirement shows whether it is met ("Completed"), covered by the plan ("Covered by your plan") or not covered ("Not covered"). (requirements 22, 23)
+- **F160.** The plan says how many requirements are met and how many more its planned courses cover ("3 of 26 requirements completed, 5 more covered by your plan"). (requirements 22, 23)
 - **F161.** Requirements are grouped into the major, the emphasis and the University Core. (requirement 22)
-- **F162.** Each group shows how many of its requirements are completed. (requirement 22)
+- **F162.** Each group shows how many of its requirements are met ("3/5"). (requirement 22)
 - **F163.** A student can hide or show each group's requirements; the University Core's are hidden when the plan opens. (requirement 22)
 - **F164.** Inside a group, requirement names drop the group's prefix ("Electives (two courses)" under "Software emphasis"). (requirement 22)
 - **F165.** A requirement that isn't covered lists the courses that would meet it. (requirement 23)
 - **F166.** A student can add a course listed under a requirement straight to a quarter they choose. (requirements 5, 23)
-- **F167.** Some requirements need every listed course. Others need a set number of them (for example, 2 of 5 electives). (requirements 22, 23)
+- **F167.** Some requirements need every course they list. Others need a set number of them (for example, 2 of 5 electives). (requirements 22, 23)
+- **F167b.** A course counts toward every requirement of the plan that lists it, for example MATH 11 meets both Mathematics and Core: Mathematics. (requirements 12, 22, 23)
 
 **Summary**
 
@@ -325,7 +330,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F180.** Once the completed courses and AP and transfer credit alone meet all three, the summary says "You've met everything to graduate." instead of F179's message. (requirement 26)
 - **F181.** Once the plan meets everything to graduate, each quarter after it finishes shows "After graduation". (requirements 25, 26)
 - **F181b.** Courses can still be added to quarters after graduation. (requirement 5)
-- **F182.** A year whose quarters are all after graduation shows "After graduation", with the year's units if it has any (for example "Year 4 After graduation · 10 units"). (requirements 25, 26)
+- **F182.** A year whose quarters are all after graduation shows "After graduation", with the year's units if it has any (for example "Year 4 2028–29 After graduation · 10 units"). (requirements 25, 26)
 
 ### Trying other plans
 
@@ -381,8 +386,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 **The shared page**
 
 - **F213.** Opening a shared link needs no login, whether or not someone is logged in. (requirement 32)
-- **F214.** The shared page shows the plan as last saved: its name, emphasis, the quarter the student started, when it was last saved, when it finishes and whether it meets everything to graduate (F176–F178), every quarter's courses with their status, AP and transfer credit, and each requirement's state. (requirement 32)
-- **F215.** Each requirement on the shared page shows the same states as F159. (requirement 32)
+- **F214.** The shared page shows the plan as last saved: its name, emphasis, the quarter the student started, when it was last saved, when it finishes and whether it meets everything to graduate (F176–F178), every quarter's courses with their status, AP and transfer credit, and each requirement's state ("Completed", "Covered by the plan" or "Not covered"). (requirement 32)
 - **F216.** Nothing on the shared page can change the plan. (requirement 32)
 - **F217.** The shared page never shows the student's email. (requirements 4, 32)
 
@@ -394,7 +398,11 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 
 ## Non-functional specifications
 
-Each of these names the requirements it serves and how it is checked: an automated test, by name, or a task in the [usability tests](usability-tests.md).
+Each of these names the requirements it serves and how it is checked: an automated test, by name, a task in the [usability tests](usability-tests.md), or a timed check (N31).
+
+### Speed
+
+- **N31.** The plan page shows a student's plan, with its 4 years and requirements, within 2 seconds of choosing "Log in", on a laptop running the app locally with `npm run dev`. (requirements 2, 8; checked by timing 6 logins as the demo student (`npm run demo`) on a MacBook: 0.82 to 0.87 seconds)
 
 ### Usability
 
@@ -402,7 +410,7 @@ Each of these names the requirements it serves and how it is checked: an automat
 - **N2.** Closing the tab with unsaved changes asks first, so edits are never lost without a warning (F58). (requirement 8; tested in tests/ui/saving.test.tsx: "asks before closing the tab while there are unsaved changes")
 - **N3.** Deleting a plan asks first, and "Keep it" deletes nothing (F198). (requirement 31; tested in tests/ui/planSwitcher.test.tsx: "asks before deleting, then opens the oldest plan left")
 - **N4.** Removing a completed or failed course asks first, and "Keep it" keeps it (F50). (requirements 6, 14, 15; tested in tests/ui/planPage.test.tsx: "asks before removing a %s course, since its result goes too")
-- **N5.** Removing a credit asks first, and "Keep it" keeps it (F144). (requirement 19; tested in tests/ui/creditsPage.test.tsx: "adds a credit for a Core area, counts it, saves it, and removes it")
+- **N5.** Removing a credit asks first, and "Keep it" keeps it (F144). (requirement 37; tested in tests/ui/creditsPage.test.tsx: "adds a credit for a Core area, counts it, saves it, and removes it")
 - **N6.** Turning off a shared link asks first, and the link can be kept on (F218). (requirement 33; tested in tests/ui/sharing.test.tsx: "asks before turning the link off, and can keep it on")
 - **N7.** Unlocking past quarters asks first, and "Keep them locked" changes nothing (F134). (requirement 18; tested in tests/ui/finishedQuarters.test.tsx: "unlocks past quarters after asking, so a missed course can be added, then confirmed again")
 - **N8.** Logging out while changes are saving asks first (F24). (requirement 3; tested in tests/ui/accounts.test.tsx: "asks before logging out while changes are saving, then logs out once they save")
