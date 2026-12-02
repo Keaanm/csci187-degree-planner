@@ -7,7 +7,7 @@ import { QuarterFrame } from '@/components/plan/PlanGrid';
 import { Button } from '@/components/ui/button';
 import { CardContent } from '@/components/ui/card';
 import { afterGraduationText } from '@/domain/graduation';
-import { UNIT_LIMIT, quarterLabel } from '@/domain/DegreePlan';
+import { USUAL_UNITS_PER_QUARTER, quarterLabel } from '@/domain/DegreePlan';
 import type { DegreePlan, PrerequisiteWarning } from '@/domain/DegreePlan';
 import { usePlan } from '@/state/PlanContext';
 import { useConfirmedThrough, useMe } from '@/api/queries';
@@ -53,8 +53,8 @@ export default function QuarterCard({ quarter, warnings, afterGraduation = false
   const units = plan.unitsIn(quarter);
   // Over SCU's usual limit is an overload: allowed, since students can get one approved, but
   // flagged so it isn't a surprise.
-  const overload = units > UNIT_LIMIT;
-  const unitsText = `${units}/${UNIT_LIMIT} units${overload ? ' (overload)' : ''}`;
+  const overload = units > USUAL_UNITS_PER_QUARTER;
+  const unitsText = `${units}/${USUAL_UNITS_PER_QUARTER} units${overload ? ' (overload)' : ''}`;
   const detail = (
     <>
       {locked && 'Confirmed · '}

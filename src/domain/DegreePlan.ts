@@ -7,8 +7,9 @@ export const YEARS = 4;
 export const TERMS = ['Fall', 'Winter', 'Spring'] as const;
 export const QUARTER_COUNT = YEARS * TERMS.length;
 // SCU's usual limit for a quarter. Going over it is an overload, which needs approval.
-export const UNIT_LIMIT = 19;
-// The most units a quarter can have, even with an overload approved.
+export const USUAL_UNITS_PER_QUARTER = 19;
+// The most units a quarter can have, even with an overload approved. The server has the same
+// limits (kMaxUnitsPerQuarter and kMaxCourseUnits in server/src/PlanRules.h).
 export const MAX_UNITS_PER_QUARTER = 25;
 // SCU's B.S. needs 175 units in all, counting courses outside the requirements too.
 export const UNITS_TO_GRADUATE = 175;
@@ -502,10 +503,21 @@ export class DegreePlan {
   // The first of `quarters` with room for `units` more without an overload, or the first of
   // them if none has.
   firstWithRoom(quarters: readonly number[], units: number): number | undefined {
-    return quarters.find((q) => this.unitsIn(q) + units <= UNIT_LIMIT) ?? quarters[0];
+    return quarters.find((q) => this.unitsIn(q) + units <= USUAL_UNITS_PER_QUARTER) ?? quarters[0];
   }
 
   // Every course in the quarter, failed ones too: a failed course was still taken that quarter.
+  // Over SCU's usual units: allowed, since a student can get an overload approved.
+  isOverloaded(quarter: number): boolean {
+    return this.unitsIn(quarter) > USUAL_UNITS_PER_QUARTER;
+  }
+
+  // Whether any quarter from `first` to `last` has a course in it.
+  hasCoursesBetween(first: number, last: number): boolean {
+    for (let q = first; q <= last; q++) if (this.coursesIn(q).length > 0) return true;
+    return false;
+  }
+
   unitsIn(quarter: number): number {
     return this.coursesIn(quarter).reduce((sum, c) => sum + c.units, 0);
   }

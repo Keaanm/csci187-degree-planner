@@ -194,6 +194,10 @@ describe('AP and transfer credit', () => {
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Core: Ethics']);
     fireEvent.click(screen.getByRole('option', { name: 'Core: Ethics' }));
     expect(dialog().getByLabelText('Counts toward a Core requirement').textContent).toBe('Core: Ethics');
+    // Courses search like "Add course", so a code typed without its space is found.
+    openList('Counts as course');
+    fireEvent.change(screen.getByPlaceholderText('Search courses…'), { target: { value: 'csci161' } });
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['CSCI 161: Theory of Automata and Languages']);
   });
 
   it('counts AP credit as the course it replaces, toward requirements and prerequisites, and saves which course', async () => {

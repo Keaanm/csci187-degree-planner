@@ -132,11 +132,13 @@ function Quarter({ plan, quarter, startYear, afterGraduation }: {
   // Every requirement, so an unlisted course names its Core requirement whatever the emphasis.
   const requirements = useRequirements();
   const units = plan.unitsIn(quarter);
+  // Says so when it's an overload, like the plan page, so an advisor sees it too.
+  const unitsText = `${units} units${plan.isOverloaded(quarter) ? ' (overload)' : ''}`;
   return (
     <QuarterFrame
       quarter={quarter}
       startYear={startYear}
-      detail={afterGraduation ? afterGraduationText(units) : `${units} units`}
+      detail={afterGraduation ? afterGraduationText(units, unitsText) : unitsText}
       afterGraduation={afterGraduation}
       className="gap-2"
     >

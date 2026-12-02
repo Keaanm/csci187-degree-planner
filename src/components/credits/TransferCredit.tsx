@@ -27,10 +27,9 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { CREDIT_KIND_LABELS, MAX_CREDITS, MAX_CREDIT_UNITS, MIN_CREDIT_UNITS, NEW_CREDIT_KINDS } from '@/domain/DegreePlan';
 import type { Credit, CreditKind } from '@/domain/DegreePlan';
-import type { Course } from '@/domain/Course';
-import { coreOnlyCourses } from '@/domain/DegreeRequirement';
+import { courseGroups } from '@/domain/DegreeRequirement';
 import { usePlan } from '@/state/PlanContext';
-import { useCourses, usePlanRequirements } from '@/api/queries';
+import { useCatalog, usePlanRequirements } from '@/api/queries';
 import { TOUCH_TARGET } from '@/lib/touchTarget';
 import { useFocusFirstInvalid } from '@/hooks/useFocusFirstInvalid';
 
@@ -194,8 +193,8 @@ export function CreditDialog({ requirementId = null, editing, onClose }: {
 }) {
   const { plan, changePlan } = usePlan();
   const core = useCoreRequirements();
-  const courses = useCourses();
-  const coreOnly = coreOnlyCourses(usePlanRequirements());
+  const catalog = useCatalog();
+  const requirements = usePlanRequirements();
   const old = editing === undefined ? undefined : plan.credits[editing];
   const [kind, setKind] = useState<CreditKind>(old?.kind ?? (requirementId === null ? 'ap' : 'transfer'));
   const [description, setDescription] = useState(old?.description ?? '');
@@ -264,7 +263,13 @@ export function CreditDialog({ requirementId = null, editing, onClose }: {
               onChange={setCourseCode}
               none="No course"
               placeholder="Search courses…"
-              groups={courseGroups(courses, coreOnly)}
+              groups={(search) =>
+                // catalog.search, so this finds what "Add course" does, like "csci161".
+                courseGroups(catalog.search(search), requirements).map(({ heading, courses }) => ({
+                  heading,
+                  options: courses.map((c) => ({ value: c.code, label: `${c.code}: ${c.title}` })),
+                }))
+              }
             />
           </Field>
           <Field
@@ -276,10 +281,12 @@ export function CreditDialog({ requirementId = null, editing, onClose }: {
               onChange={setToward}
               none="None"
               placeholder="Search Core requirements…"
-              groups={[
+              groups={(search) => [
                 {
                   heading: 'University Core',
-                  options: core.map((r) => ({ value: String(r.requirementId), label: r.description })),
+                  options: core
+                    .filter((r) => r.description.toLowerCase().includes(search.toLowerCase()))
+                    .map((r) => ({ value: String(r.requirementId), label: r.description })),
                 },
               ]}
             />
@@ -299,14 +306,4 @@ export function CreditDialog({ requirementId = null, editing, onClose }: {
       </DialogContent>
     </Dialog>
   );
-}
-
-// The courses a credit can count as, grouped like the "Add course" picker: the major's (and
-// anything else), then the University Core classes we list.
-function courseGroups(courses: readonly Course[], coreOnly: ReadonlySet<string>) {
-  const option = (c: Course) => ({ value: c.code, label: `${c.code}: ${c.title}` });
-  return [
-    { heading: 'Major and other courses', options: courses.filter((c) => !coreOnly.has(c.code)).map(option) },
-    { heading: 'University Core (a few of the classes)', options: courses.filter((c) => coreOnly.has(c.code)).map(option) },
-  ];
 }

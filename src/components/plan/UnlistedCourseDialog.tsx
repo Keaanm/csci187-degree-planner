@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { MAX_COURSE_UNITS, MIN_COURSE_UNITS, UNIT_LIMIT, QUARTER_COUNT, UNITS_TO_GRADUATE, quarterLabel } from '@/domain/DegreePlan';
+import { MAX_COURSE_UNITS, MIN_COURSE_UNITS, USUAL_UNITS_PER_QUARTER, QUARTER_COUNT, UNITS_TO_GRADUATE, quarterLabel } from '@/domain/DegreePlan';
 import { UnlistedCourse } from '@/domain/UnlistedCourse';
 import { usePlan } from '@/state/PlanContext';
 import { useConfirmedThrough, usePlanRequirements } from '@/api/queries';
@@ -100,7 +100,7 @@ export default function UnlistedCourseDialog({ quarter, editing, name = '', requ
               <NativeSelect value={fields.quarter} onChange={(e) => change('quarter')(e.target.value)}>
                 {open.map((q) => (
                   <NativeSelectOption key={q} value={String(q)}>
-                    {quarterLabel(q)} ({plan.unitsIn(q)}/{UNIT_LIMIT} units)
+                    {quarterLabel(q)} ({plan.unitsIn(q)}/{USUAL_UNITS_PER_QUARTER} units)
                   </NativeSelectOption>
                 ))}
               </NativeSelect>

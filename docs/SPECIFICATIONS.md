@@ -81,7 +81,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F36.** A user cannot add a course that is already in the plan ("CSCI 10 is already in the plan"), unless it is retaken after failing it (F102). (requirement 5)
 - **F37.** A user cannot add a course that would put a quarter over 25 units; the plan shows "Year 1 Fall can't have more than 25 units". (requirement 5)
 - **F38.** A quarter with exactly 25 units is allowed. (requirement 5)
-- **F38b.** Each quarter shows its units out of SCU's usual 19 ("12/19 units"). Over 19 is an overload, which a student can get approved, so it's allowed and the quarter says "23/19 units (overload)". (requirement 5)
+- **F38b.** Each quarter shows its units out of SCU's usual 19 ("12/19 units"). Over 19 is an overload, which a student can get approved, so it's allowed and the quarter says "23/19 units (overload)". The quarter choices when adding or moving a course, and the shared page, say "(overload)" too. (requirements 5, 32)
 - **F39.** The 25-unit error stays with that quarter until the plan changes. (requirement 5)
 - **F40.** When a course added from a requirement's course list (F166) would put the chosen quarter over 25 units, "Year 1 Fall can't have more than 25 units" shows with the quarter choices until the student closes them. (requirement 5)
 - **F41.** A save with a course that isn't offered is refused, even if sent without the app. (requirement 5)
@@ -225,7 +225,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 
 **Confirming results**
 
-- **F114.** Once a quarter has ended and isn't confirmed, and the quarters waiting to be confirmed have courses, the plan says so, with the last one's term (for example "Year 1 Fall to Year 1 Spring (Spring 2026) have ended"), and offers "Confirm results". (requirement 17)
+- **F114.** Once a quarter has ended and isn't confirmed, and the open plan has courses in the quarters waiting to be confirmed, the plan says so, with the last one's term (for example "Year 1 Fall to Year 1 Spring (Spring 2026) have ended"), and offers "Confirm results". (requirement 17)
 - **F114b.** Each quarter's card names its term and year ("Fall 2025"), and each year its school year ("2025–26"), counting from the fall the student started; the shared page does too. (requirements 1, 25)
 - **F115.** "Confirm results" opens a list of every course in those quarters of the open plan, each with Completed and Failed. (requirement 17)
 - **F116.** A course already marked completed or failed starts with that choice. (requirement 17)

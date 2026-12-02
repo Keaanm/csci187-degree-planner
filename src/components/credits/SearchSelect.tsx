@@ -9,14 +9,20 @@ export interface SearchOption {
   label: string;
 }
 
+export interface SearchGroup {
+  heading: string;
+  options: SearchOption[];
+}
+
 // A choice from a long list that can be searched, like the "Add course" picker, instead of
-// scrolled. Options are in groups under headings; `none` is the empty choice, listed first.
+// scrolled. `groups(search)` gives the options matching what's typed, in groups under
+// headings, so each list searches its own way; `none` is the empty choice, listed first.
 // Field passes `id` and the aria props, which go on the button that opens it.
 export default function SearchSelect({ value, onChange, none, groups, placeholder, id, ...aria }: {
   value: string;
   onChange: (value: string) => void;
   none: string;
-  groups: { heading: string; options: SearchOption[] }[];
+  groups: (search: string) => SearchGroup[];
   placeholder: string;
   id?: string;
   'aria-describedby'?: string;
@@ -24,11 +30,9 @@ export default function SearchSelect({ value, onChange, none, groups, placeholde
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const chosen = groups.flatMap((g) => g.options).find((o) => o.value === value);
-  const term = search.trim().toLowerCase();
-  const found = groups
-    .map((g) => ({ ...g, options: g.options.filter((o) => o.label.toLowerCase().includes(term)) }))
-    .filter((g) => g.options.length > 0);
+  const chosen = groups('').flatMap((g) => g.options).find((o) => o.value === value);
+  const term = search.trim();
+  const found = groups(term).filter((g) => g.options.length > 0);
 
   function changeOpen(next: boolean) {
     setOpen(next);

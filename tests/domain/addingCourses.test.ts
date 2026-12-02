@@ -39,6 +39,17 @@ describe('DegreePlan.addCourse and removeCourse', () => {
       .addCourse(0, 'MATH 12')
       .addUnlistedCourse(0, { name: 'Overload', units: 7, requirementId: null });
     expect(plan.unitsIn(0)).toBe(MAX_UNITS_PER_QUARTER);
+    expect(plan.isOverloaded(0)).toBe(true);
+    // 19 is SCU's usual limit, so it isn't an overload.
+    const usual = DegreePlan.empty(catalog).addCourse(1, 'CSCI 10').addUnlistedCourse(1, { name: 'Usual', units: 14, requirementId: null });
+    expect(usual.isOverloaded(1)).toBe(false);
+  });
+
+  it('knows whether any quarter in a range has courses', () => {
+    const plan = DegreePlan.empty(catalog).addCourse(2, 'CSCI 10');
+    expect(plan.hasCoursesBetween(0, 1)).toBe(false);
+    expect(plan.hasCoursesBetween(0, 2)).toBe(true);
+    expect(plan.hasCoursesBetween(3, 2)).toBe(false);
   });
 
   it('throws when a course would put the quarter over 25 units', () => {
