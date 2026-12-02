@@ -134,7 +134,7 @@ Beyond the proposal, we added failed courses and retakes, confirming finished qu
 
 ![CRC diagram](docs/crc-diagram-v6.png)
 
-The CRC diagram ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fcrc-diagram-v6.drawio)) shows the domain classes, their responsibilities and what each one knows. In the code, `DegreePlan`, `Catalog`, `DegreeRequirement` and `Course` are classes in `src/domain/`. PlannedCourse and OtherCredit are `Attempt` and `Credit` in `src/domain/DegreePlan.ts`, and Student and Program come from the backend (`src/api/client.ts`).
+The CRC diagram ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fcrc-diagram-v6.drawio)) shows the domain classes, their responsibilities and what each one knows. In the code, `DegreePlan`, `Catalog`, `DegreeRequirement`, `Course` and `UnlistedCourse` are classes in `src/domain/`. PlannedCourse and OtherCredit are `Attempt` and `Credit` in `src/domain/DegreePlan.ts`, and Student and Program come from the backend (`src/api/client.ts`).
 
 ![ER diagram](docs/er-diagram-v4.png)
 
