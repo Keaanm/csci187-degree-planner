@@ -6,7 +6,7 @@ We ran two usability tests of the finished app, each with two of us interviewing
 
 | Test | Primary interviewer (leads) | Secondary interviewer (notes, asks what the primary misses) | Participant (name, year, major) |
 | --- | --- | --- | --- |
-| 1 | Keaan Mirchandani | Darren Hu | |
+| 1 | Keaan Mirchandani | Darren Hu | Rahul Datta, third year, Computer Science |
 | 2 | William Tran-Nguyen | Darren Hu | |
 
 Both participants were Computer Science students in their second year or later, since the app covers the CS major, so they had real courses to enter and quarters that had ended.
@@ -19,7 +19,7 @@ _(Then one line per part of the UX framework from class, each with an example fr
 
 ## How we ran each test
 
-1. Asked for consent to take notes (and to record, if we recorded). The participant and both interviewers signed a printed copy of the consent section, and a photo of it is below.
+1. Asked for consent to take notes. We didn't record. The participant and both interviewers signed a printed copy of the consent section, and a photo of it is below.
 2. Asked the warm-up questions about how they plan their courses today, before showing the app.
 3. Gave one task at a time, read aloud as written, and asked the participant to think aloud. We didn't explain the app, point at the screen, or say whether they were right. If they asked us something, we answered "What would you try?"
 4. Asked the follow-up questions.
@@ -65,9 +65,9 @@ By signing, the participant agrees to take part and to our notes being used for 
 
 | Role | Name | Signature | Date |
 | --- | --- | --- | --- |
-| Participant | | | |
-| Primary interviewer | | | |
-| Secondary interviewer | | | |
+| Participant | Rahul Datta | | |
+| Primary interviewer | Keaan Mirchandani | | |
+| Secondary interviewer | Darren Hu | | |
 
 _(Photo of the signed page.)_
 
@@ -75,7 +75,7 @@ _(Photo of the signed page.)_
 
 Keaan's notes, taken as the participant thought aloud. Quotes are lightly cleaned up from a voice transcript. We didn't time each task.
 
-**Participant:** Rahul Dada, Computer Science, started at SCU in fall 2024 and plans to graduate in three years.
+**Participant:** Rahul Datta, Computer Science, started at SCU in fall 2024 and plans to graduate in three years.
 
 **Warm-up**
 
@@ -145,7 +145,16 @@ _(The secondary interviewer's own notes, kept separate.)_
 7. **No status for a class in progress.** He wasn't sure Planned was right for a class he's taking now.
 8. **Smaller questions:** whether Running Start is AP or transfer credit; how to add credit that meets no requirement; whether unlisted classes can count for a requirement; pathways; one language class covering Second Language; and a quarter abroad looking empty.
 
-**What to change.** _(Filled in once we decide which of these to fix.)_
+**What to change.**
+
+1. Let a quarter go over 18 units with a warning instead of refusing, since SCU allows overloads.
+2. Make the course and requirement lists in the credit dialog searchable, like the Add course picker.
+3. Group or label requirements by program in the credit dialog, so the major's and the Core's look different.
+4. Show "Confirm results" only once the quarters that ended have courses in them.
+5. Let a search without the space, like "CSCI161", find the course.
+6. Say in the credit dialog that Running Start and community college classes are transfer credit, and that credit doesn't have to meet a requirement.
+
+We're leaving these as known limits: a status for a class in progress, Core pathways, needing three quarters of a language for Second Language, and marking a quarter as abroad.
 
 ## Test 2
 
