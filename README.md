@@ -146,7 +146,7 @@ The `.drawio` files in `docs/` are the sources; we export the PNGs from them. Ea
 
 | Path | Contents |
 | --- | --- |
-| `src/domain/` | Domain logic in plain TypeScript, kept apart from React so we can unit test it: the CRC diagram's classes (`DegreePlan`, `Catalog`, `DegreeRequirement`, `Course`), `UnlistedCourse` (a kind of `Course` the student adds that isn't in the course list), the prerequisite graph, and graduation and plan-name rules. `Catalog` holds the courses and requirements and does the course lookups |
+| `src/domain/` | Domain logic in plain TypeScript, kept apart from React so we can unit test it: the CRC diagram's classes (`DegreePlan`, `Catalog`, `DegreeRequirement`, `Course`, and `UnlistedCourse`, a kind of `Course` the student adds that isn't in the course list), the prerequisite graph, and graduation and plan-name rules. `Catalog` holds the courses and requirements and does the course lookups |
 | `src/api/` | `client.ts` is the only file that calls the backend; `queries.ts` wraps it in TanStack Query hooks |
 | `src/state/` | React contexts for the open plan (`PlanProvider`, which autosaves) and the student's list of plans (`PlansProvider`) |
 | `src/pages/` | One file per route; its default export is the page's component, named after the file (`PlanPage.tsx` exports `PlanPage`) |
@@ -172,7 +172,7 @@ The `.drawio` files in `docs/` are the sources; we export the PNGs from them. Ea
 ### Backend files
 
 - `Database.cpp` seeds the SQLite tables, loads and saves rows, and calls the plan rules before saving. It throws `RuleViolation` and `PlanNotFound`, not HTTP errors.
-- `PlanRules.cpp` has the plan rules as pure functions: offered courses, unlisted courses, the 25-unit quarter limit, retakes, credit, confirmed quarters and plan limits.
+- `PlanRules.cpp` has the plan rules as pure functions: listed courses, unlisted courses, the 25-unit quarter limit, retakes, credit, confirmed quarters and plan limits.
 - `DatabaseSchema.cpp` creates the tables and migrates older databases.
 - `Dates.cpp` has the quarter and Santa Clara date maths.
 - `Routes.cpp` has the HTTP routes. Its `withErrors` maps the database's errors and the request errors to status codes.

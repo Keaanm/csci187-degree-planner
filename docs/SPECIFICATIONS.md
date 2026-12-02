@@ -15,7 +15,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - *Status*: planned, completed or failed (F95).
 - *Met*: a requirement the student's completed courses and credit already satisfy. The requirements list labels it "Completed".
 - *Covered by the plan*: met once the courses whose status is planned are counted, but not yet by completed courses and AP and transfer credit alone.
-- *Credit*: AP, transfer or study abroad credit, units earned outside the student's SCU quarters (F137).
+- *Credit*: AP, transfer or study abroad credit, units earned outside the student's SCU quarters (F137). The API and the diagrams call it other credit.
 - *Unlisted course*: a course the student adds to a quarter that isn't in the course list, like most University Core classes (F44b).
 - *Listed course*: one of the 70 courses in the preloaded course list. The app's error messages call it an offered course. Degree requirements come from a preloaded list too.
 
@@ -300,7 +300,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F159.** Each requirement shows whether it is met ("Completed"), covered by the plan ("Covered by your plan") or not covered ("Not covered"). (requirements 22, 23)
 - **F160.** The plan says how many requirements are met and how many more its planned courses cover ("3 of 26 requirements completed, 5 more covered by your plan"). (requirements 22, 23)
 - **F161.** Requirements are grouped into the major, the emphasis and the University Core. (requirement 22)
-- **F162.** Each group shows how many of its requirements are met ("3/12"). (requirement 22)
+- **F162.** Each group shows how many of its requirements are met ("3/5"). (requirement 22)
 - **F163.** A student can hide or show each group's requirements; the University Core's are hidden when the plan opens. (requirement 22)
 - **F164.** Inside a group, requirement names drop the group's prefix ("Electives (two courses)" under "Software emphasis"). (requirement 22)
 - **F165.** A requirement that isn't covered lists the courses that would meet it. (requirement 23)
@@ -385,7 +385,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 **The shared page**
 
 - **F213.** Opening a shared link needs no login, whether or not someone is logged in. (requirement 32)
-- **F214.** The shared page shows the plan as last saved: its name, emphasis, the quarter the student started, when it was last saved, when it finishes and whether it meets everything to graduate (F176–F178), every quarter's courses with their status, AP and transfer credit, and each requirement's state (F159). (requirement 32)
+- **F214.** The shared page shows the plan as last saved: its name, emphasis, the quarter the student started, when it was last saved, when it finishes and whether it meets everything to graduate (F176–F178), every quarter's courses with their status, AP and transfer credit, and each requirement's state ("Completed", "Covered by the plan" or "Not covered"). (requirement 32)
 - **F216.** Nothing on the shared page can change the plan. (requirement 32)
 - **F217.** The shared page never shows the student's email. (requirements 4, 32)
 
@@ -397,7 +397,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 
 ## Non-functional specifications
 
-Each of these names the requirements it serves and how it is checked: an automated test, by name, or a task in the [usability tests](usability-tests.md).
+Each of these names the requirements it serves and how it is checked: an automated test, by name, a task in the [usability tests](usability-tests.md), or a timed check (N31).
 
 ### Speed
 
