@@ -99,7 +99,8 @@ void checkCreditRequirements(const std::vector<PlanCredit>& credits,
   }
 }
 
-void checkUnlistedNames(const std::vector<PlanRow>& rows, const std::vector<std::optional<std::string>>& listedCode) {
+void checkUnlistedNames(const std::vector<PlanRow>& rows, const std::vector<std::optional<std::string>>& listedCode,
+                        const std::string& errorPrefix) {
   std::map<std::string, std::string> byLowercase;  // lowercased name -> the name as saved first
   for (size_t i = 0; i < rows.size(); ++i) {
     if (!rows[i].unlisted) continue;
@@ -107,7 +108,7 @@ void checkUnlistedNames(const std::vector<PlanRow>& rows, const std::vector<std:
     if (listedCode[i]) throw RuleViolation(*listedCode[i] + " is in the course list, so search for it instead");
     auto [first, added] = byLowercase.try_emplace(lowercase(name), name);
     if (!added && first->second != name) {
-      throw RuleViolation(name + " is already in your plan as " + first->second);
+      throw RuleViolation(errorPrefix + name + " is already in your plan as " + first->second);
     }
   }
 }
