@@ -193,7 +193,7 @@ What went smooth: Making an account, setting up the emphasis, seeing what's left
 
 What to change: Put a Share button next to the plan name instead of only in the dropdown, Explain in the "isn't listed" dialog that the class counts only toward units unless a Core requirement is picked, Make a course's status a labeled button that says Planned, Completed or Failed, so it's clear how to mark a class Failed and retake it, Explain in the credit dialog what each kind of credit is and when to pick a course or a requirement.
 
-
+Known limits: refer to the known limits in test 1
 
 ### Individual notes: secondary interviewer
 
