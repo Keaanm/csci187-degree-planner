@@ -31,6 +31,8 @@ export default function QuarterCard({ quarter, warnings, afterGraduation = false
   // quarter isn't confirmed (another tab can confirm it).
   const [removed, setRemoved] = useState<Removal | null>(null);
   const undoable = !locked && removed !== null && removed.after === plan ? removed : null;
+  // Once the quarter is confirmed, the removal is final, even if it's unlocked later.
+  if (locked && removed !== null) setRemoved(null);
   const addLabel = `Add a course to ${quarterLabel(quarter)}`;
 
   function undo(removal: Removal) {
@@ -80,17 +82,19 @@ export default function QuarterCard({ quarter, warnings, afterGraduation = false
         </ul>
         {/* mt-auto lines the pickers up across a row. */}
         <div className="mt-auto space-y-2">
-          {/* Always there, so screen readers announce the message when it fills in. */}
-          <p className="flex items-center gap-1 text-xs text-muted-foreground empty:hidden" role="status">
-            {undoable && (
-              <>
-                Removed {undoable.code}.
-                <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => undo(undoable)}>
-                  Undo
-                </Button>
-              </>
-            )}
+          {/* Screen readers hear "Removed …" from a live region that's always there, which
+              takes no space while empty; the visible line has the Undo button. */}
+          <p className="sr-only" role="status">
+            {undoable && `Removed ${undoable.code}.`}
           </p>
+          {undoable && (
+            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+              Removed {undoable.code}.
+              <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => undo(undoable)}>
+                Undo
+              </Button>
+            </p>
+          )}
           {!locked && (
             <CoursePicker label={addLabel} onPick={add} onAddUnlisted={setAddingUnlisted} />
           )}

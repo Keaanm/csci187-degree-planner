@@ -119,7 +119,7 @@ describe('plan page', () => {
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Remove MATH 11 from Year 1 Fall' }));
     const fall = within(screen.getByRole('button', { name: 'Add a course to Year 1 Fall' }).closest('[data-slot=card]') as HTMLElement);
-    expect(fall.getByRole('status').textContent).toContain('Removed MATH 11.');
+    expect(fall.getByRole('status').textContent).toBe('Removed MATH 11.');
     fireEvent.click(fall.getByRole('button', { name: 'Undo' }));
     expect(screen.getByRole('button', { name: 'MATH 11 status: Planned' })).toBeTruthy();
     // The Undo button goes, so focus moves to the quarter's "Add course".

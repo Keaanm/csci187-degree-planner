@@ -94,7 +94,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F44c.** An unlisted course's name is 1 to 100 characters, surrounding spaces ignored, with no tabs or line breaks. (requirement 21)
 - **F44d.** An unlisted course can't have a listed course's code as its name, in any case ("CSCI 10 is in the course list, so search for it instead"). (requirement 21)
 - **F44d2.** Unlisted course names match ignoring case, so "phil 26" can't be added while "PHIL 26" is in the plan ("phil 26 is already in your plan as PHIL 26"), and a retake uses the same name. (requirements 16, 21)
-- **F44e.** An unlisted course's units are a whole number from 1 to 18, and they count toward its quarter's 18 units ("Year 1 Fall would have more than 18 units"). (requirements 5, 21)
+- **F44e.** An unlisted course's units are a whole number from 1 to 18, and they count toward its quarter's 18 units ("Year 1 Fall can't have more than 18 units"). (requirements 5, 21)
 - **F44f.** An unlisted course with a problem isn't added; each problem shows with its field. (requirement 21)
 - **F44g.** An unlisted course shows in its quarter, on the plan page and the shared page, with its name, its units and "Counts toward Core: Ethics", or "Not in the course list" when it meets no requirement. (requirements 5, 21, 32)
 - **F44h.** An unlisted course has a status, is retaken, removed, saved, confirmed and copied into other plans like any course (F95, F102, F49, F53, F120b, F188). (requirements 6, 14, 15, 16, 17, 21, 28)
@@ -114,7 +114,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F50.** Removing a completed or failed course asks first ("Remove CSCI 10 from Year 1 Fall?", "It's marked completed. Removing it clears that too.", with "Keep it" and "Remove course"). (requirements 6, 14, 15)
 - **F51.** Removing a course from the plan also removes its status. (requirement 6)
 - **F52.** After a course is removed, focus moves to that quarter's "Add a course to <quarter>" button (for example "Add a course to Year 1 Fall"). (requirement 6)
-- **F52b.** After a course is removed, its quarter says "Removed CSCI 10." with "Undo", which puts the course back with its status. It goes away once the plan changes in any other way, or once the quarter is confirmed, and focus then moves to the quarter's "Add course". (requirement 6)
+- **F52b.** After a course is removed, its quarter says "Removed CSCI 10." with "Undo", which puts the course back with its status. It goes away once the plan changes in any other way, or once the quarter is confirmed. After "Undo", focus moves to the quarter's "Add course". (requirement 6)
 
 **Moving a course**
 

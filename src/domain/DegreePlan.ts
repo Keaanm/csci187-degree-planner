@@ -388,7 +388,7 @@ export class DegreePlan {
     if (!Number.isInteger(fields.units) || fields.units < MIN_COURSE_UNITS || fields.units > MAX_UNITS_PER_QUARTER) {
       problems.units = `Units must be a whole number from ${MIN_COURSE_UNITS} to ${MAX_UNITS_PER_QUARTER}`;
     } else if (this.unitsIn(quarter) - replaced + fields.units > MAX_UNITS_PER_QUARTER) {
-      problems.units = `${quarterLabel(quarter)} would have more than ${MAX_UNITS_PER_QUARTER} units`;
+      problems.units = `${quarterLabel(quarter)} can't have more than ${MAX_UNITS_PER_QUARTER} units`;
     }
     return problems;
   }
