@@ -10,8 +10,8 @@ Plan your 4-year schedule and track your progress toward the SCU Computer Scienc
 - Student accounts. A student signs up with their email, a password and the fall they started at SCU, and the backend saves their plans to their account in its SQLite database.
 - Several plans per student: make, copy, rename, delete and switch between them, for example to try a "what if".
 - Confirming which courses they passed once quarters end, which locks those quarters in every plan, and marking a course failed and retaking it later.
-- University Core classes (like ENGL 1A or ENGR 19) in the schedule, counted in their quarter's units and toward the Core area they meet.
-- Transfer credit (AP, transfer, study abroad and other units) that can stand in for a course, like AP Calculus for MATH 11, and counts toward the University Core and the 175 units.
+- University Core classes in the schedule, counted in their quarter's units and toward the Core area they meet. A few (like ENGL 1A or ENGR 19) are in the course list; any other class can be added to its quarter as an unlisted course, with its units and the Core area it meets.
+- AP, transfer and study abroad credit that can stand in for a course, like AP Calculus for MATH 11, and counts toward the University Core and the 175 units. Credit and unlisted courses can be edited after they're added.
 - When the plan finishes, and whether it meets everything to graduate.
 - A course's chain of prerequisites as a graph.
 - A read-only link to a plan, for example for an advisor, that needs no login.
@@ -83,10 +83,10 @@ With the app running, `npm run demo` makes `demo.student@scu.edu` (password `pla
 
 - two years of results, including MATH 13 failed and retaken; every quarter but the last one that ended (Year 2 Spring) is confirmed, so "Confirm results" has something to confirm
 - AP Calculus credit standing in for MATH 11
-- the University Core met with credit
-- the rest of the major planned in Year 3, so the plan finishes a year early
+- University Core classes in their quarters, most of them unlisted courses (like "PHIL 6: Ethics in the Digital Age")
+- the rest of the major and the Core planned through Year 4 Winter, so the plan meets everything to graduate
 
-A second plan, "Study abroad, Fall 2026", leaves that quarter free for a quarter abroad in Barcelona. The script only uses the API, so it works on any database; run it once per database.
+A second plan, "Study abroad, Fall 2026", leaves that quarter free for a quarter abroad in Barcelona, with the program's Spanish credit meeting Second Language. The script only uses the API, so it works on any database; run it once per database.
 
 ### Windows
 
@@ -102,7 +102,7 @@ We built the app in three stages, adding features only once the ones before them
 
 1. **Walking skeleton (M1).** One path through every layer: add a course to a quarter, warn about a missing prerequisite, check which requirements the plan covers, and save. These are requirements 5, 7, 8 and 23 today.
 2. **MVP (M2).** What a student needs first: record completed courses, look up a course and its prerequisites and requirements, build a 4-year plan, and see which requirements and units remain (requirements 5, 7, 8, 10–12, 14, 22–24). We chose these because both interviewees checked requirements by hand and redid their plans when something changed. After the MVP review we moved saving from the browser to a SQL database.
-3. **Final project.** Accounts, the CS emphases, failed courses and retakes, confirming finished quarters, other credit and the University Core, several "what if" plans, the prerequisite graph, and sharing a plan with an advisor. The table below lists the feedback that shaped this stage.
+3. **Final project.** Accounts, the CS emphases, failed courses and retakes, confirming finished quarters, AP and transfer credit, the University Core and unlisted courses, several "what if" plans, the prerequisite graph, and sharing a plan with an advisor. The table below lists the feedback that shaped this stage.
 
 Beyond the proposal, we added failed courses and retakes, confirming finished quarters, the University Core, and turning off a shared link. We dropped the CS minor when Henry left the group (see [the proposal doc](docs/proposal-and-interviews.md)).
 
@@ -119,7 +119,7 @@ Beyond the proposal, we added failed courses and retakes, confirming finished qu
 | Feedback | What we changed |
 | --- | --- |
 | README: long, dense paragraphs; key details hard to find | Short sections, tables and lists, with every deliverable linked from [Documentation](#documentation) |
-| Units "out of 175" assumed University Core credit that wasn't built yet | The Core and other credit are built now, so 175 is the real total (specs F137, F155, F178) |
+| Units "out of 175" assumed University Core credit that wasn't built yet | The Core (with unlisted courses for its classes) and AP and transfer credit are built now, so 175 is the real total (specs F44b, F137, F155, F178) |
 | The 18-unit error stayed after removing a course | Removing a course clears it (tested in `tests/ui/planPage.test.tsx`) |
 | "Save plan" sat in the top bar and looked like it applied to every page | The plan saves itself; its status sits next to the plan's name (specs F53, F60) |
 | Requirements weren't visible while filling in the plan | The requirements panel sits beside the plan and stays in view while the plan scrolls |
@@ -146,7 +146,7 @@ The `.drawio` files in `docs/` are the sources; we export the PNGs from them. Ea
 
 | Path | Contents |
 | --- | --- |
-| `src/domain/` | Domain logic in plain TypeScript, kept apart from React so we can unit test it: the CRC diagram's classes (`DegreePlan`, `Catalog`, `DegreeRequirement`, `Course`), the prerequisite graph, and graduation and plan-name rules. `Catalog` holds the courses and requirements and does the course lookups |
+| `src/domain/` | Domain logic in plain TypeScript, kept apart from React so we can unit test it: the CRC diagram's classes (`DegreePlan`, `Catalog`, `DegreeRequirement`, `Course` and `UnlistedCourse`, a course the student adds that isn't in the course list), the prerequisite graph, and graduation and plan-name rules. `Catalog` holds the courses and requirements and does the course lookups |
 | `src/api/` | `client.ts` is the only file that calls the backend; `queries.ts` wraps it in TanStack Query hooks |
 | `src/state/` | React contexts for the open plan (`PlanProvider`, which autosaves) and the student's list of plans (`PlansProvider`) |
 | `src/pages/` | One file per route, following the same rule |
@@ -154,7 +154,7 @@ The `.drawio` files in `docs/` are the sources; we export the PNGs from them. Ea
 | `src/hooks/`, `src/lib/` | Shared React hooks and small helpers |
 | `src/App.tsx` | Routes: `/login` and `/signup` (the only pages when logged out), `/` (the plan and progress), `/courses` (course lookup), `/courses/:code` (one course), and `/shared/:token` (a shared plan, read-only, with no login) |
 | `src/data/` | Preloaded course and requirement data (see [Course data](#course-data)) |
-| `server/src/` | C++ backend. `Database.cpp` seeds the SQLite tables, loads and saves rows, and calls the plan rules before saving; it throws `RuleViolation` and `PlanNotFound`, not HTTP errors. `PlanRules.cpp` has the plan rules as pure functions (offered courses, the 18-unit quarter limit, retakes, other credit, confirmed quarters, plan limits). `DatabaseSchema.cpp` creates the tables and migrates older databases, `Dates.cpp` has the quarter and Santa Clara date maths, `Routes.cpp` has the HTTP routes, and its `withErrors` maps the database's errors and the request errors to status codes, `Validation.cpp` checks request input (emails, names, credits), `Auth.cpp` hashes passwords and makes random tokens for sessions and share links, `main.cpp` starts the server |
+| `server/src/` | C++ backend. `Database.cpp` seeds the SQLite tables, loads and saves rows, and calls the plan rules before saving; it throws `RuleViolation` and `PlanNotFound`, not HTTP errors. `PlanRules.cpp` has the plan rules as pure functions (offered courses, unlisted courses, the 18-unit quarter limit, retakes, credit, confirmed quarters, plan limits). `DatabaseSchema.cpp` creates the tables and migrates older databases, `Dates.cpp` has the quarter and Santa Clara date maths, `Routes.cpp` has the HTTP routes, and its `withErrors` maps the database's errors and the request errors to status codes, `Validation.cpp` checks request input (emails, names, credits), `Auth.cpp` hashes passwords and makes random tokens for sessions and share links, `main.cpp` starts the server |
 | `server/tests/api_test.cpp` | One named test per route or feature, each with its own server and in-memory database; also the migrations. `ctest` runs each test on its own, or `api_test <testName>` runs one |
 | `tests/` | Frontend unit tests. Files ending in `.test.ts` or `.test.tsx` run automatically, and `npm run build` type-checks them along with `src/`. Tests are grouped into `domain/` (the plain TypeScript classes), `api/` (the backend client) and `ui/` (pages and components rendered with Testing Library); `helpers/fakeBackend.ts` stands in for the API |
 | `scripts/demo-account.mjs` | Makes the demo student (`npm run demo`) |
