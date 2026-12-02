@@ -4,14 +4,14 @@
 import { Suspense } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import PlansProvider from '@/state/PlansProvider';
 import CoursePage from '@/pages/CoursePage';
 import CoursesPage from '@/pages/CoursesPage';
 import { ACCOUNT, fakeBackend } from '../helpers/fakeBackend';
 
-function renderAt(path: string) {
+function renderAt(path: string, header?: React.ReactNode) {
   fakeBackend({
     saved: {
       lastSaved: '2026-11-01T18:00:00.000Z',
@@ -26,6 +26,7 @@ function renderAt(path: string) {
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
+        {header}
         <Suspense fallback={<p>Loading…</p>}>
           <PlansProvider student={ACCOUNT}>
             <Routes>
@@ -87,6 +88,14 @@ describe('course lookup page', () => {
     expect(within(await screen.findByRole('link', { name: cardName('CSCI 10') })).getByText('Completed')).toBeTruthy();
     expect(within(card('CSCI 60')).getByText('Planned')).toBeTruthy();
     expect(within(card('CSCI 61')).queryByText(/Completed|Planned/)).toBeNull();
+  });
+
+  it('clears the search when a link opens the course list again', async () => {
+    renderAt('/courses?q=data%20structures', <Link to="/courses">Courses</Link>);
+    expect(await screen.findByText('3 of 70 courses')).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Courses' }));
+    expect(search().value).toBe('');
+    expect(screen.getByText('70 of 70 courses')).toBeTruthy();
   });
 
   it('keeps the search when going to a course and back', async () => {
