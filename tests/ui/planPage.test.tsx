@@ -132,7 +132,7 @@ describe('plan page', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Add a course to Year 1 Fall' }));
     fireEvent.change(screen.getByPlaceholderText('Search courses…'), { target: { value: 'zzz' } });
-    expect(screen.getByText('No matching courses.')).toBeTruthy();
+    expect(screen.getByText('No matching courses in our list.')).toBeTruthy();
     expect(within(screen.getByRole('listbox')).queryByRole('option')).toBeNull();
   });
 

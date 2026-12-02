@@ -1,5 +1,5 @@
 // Keaan Mirchandani
-// Tests transfer credit on the plan page: the University Core requirements, adding and
+// Tests AP and transfer credit on the plan page: the University Core requirements, adding and
 // removing credit, and that it's saved with the plan.
 // William Tran-Nguyen: Core areas that list SCU classes.
 // @vitest-environment jsdom
@@ -13,6 +13,7 @@ import PlanPage from '@/pages/PlanPage';
 import { createQueryClient } from '@/api/queries';
 import { ACCOUNT, fakeBackend } from '../helpers/fakeBackend';
 import type { SavedPlan } from '../helpers/fakeBackend';
+import { openMenu } from '../helpers/menus';
 
 function renderPage(saved?: SavedPlan) {
   const backend = fakeBackend({ saved });
@@ -42,16 +43,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('transfer credit', () => {
+describe('AP and transfer credit', () => {
   it('checks the University Core, which classes or transfer credit meet', async () => {
     renderPage();
     await openCore();
     expect(coreCount()).toContain('0 of 20 completed');
     // Inside the group, names drop the "Core:" the group already says.
     const ethics = within(requirement('Ethics'));
-    expect(ethics.getByRole('button', { name: 'Add credit for Core: Ethics' })).toBeTruthy();
-    expect(within(requirement('Pathway (four courses, at least 16 units)')).getByText('4 more credits, 16 more units')).toBeTruthy();
-    expect(screen.getByText('No transfer credit yet.')).toBeTruthy();
+    expect(ethics.getByRole('button', { name: 'Add a course or credit for Core: Ethics' })).toBeTruthy();
+    expect(within(requirement('Pathway (four courses, at least 16 units)')).getByText('4 more courses, 16 more units')).toBeTruthy();
+    expect(screen.getByText('No AP or transfer credit yet.')).toBeTruthy();
   });
 
   it('lists the SCU classes that meet a Core area, and still offers credit for it', async () => {
@@ -60,7 +61,7 @@ describe('transfer credit', () => {
     const ethics = within(requirement('Ethics'));
     expect(ethics.getByText('Add this course:')).toBeTruthy();
     expect(ethics.getByRole('link', { name: 'ENGR 19' })).toBeTruthy();
-    expect(ethics.getByRole('button', { name: 'Add credit for Core: Ethics' })).toBeTruthy();
+    expect(ethics.getByRole('button', { name: 'Add a course or credit for Core: Ethics' })).toBeTruthy();
     // The Pathway lists no classes, so it still counts credits and units.
     expect(within(requirement('Pathway (four courses, at least 16 units)')).queryByText(/Add /)).toBeNull();
   });
@@ -77,11 +78,12 @@ describe('transfer credit', () => {
   it('adds a credit for a Core area, counts it, saves it, and removes it', async () => {
     const backend = renderPage();
     await openCore();
-    fireEvent.click(await screen.findByRole('button', { name: 'Add credit for Core: Ethics' }));
+    const menu = await openMenu(await screen.findByRole('button', { name: 'Add a course or credit for Core: Ethics' }));
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Add AP or transfer credit…' }));
     expect((dialog().getByLabelText('Counts toward a Core requirement') as HTMLSelectElement).selectedOptions[0].text).toBe(
       'Core: Ethics',
     );
-    expect((dialog().getByLabelText('Kind') as HTMLSelectElement).value).toBe('core');
+    expect((dialog().getByLabelText('Kind') as HTMLSelectElement).value).toBe('transfer');
     type('Description', '  PHIL 6  ');
     fireEvent.click(dialog().getByRole('button', { name: 'Add credit' }));
 
@@ -97,7 +99,7 @@ describe('transfer credit', () => {
     expect(await screen.findByText(/^Saved /, {}, { timeout: 2000 })).toBeTruthy();
     expect(backend.at(-1)).toEqual({
       courses: [],
-      credits: [{ kind: 'core', description: 'PHIL 6', units: 4, requirementId: 27, courseCode: null }],
+      credits: [{ kind: 'transfer', description: 'PHIL 6', units: 4, requirementId: 27, courseCode: null }],
     });
 
     // Removing asks first, since what was typed would be lost. Keeping it changes nothing.
@@ -109,7 +111,7 @@ describe('transfer credit', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove PHIL 6' }));
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove credit' }));
     expect(within(requirement('Ethics')).queryByText('Completed')).toBeNull();
-    expect(screen.getByText('No transfer credit yet.')).toBeTruthy();
+    expect(screen.getByText('No AP or transfer credit yet.')).toBeTruthy();
   });
 
   it("adds AP credit that counts toward nothing, and explains what's wrong with a bad one", async () => {
@@ -215,7 +217,7 @@ describe('transfer credit', () => {
     expect(dialog().getByText('MATH 11 is already in your plan. Remove it from the plan first.')).toBeTruthy();
   });
 
-  it("says how many more Pathway credits and units it needs, in the singular for one", async () => {
+  it("says how many more Pathway courses and units it needs, in the singular for one", async () => {
     const pathway = (units: number[]) => ({
       lastSaved: '2026-11-01T18:00:00.000Z',
       courses: [],
@@ -227,7 +229,7 @@ describe('transfer credit', () => {
     };
     renderPage(pathway([4, 4, 4]));
     expect(await screen.findByText('Pathway course 1')).toBeTruthy();
-    expect(await pathwayLine('1 more credit, 4 more units')).toBeTruthy();
+    expect(await pathwayLine('1 more course, 4 more units')).toBeTruthy();
     cleanup();
     renderPage(pathway([4, 4, 4, 3]));
     expect(await screen.findByText('Pathway course 1')).toBeTruthy();
@@ -235,7 +237,7 @@ describe('transfer credit', () => {
     cleanup();
     renderPage(pathway([4, 4]));
     expect(await screen.findByText('Pathway course 1')).toBeTruthy();
-    expect(await pathwayLine('2 more credits, 8 more units')).toBeTruthy();
+    expect(await pathwayLine('2 more courses, 8 more units')).toBeTruthy();
   });
 
   it('loads saved credits with the plan', async () => {

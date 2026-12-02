@@ -123,6 +123,18 @@ describe('API client', () => {
     expect(() => plan.addCourse(0, 'CSCI 60')).toThrow('CSCI 60 is not an offered course');
   });
 
+  it('loads and saves a course that is not in the course list by its name', async () => {
+    const row = { name: 'PHIL 26: Ethics', units: 4, requirementId: 27, quarter: 4, status: 'planned' };
+    const { plan } = await fetchPlan(1, catalog, fakeFetch(200, { planId: 1, lastSaved: null, courses: [row] }).fetchFn);
+    expect(plan.unitsIn(4)).toBe(4);
+    const { fetchFn, calls } = fakeFetch(200, { planId: 1, lastSaved: '2026-10-30T21:00:00.000Z' });
+    await savePlan(1, plan.addCourse(4, 'CSCI 10'), fetchFn);
+    expect(JSON.parse(calls[0].init?.body as string).courses).toEqual([
+      row,
+      { code: 'CSCI 10', quarter: 4, status: 'planned' },
+    ]);
+  });
+
   it('saves the whole plan, as rows and its other credit, with a PUT and returns the new last-saved time', async () => {
     const { fetchFn, calls } = fakeFetch(200, { planId: 1, lastSaved: '2026-10-30T21:00:00.000Z' });
     const plan = DegreePlan.empty(catalog).addCourse(0, 'CSCI 10').setStatus(0, 'CSCI 10', 'completed');

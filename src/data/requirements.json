@@ -60,9 +60,9 @@
   { "description": "Core: Social Science", "program": "University Core",
     "courses": ["ANTH 3"], "count": 1 },
   { "description": "Core: Advanced Writing", "program": "University Core",
-    "courses": ["ANTH 149"], "count": 1 },
+    "courses": [], "count": 1 },
   { "description": "Core: Experiential Learning for Social Justice", "program": "University Core",
-    "courses": ["ANTH 3"], "count": 1 },
+    "courses": [], "count": 1 },
   { "description": "Core: Pathway (four courses, at least 16 units)", "program": "University Core",
     "courses": [], "count": 4, "units": 16 }
 ]

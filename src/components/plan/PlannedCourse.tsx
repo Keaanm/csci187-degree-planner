@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { TriangleAlert, X } from 'lucide-react';
+import { Pencil, TriangleAlert, X } from 'lucide-react';
 import AddToPlan from '@/components/plan/AddToPlan';
 import CourseStatusIcon from '@/components/plan/CourseStatusIcon';
+import UnlistedCourseDialog from '@/components/plan/UnlistedCourseDialog';
 import CourseLink from '@/components/courses/CourseLink';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,7 +26,9 @@ import {
 import type { Course } from '@/domain/Course';
 import { COURSE_STATUS_LABELS, quarterLabel } from '@/domain/DegreePlan';
 import type { CourseStatus, PrerequisiteWarning } from '@/domain/DegreePlan';
+import { UnlistedCourse } from '@/domain/UnlistedCourse';
 import { usePlan } from '@/state/PlanContext';
+import { usePlanRequirements } from '@/api/queries';
 import { TOUCH_TARGET } from '@/lib/touchTarget';
 
 // `locked` is for a confirmed quarter: its results change with "Change results" instead.
@@ -41,6 +44,9 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
   const retake = plan.attempts(course.code).find((a) => a.quarter > quarter);
   const failed = status === 'failed';
   const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const unlisted = course instanceof UnlistedCourse ? course : null;
+  const meets = usePlanRequirements().find((r) => unlisted && r.requirementId === unlisted.requirementId);
   const remove = () => {
     changePlan(plan.removeCourse(quarter, course.code));
     // The course (and its remove button) is gone, so focus moves to the quarter's "Add course"
@@ -53,10 +59,17 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
     <li className="flex items-start gap-2 rounded-md border p-2 text-sm">
       <StatusMenu course={course} quarter={quarter} locked={locked} />
       <div className="min-w-0 flex-1">
-        <CourseLink code={course.code} /> <span className="text-xs text-muted-foreground">{course.units}u</span>
-        <div className={`truncate text-xs text-muted-foreground ${failed ? 'line-through' : ''}`} title={course.title}>
-          {course.title}
-        </div>
+        {unlisted ? <span className="font-medium break-words">{unlisted.name}</span> : <CourseLink code={course.code} />}{' '}
+        <span className="text-xs text-muted-foreground">{course.units}u</span>
+        {unlisted ? (
+          <div className={`text-xs text-muted-foreground ${failed ? 'line-through' : ''}`}>
+            {meets ? `Counts toward ${meets.description}` : 'Not in the course list'}
+          </div>
+        ) : (
+          <div className={`truncate text-xs text-muted-foreground ${failed ? 'line-through' : ''}`} title={course.title}>
+            {course.title}
+          </div>
+        )}
         {failed && (
           <div className="mt-1 flex items-center gap-1 text-xs text-destructive">
             {retake ? (
@@ -76,6 +89,18 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
           </p>
         )}
       </div>
+      {!locked && unlisted && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className={`${TOUCH_TARGET} size-5`}
+          onClick={() => setEditing(true)}
+          aria-label={`Edit ${unlisted.name} in ${quarterLabel(quarter)}`}
+        >
+          <Pencil />
+        </Button>
+      )}
+      {editing && unlisted && <UnlistedCourseDialog quarter={quarter} editing={unlisted} onClose={() => setEditing(false)} />}
       {!locked && (
         <Button
           variant="ghost"

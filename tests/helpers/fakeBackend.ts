@@ -7,7 +7,11 @@ import requirementData from '@/data/requirements.json';
 
 export interface SavedPlan {
   lastSaved: string;
-  courses: { code: string; quarter: number; status: string }[];
+  // A listed course by its code, or an unlisted one by its name (see API.md).
+  courses: (({ code: string } | { name: string; units: number; requirementId: number | null }) & {
+    quarter: number;
+    status: string;
+  })[];
   credits?: unknown[];
 }
 

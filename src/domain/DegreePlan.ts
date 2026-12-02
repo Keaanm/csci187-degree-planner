@@ -1,5 +1,7 @@
 import type { Course } from '@/domain/Course';
 import type { DegreeRequirement } from '@/domain/DegreeRequirement';
+import { UnlistedCourse } from '@/domain/UnlistedCourse';
+import type { UnlistedCourseFields } from '@/domain/UnlistedCourse';
 
 export const YEARS = 4;
 export const TERMS = ['Fall', 'Winter', 'Spring'] as const;
@@ -80,6 +82,8 @@ export interface RequirementStatus {
   unitsShort: number;
   // The other credit that counts toward it, by its id or as one of its courses.
   credits: Credit[];
+  // The unlisted courses that count toward it (planned or completed ones, as counted).
+  unlisted: UnlistedCourse[];
 }
 
 // completed: the completed courses meet it. planned: the rest of the plan covers it.
@@ -103,6 +107,9 @@ export interface Attempt {
 
 export const CREDIT_KINDS = ['core', 'elective', 'ap', 'transfer', 'abroad'] as const;
 export type CreditKind = (typeof CREDIT_KINDS)[number];
+// The kinds a new credit can be. A Core or elective class taken at SCU now goes in its
+// quarter as a course that isn't listed; credits saved with those kinds still count.
+export const NEW_CREDIT_KINDS: readonly CreditKind[] = ['ap', 'transfer', 'abroad'];
 export const CREDIT_KIND_LABELS: Record<CreditKind, string> = {
   core: 'Core class',
   elective: 'Elective',
@@ -136,6 +143,17 @@ export interface Credit {
   courseCode: string | null;
 }
 
+// The longest name an unlisted course can have: the same as a credit's description.
+export const MAX_UNLISTED_NAME_LENGTH = MAX_CREDIT_DESCRIPTION_LENGTH;
+export const MIN_COURSE_UNITS = 1;
+
+// What's wrong with each field of an unlisted course, as the server checks it. A field
+// that's fine has no entry.
+export interface UnlistedCourseProblems {
+  name?: string;
+  units?: string;
+}
+
 // What's wrong with each field of a credit, as the server checks it. A field that's fine
 // has no entry, and `count` is for a plan that already has MAX_CREDITS.
 export interface CreditProblems {
@@ -151,11 +169,13 @@ export function courseKey(quarter: number, code: string): string {
   return `${quarter}|${code}`;
 }
 
-// One course in the plan, as sent to and from the API.
+// One course in the plan, as sent to and from the API. For an unlisted course, `code` is
+// its name and `unlisted` has the rest of what the student entered.
 export interface PlanCourse {
   code: string;
   quarter: number;
   status: CourseStatus;
+  unlisted?: Omit<UnlistedCourseFields, 'name'>;
 }
 
 // A student's 4-year plan: the courses in each quarter, and whether each is planned,
@@ -185,9 +205,9 @@ export class DegreePlan {
     return new DegreePlan(offered, Array.from({ length: QUARTER_COUNT }, () => []), new Map(), []);
   }
 
-  // Why this plan can't take the credit, field by field; empty if it can. The server checks
-  // the same rules.
-  creditProblems(credit: Credit): CreditProblems {
+  // Why this plan can't take the credit, field by field; empty if it can. `replacing` is the
+  // index of the credit being edited, which this one replaces. The server checks the same rules.
+  creditProblems(credit: Credit, replacing?: number): CreditProblems {
     const problems: CreditProblems = {};
     const description = credit.description.trim();
     if (!description) problems.description = 'Describe the credit, like "AP Calculus BC"';
@@ -203,12 +223,16 @@ export class DegreePlan {
     if (code != null) {
       // One record per course: either it's in the plan or a credit stands in for it.
       if (!this.offered.some((c) => c.code === code)) problems.courseCode = `${code} isn't in the course list`;
-      else if (this.creditFor(code)) problems.courseCode = `Another credit already counts as ${code}`;
+      else if (this.credits.some((c, i) => c.courseCode === code && i !== replacing)) {
+        problems.courseCode = `Another credit already counts as ${code}`;
+      }
       else if (this.attempts(code).length > 0) {
         problems.courseCode = `${code} is already in your plan. Remove it from the plan first.`;
       }
     }
-    if (this.credits.length >= MAX_CREDITS) problems.count = `A plan can have at most ${MAX_CREDITS} credits`;
+    if (replacing === undefined && this.credits.length >= MAX_CREDITS) {
+      problems.count = `A plan can have at most ${MAX_CREDITS} credits`;
+    }
     return problems;
   }
 
@@ -218,6 +242,14 @@ export class DegreePlan {
     if (problem) throw new Error(problem);
     const added = { ...credit, description: credit.description.trim() };
     return new DegreePlan(this.offered, this.quarters, this.statuses, [...this.credits, added]);
+  }
+
+  // Changes the credit at `index`, keeping its place. Throws if the server would reject it.
+  replaceCredit(index: number, credit: Credit): DegreePlan {
+    const [problem] = Object.values(this.creditProblems(credit, index));
+    if (problem) throw new Error(problem);
+    const replaced = { ...credit, description: credit.description.trim() };
+    return new DegreePlan(this.offered, this.quarters, this.statuses, this.credits.map((c, i) => (i === index ? replaced : c)));
   }
 
   creditFor(code: string): Credit | undefined {
@@ -293,9 +325,10 @@ export class DegreePlan {
   // already stands in for it, it would put the quarter over MAX_UNITS_PER_QUARTER, or it's
   // already in the plan, unless every attempt so far failed and this quarter is after them
   // (a retake).
+  // An unlisted course already in the plan can be added again too, to retake it.
   addCourse(quarter: number, code: string): DegreePlan {
     this.checkQuarter(quarter);
-    const course = this.offered.find((c) => c.code === code);
+    const course = this.offered.find((c) => c.code === code) ?? this.unlistedCourse(code);
     if (!course) {
       throw new Error(`${code} is not an offered course`);
     }
@@ -314,6 +347,67 @@ export class DegreePlan {
       throw new Error(`${quarterLabel(quarter)} can't have more than ${MAX_UNITS_PER_QUARTER} units`);
     }
     return this.withQuarter(quarter, [...this.quarters[quarter], course]);
+  }
+
+  // Why this plan can't take the unlisted course in `quarter`, field by field; empty if it
+  // can. `replacing` is the name of the unlisted course being edited in that quarter, which
+  // the new fields replace. The server checks the same rules.
+  unlistedProblems(quarter: number, fields: UnlistedCourseFields, replacing?: string): UnlistedCourseProblems {
+    this.checkQuarter(quarter);
+    const problems: UnlistedCourseProblems = {};
+    const name = fields.name.trim();
+    const listed = this.offered.find((c) => c.code.toLowerCase() === name.toLowerCase());
+    // Earlier attempts, for a retake: the one being edited isn't one.
+    const attempts = this.attempts(name).filter((a) => !(name === replacing && a.quarter === quarter));
+    const last = attempts.at(-1);
+    if (!name) problems.name = 'Name the course, like "PHIL 26: Ethics"';
+    else if ([...name].length > MAX_UNLISTED_NAME_LENGTH) {
+      problems.name = `Use at most ${MAX_UNLISTED_NAME_LENGTH} characters`;
+    } else if (hasControlCharacter(name)) problems.name = 'Remove the tab or line break from the name';
+    else if (listed) problems.name = `${listed.code} is in the course list, so search for it instead`;
+    else if (attempts.some((a) => a.status !== 'failed')) problems.name = `${name} is already in your plan`;
+    else if (last && quarter <= last.quarter) {
+      problems.name = `Retake ${name} after ${quarterLabel(last.quarter)}, when it was failed`;
+    }
+
+    const replaced = replacing === undefined ? 0 : (this.unlistedCourse(replacing)?.units ?? 0);
+    if (!Number.isInteger(fields.units) || fields.units < MIN_COURSE_UNITS || fields.units > MAX_UNITS_PER_QUARTER) {
+      problems.units = `Units must be a whole number from ${MIN_COURSE_UNITS} to ${MAX_UNITS_PER_QUARTER}`;
+    } else if (this.unitsIn(quarter) - replaced + fields.units > MAX_UNITS_PER_QUARTER) {
+      problems.units = `${quarterLabel(quarter)} would have more than ${MAX_UNITS_PER_QUARTER} units`;
+    }
+    return problems;
+  }
+
+  // Adds a course that isn't in the course list, trimming its name. Throws if the server
+  // would reject it.
+  addUnlistedCourse(quarter: number, fields: UnlistedCourseFields): DegreePlan {
+    const course = this.checkedUnlisted(quarter, fields);
+    return this.withQuarter(quarter, [...this.quarters[quarter], course]);
+  }
+
+  // Changes the unlisted course `name` in `quarter`, keeping its place and status.
+  editUnlistedCourse(quarter: number, name: string, fields: UnlistedCourseFields): DegreePlan {
+    const status = this.statusIn(quarter, name);
+    const course = this.checkedUnlisted(quarter, fields, name);
+    const statuses = new Map(this.statuses);
+    statuses.delete(courseKey(quarter, name));
+    if (status !== 'planned') statuses.set(courseKey(quarter, course.code), status);
+    return new DegreePlan(
+      this.offered,
+      this.quarters.map((q, i) => (i === quarter ? q.map((c) => (c.code === name ? course : c)) : q)),
+      statuses,
+      this.credits,
+    );
+  }
+
+  // The unlisted course with that name, from any quarter, or undefined.
+  unlistedCourse(name: string): UnlistedCourse | undefined {
+    for (const courses of this.quarters) {
+      const course = courses.find((c) => c.code === name);
+      if (course instanceof UnlistedCourse) return course;
+    }
+    return undefined;
   }
 
   removeCourse(quarter: number, code: string): DegreePlan {
@@ -386,11 +480,13 @@ export class DegreePlan {
 
   // Counts planned and completed courses.
   requirementStatus(requirements: readonly DegreeRequirement[]): RequirementStatus[] {
-    return statusFor(requirements, this.courseCodes(), this.credits, this.offered);
+    const unlisted = this.unlistedWith((status) => status !== 'failed');
+    return statusFor(requirements, this.courseCodes(), this.credits, unlisted, this.offered);
   }
 
   completedRequirementStatus(requirements: readonly DegreeRequirement[]): RequirementStatus[] {
-    return statusFor(requirements, this.completedCodes(), this.credits, this.offered);
+    const unlisted = this.unlistedWith((status) => status === 'completed');
+    return statusFor(requirements, this.completedCodes(), this.credits, unlisted, this.offered);
   }
 
   // stillNeeded and missing count the whole plan.
@@ -426,7 +522,7 @@ export class DegreePlan {
     const otherRows = other.toRows();
     return (
       rows.length === otherRows.length &&
-      rows.every((r, i) => r.code === otherRows[i].code && r.quarter === otherRows[i].quarter && r.status === otherRows[i].status) &&
+      rows.every((r, i) => sameRow(r, otherRows[i])) &&
       this.credits.length === other.credits.length &&
       this.credits.every((c, i) => sameCredit(c, other.credits[i]))
     );
@@ -453,7 +549,11 @@ export class DegreePlan {
   }
 
   toRows(): PlanCourse[] {
-    return this.entries().map((e) => ({ code: e.course.code, quarter: e.quarter, status: e.status }));
+    return this.entries().map(({ course, quarter, status }) => {
+      const row: PlanCourse = { code: course.code, quarter, status };
+      if (course instanceof UnlistedCourse) row.unlisted = { units: course.units, requirementId: course.requirementId };
+      return row;
+    });
   }
 
   // Rows can be in any order. What the server would now reject (a course that isn't offered,
@@ -461,8 +561,8 @@ export class DegreePlan {
   // course a credit stands in for, or a bad credit) is skipped: keeping it would make every
   // later save fail. That can only happen if the rules or the course list changed since.
   // A credit whose course isn't offered any more keeps its units without the course. With
-  // `requirements`, a credit's link to a requirement that doesn't take credit (one saved
-  // before credit had to name its course) is dropped, for the same reason.
+  // `requirements`, a credit's or unlisted course's link to a requirement that doesn't take
+  // credit (a credit saved before credit had to name its course) is dropped, for the same reason.
   static fromRows(
     rows: readonly PlanCourse[],
     offered: readonly Course[],
@@ -480,7 +580,12 @@ export class DegreePlan {
     const byQuarter = [...rows].sort((a, b) => a.quarter - b.quarter);
     for (const row of byQuarter) {
       try {
-        plan = plan.addCourse(row.quarter, row.code);
+        if (row.unlisted) {
+          const requirementId = takesCredit(row.unlisted.requirementId) ? row.unlisted.requirementId : null;
+          plan = plan.addUnlistedCourse(row.quarter, { name: row.code, units: row.unlisted.units, requirementId });
+        } else {
+          plan = plan.addCourse(row.quarter, row.code);
+        }
         if (row.status === 'completed' || row.status === 'failed') {
           plan = plan.setStatus(row.quarter, row.code, row.status);
         }
@@ -489,6 +594,20 @@ export class DegreePlan {
       }
     }
     return plan;
+  }
+
+  // The unlisted courses whose status passes `counts`, from every quarter.
+  private unlistedWith(counts: (status: CourseStatus) => boolean): UnlistedCourse[] {
+    return this.entries().flatMap(({ course, status }) =>
+      course instanceof UnlistedCourse && counts(status) ? [course] : [],
+    );
+  }
+
+  // The unlisted course `fields` describe, trimmed, after checking it fits in `quarter`.
+  private checkedUnlisted(quarter: number, fields: UnlistedCourseFields, replacing?: string): UnlistedCourse {
+    const [problem] = Object.values(this.unlistedProblems(quarter, fields, replacing));
+    if (problem) throw new Error(problem);
+    return new UnlistedCourse({ ...fields, name: fields.name.trim() });
   }
 
   private creditCodes(): string[] {
@@ -521,10 +640,12 @@ export class DegreePlan {
 // Other credit always counts, since it's already earned. `codes` already has the courses
 // credits stand in for; a credit linked by id counts as one more course, but only toward a
 // requirement that takes credit, since for any other it wouldn't say which course it is.
+// An unlisted course meeting a requirement counts the same way.
 function statusFor(
   requirements: readonly DegreeRequirement[],
   codes: string[],
   credits: readonly Credit[],
+  unlisted: readonly UnlistedCourse[],
   offered: readonly Course[],
 ): RequirementStatus[] {
   const have = new Set(codes);
@@ -538,8 +659,12 @@ function statusFor(
       ? credits.filter((c) => c.requirementId !== null && c.requirementId === requirement.requirementId)
       : [];
     const asCourses = credits.filter((c) => c.courseCode !== null && requirement.courses.includes(c.courseCode));
-    const stillNeeded = requirement.stillNeeded(codes, toward.length);
-    const unitsShort = requirement.unitsShort(unitsTaken, toward.reduce((sum, c) => sum + c.units, 0));
+    const meeting = requirement.takesCredit
+      ? unlisted.filter((c) => c.requirementId !== null && c.requirementId === requirement.requirementId)
+      : [];
+    const extraUnits = [...toward, ...meeting].reduce((sum, c) => sum + c.units, 0);
+    const stillNeeded = requirement.stillNeeded(codes, toward.length + meeting.length);
+    const unitsShort = requirement.unitsShort(unitsTaken, extraUnits);
     return {
       requirement,
       satisfied: stillNeeded === 0 && unitsShort === 0,
@@ -547,8 +672,19 @@ function statusFor(
       missing: requirement.missingCourses(codes),
       unitsShort,
       credits: [...toward, ...asCourses],
+      unlisted: meeting,
     };
   });
+}
+
+function sameRow(a: PlanCourse, b: PlanCourse): boolean {
+  return (
+    a.code === b.code &&
+    a.quarter === b.quarter &&
+    a.status === b.status &&
+    a.unlisted?.units === b.unlisted?.units &&
+    a.unlisted?.requirementId === b.unlisted?.requirementId
+  );
 }
 
 function sameCredit(a: Credit, b: Credit): boolean {

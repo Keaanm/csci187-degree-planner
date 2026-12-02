@@ -10,6 +10,7 @@ import Logo from '@/components/layout/Logo';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { COURSE_STATUS_LABELS, CREDIT_KIND_LABELS, YEARS, calendarTerm, yearQuarters } from '@/domain/DegreePlan';
 import type { Credit, DegreePlan, RequirementProgress } from '@/domain/DegreePlan';
+import { UnlistedCourse } from '@/domain/UnlistedCourse';
 import { requirementsFor, usePrograms, useRequirements, useSharedPlan } from '@/api/queries';
 
 // The same colors as the plan page's requirements panel: green completed, blue covered,
@@ -145,7 +146,7 @@ function Quarter({ plan, quarter, afterGraduation }: { plan: DegreePlan; quarter
                     <span className="font-medium">{c.code}</span>{' '}
                     <span className="text-xs text-muted-foreground">{c.units}u</span>
                     <div className="truncate text-xs text-muted-foreground" title={c.title}>
-                      {c.title}
+                      {c instanceof UnlistedCourse ? 'Not in the course list' : c.title}
                     </div>
                   </div>
                 </li>
@@ -162,7 +163,7 @@ function Credits({ credits }: { credits: readonly Credit[] }) {
   return (
     <Card className="gap-3">
       <CardHeader>
-        <CardTitle>Transfer credit</CardTitle>
+        <CardTitle>AP and transfer credit</CardTitle>
       </CardHeader>
       <CardContent>
         {credits.length === 0 ? (

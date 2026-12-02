@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import CoursePicker from '@/components/plan/CoursePicker';
 import PlannedCourse from '@/components/plan/PlannedCourse';
+import UnlistedCourseDialog from '@/components/plan/UnlistedCourseDialog';
 import { QuarterFrame } from '@/components/plan/PlanGrid';
 import { CardContent } from '@/components/ui/card';
 import { afterGraduationText } from '@/domain/graduation';
@@ -21,6 +22,8 @@ export default function QuarterCard({ quarter, warnings, afterGraduation = false
   const locked = quarter <= useConfirmedThrough();
   // The error belongs to the plan it happened on, so any later change clears it.
   const [error, setError] = useState<{ plan: DegreePlan; message: string } | null>(null);
+  // The name to start an unlisted course with, while its form is open.
+  const [addingUnlisted, setAddingUnlisted] = useState<string | null>(null);
 
   function add(code: string) {
     try {
@@ -55,7 +58,9 @@ export default function QuarterCard({ quarter, warnings, afterGraduation = false
         </ul>
         {/* mt-auto lines the pickers up across a row. */}
         <div className="mt-auto space-y-2">
-          {!locked && <CoursePicker label={`Add a course to ${quarterLabel(quarter)}`} onPick={add} />}
+          {!locked && (
+            <CoursePicker label={`Add a course to ${quarterLabel(quarter)}`} onPick={add} onAddUnlisted={setAddingUnlisted} />
+          )}
           {error?.plan === plan && (
             <p className="text-xs text-destructive" role="alert">
               {error.message}
@@ -63,6 +68,9 @@ export default function QuarterCard({ quarter, warnings, afterGraduation = false
           )}
         </div>
       </CardContent>
+      {addingUnlisted !== null && (
+        <UnlistedCourseDialog quarter={quarter} name={addingUnlisted} onClose={() => setAddingUnlisted(null)} />
+      )}
     </QuarterFrame>
   );
 }

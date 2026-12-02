@@ -68,7 +68,7 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
         <DialogHeader>
           <DialogTitle>Share “{openPlan.name}”</DialogTitle>
           <DialogDescription>
-            Anyone with the link, like your advisor, can see this plan without logging in: its courses, transfer credit,
+            Anyone with the link, like your advisor, can see this plan without logging in: its courses, AP and transfer credit,
             emphasis and requirements, as last saved. They can't change it or see your email.
           </DialogDescription>
         </DialogHeader>
