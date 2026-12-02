@@ -176,7 +176,7 @@ Tasks:
 5. Easily able to see what classes they needed because it was shown under emphasis and the bar that shows progress until graduation
 6. Easily able to add courses to future quarters as the same as before
 7. Was a little confusing because they had to figure out they needed to set the class to failed but after that it was smooth sailing.
-8. Struggled a little. They were able to make a copy of their plan with "New plan…" but there's no side by side view, so they had to keep switching between the two plans and remember the units and requirements from each. 
+8. Struggled a little. They added study abroad credit, but it showed up with AP and transfer credit instead of in the quarter they'd be away, so that quarter just looked empty. They'd rather be able to mark the quarter as abroad. 
 9. Easy to do because they added an advanced course and created a warning and listed all the prerequisites that need to be taken.
 10. Had to realize they needed to click the dropdown on the plan but after that they got the link to share the plan easily.
 
