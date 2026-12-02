@@ -114,7 +114,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F50.** Removing a completed or failed course asks first ("Remove CSCI 10 from Year 1 Fall?", "It's marked completed. Removing it clears that too.", with "Keep it" and "Remove course"). (requirements 6, 14, 15)
 - **F51.** Removing a course from the plan also removes its status. (requirement 6)
 - **F52.** After a course is removed, focus moves to that quarter's "Add a course to <quarter>" button (for example "Add a course to Year 1 Fall"). (requirement 6)
-- **F52b.** After a course is removed, its quarter says "Removed CSCI 10." with "Undo", which puts the course back with its status. It goes away once the plan changes in any other way. (requirement 6)
+- **F52b.** After a course is removed, its quarter says "Removed CSCI 10." with "Undo", which puts the course back with its status. It goes away once the plan changes in any other way, or once the quarter is confirmed, and focus then moves to the quarter's "Add course". (requirement 6)
 
 **Moving a course**
 
@@ -173,7 +173,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F83.** Each course's page shows its title, units and description. (requirement 11)
 - **F84.** The course page lists every quarter the course is in the plan with its status (for example "Failed in Year 1 Fall" and "Completed in Year 1 Spring"). (requirements 11, 16)
 - **F85.** When credit stands in for the course, its page says "Completed with credit:" and the credit's description (F150). (requirements 11, 20)
-- **F85b.** A course's page has "Add to plan", which adds it to a quarter the student picks, like F166, unless it's already in the plan or a credit stands in for it. (requirements 5, 11)
+- **F85b.** A course's page has "Add to plan", which adds it to a quarter the student picks, like F166, unless it's already in the plan or a credit stands in for it. For a course whose every attempt failed, it offers only the quarters after the last one (F102). (requirements 5, 11, 16)
 - **F85c.** An address for a code that isn't a course says "Course not found", with a "Search all courses" link to the Courses page. (requirement 10)
 - **F86.** The course page lists its prerequisites, with either/or groups joined by "or". (requirement 11)
 - **F87.** The course page lists the degree requirements it counts toward. (requirement 12)

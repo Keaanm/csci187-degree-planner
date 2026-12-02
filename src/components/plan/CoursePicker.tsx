@@ -46,8 +46,8 @@ export default function CoursePicker({ label, onPick, onAddUnlisted }: {
   const found = catalog.search(search);
   const whereInPlan = (code: string) => {
     if (plan.creditFor(code)) return 'Have credit';
-    const attempt = plan.attempts(code).find((a) => a.status !== 'failed');
-    return attempt ? `In ${quarterLabel(attempt.quarter)}` : null;
+    const quarter = plan.plannedIn(code);
+    return quarter === undefined ? null : `In ${quarterLabel(quarter)}`;
   };
   const groups = [
     { heading: 'Major and other courses', courses: found.filter((c) => !isCore(c)) },

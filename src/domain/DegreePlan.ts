@@ -32,6 +32,18 @@ export function calendarTerm(startYear: number, quarter: number): string {
 // The month and day each term ends. The server uses the same dates.
 const TERM_ENDS: Record<(typeof TERMS)[number], string> = { Fall: '12-15', Winter: '03-25', Spring: '06-15' };
 
+// A year of the plan's school year, like "2025–26" for Year 1 of a student who started in
+// Fall 2025.
+export function schoolYear(startYear: number, year: number): string {
+  const fall = startYear + year;
+  return `${fall}–${String(fall + 1).slice(-2)}`;
+}
+
+// The quarters from `first` to the plan's last, like the open ones after the confirmed past.
+export function quartersFrom(first: number): number[] {
+  return Array.from({ length: Math.max(0, QUARTER_COUNT - first) }, (_, i) => first + i);
+}
+
 // The day a quarter ends, as "YYYY-MM-DD", for a student who started in Fall of startYear:
 // its term's end (TERM_ENDS) in its school year.
 export function quarterEnd(startYear: number, quarter: number): string {
@@ -420,6 +432,11 @@ export class DegreePlan {
     return undefined;
   }
 
+  // The quarter with the course's attempt that isn't failed, or undefined if it has none.
+  plannedIn(code: string): number | undefined {
+    return this.attempts(code).find((a) => a.status !== 'failed')?.quarter;
+  }
+
   // The unlisted course with that name, from any quarter, or undefined.
   unlistedCourse(name: string): UnlistedCourse | undefined {
     for (const courses of this.quarters) {
@@ -433,15 +450,15 @@ export class DegreePlan {
   // as it was, if the course can't go there: the other quarter is full, or a retake would
   // no longer come after its failed attempt.
   moveCourse(from: number, code: string, to: number): DegreePlan {
+    if (to === from) throw new Error(`${code} is already in ${quarterLabel(to)}`);
     const status = this.statusIn(from, code);
     const retake = this.attempts(code).find((a) => a.quarter > from);
     if (retake) throw new Error(`${code} is retaken in ${quarterLabel(retake.quarter)}, so move the retake instead`);
     const course = this.coursesIn(from).find((c) => c.code === code)!;
     const removed = this.removeCourse(from, code);
-    const moved =
-      course instanceof UnlistedCourse && !removed.unlistedCourse(code)
-        ? removed.addUnlistedCourse(to, course)
-        : removed.addCourse(to, code);
+    // An unlisted course keeps its own units and requirement, which can differ from an
+    // earlier failed attempt's.
+    const moved = course instanceof UnlistedCourse ? removed.addUnlistedCourse(to, course) : removed.addCourse(to, code);
     return status === 'planned' ? moved : moved.setStatus(to, code, status);
   }
 

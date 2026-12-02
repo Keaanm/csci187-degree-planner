@@ -1,38 +1,18 @@
-import { useState } from 'react';
 import { ArrowRightLeft } from 'lucide-react';
-import QuarterChoices from '@/components/plan/QuarterChoices';
+import QuarterPopover from '@/components/plan/QuarterPopover';
 import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { QUARTER_COUNT, quarterLabel } from '@/domain/DegreePlan';
+import { quarterLabel, quartersFrom } from '@/domain/DegreePlan';
 import { usePlan } from '@/state/PlanContext';
 import { useConfirmedThrough } from '@/api/queries';
 
 // Moves a course from `quarter` to another quarter the student picks, keeping its status.
 // Confirmed quarters are locked, so they're never offered.
 export default function MoveCourse({ code, quarter }: { code: string; quarter: number }) {
-  const { plan, changePlan } = usePlan();
-  const [open, setOpen] = useState(false);
-  const [error, setError] = useState('');
-  const first = useConfirmedThrough() + 1;
-  const quarters = Array.from({ length: QUARTER_COUNT - first }, (_, i) => first + i).filter((q) => q !== quarter);
-
-  function changeOpen(next: boolean) {
-    setOpen(next);
-    setError('');
-  }
-
-  function move(to: number) {
-    try {
-      changePlan(plan.moveCourse(quarter, code, to));
-      changeOpen(false);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-
+  const { plan } = usePlan();
+  const quarters = quartersFrom(useConfirmedThrough() + 1).filter((q) => q !== quarter);
   return (
-    <Popover open={open} onOpenChange={changeOpen}>
-      <PopoverTrigger asChild>
+    <QuarterPopover
+      trigger={
         <Button
           variant="ghost"
           size="sm"
@@ -41,10 +21,12 @@ export default function MoveCourse({ code, quarter }: { code: string; quarter: n
         >
           <ArrowRightLeft className="size-3.5" /> Move
         </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-64 p-2" align="start">
-        <QuarterChoices heading={`Move ${code} to…`} quarters={quarters} onChoose={move} error={error} />
-      </PopoverContent>
-    </Popover>
+      }
+      heading={`Move ${code} to…`}
+      quarters={quarters}
+      empty="There's no other open quarter to move it to."
+      choose={(to) => plan.moveCourse(quarter, code, to)}
+      align="start"
+    />
   );
 }

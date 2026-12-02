@@ -36,8 +36,10 @@ export default function FinishedQuarters({ today: todayProp }: { today?: Date })
   const [unlocking, setUnlocking] = useState(false);
   const now = useToday();
   const today = todayProp ?? now;
-  const last = student ? lastEndedQuarter(student.startYear, today) : null;
+  if (!student) return null;
+  const last = lastEndedQuarter(student.startYear, today);
   if (last === null) return null;
+  const lastTerm = calendarTerm(student.startYear, last);
 
   const unconfirmed = confirmed < last;
   return (
@@ -47,8 +49,8 @@ export default function FinishedQuarters({ today: todayProp }: { today?: Date })
           <CalendarCheck />
           <AlertTitle>
             {confirmed + 1 === last
-              ? `${quarterLabel(last)} (${calendarTerm(student!.startYear, last)}) has ended`
-              : `${quarterLabel(confirmed + 1)} to ${quarterLabel(last)} (${calendarTerm(student!.startYear, last)}) have ended`}
+              ? `${quarterLabel(last)} (${lastTerm}) has ended`
+              : `${quarterLabel(confirmed + 1)} to ${quarterLabel(last)} (${lastTerm}) have ended`}
           </AlertTitle>
           <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
             Confirm which courses you passed, so they count as completed in all your plans.

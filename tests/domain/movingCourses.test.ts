@@ -41,4 +41,20 @@ describe('moving a course', () => {
     expect(course).toBeInstanceOf(UnlistedCourse);
     expect((course as UnlistedCourse).requirementId).toBe(27);
   });
+
+  it("keeps an unlisted retake's own units and requirement when it moves", () => {
+    const plan = empty()
+      .addUnlistedCourse(0, { name: 'PHIL 26', units: 4, requirementId: 27 })
+      .setStatus(0, 'PHIL 26', 'failed')
+      .addCourse(3, 'PHIL 26')
+      .editUnlistedCourse(3, 'PHIL 26', { name: 'PHIL 26', units: 5, requirementId: null });
+    const [moved] = plan.moveCourse(3, 'PHIL 26', 6).coursesIn(6) as UnlistedCourse[];
+    expect(moved.units).toBe(5);
+    expect(moved.requirementId).toBeNull();
+  });
+
+  it('refuses a move to the quarter the course is already in', () => {
+    expect(() => empty().addCourse(0, 'CSCI 10').moveCourse(0, 'CSCI 10', 0)).toThrow('CSCI 10 is already in Year 1 Fall');
+  });
 });
+

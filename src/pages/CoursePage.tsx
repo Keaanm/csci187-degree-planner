@@ -1,4 +1,6 @@
 import { Link, useParams } from 'react-router';
+import { Plus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import AddToPlan from '@/components/plan/AddToPlan';
 import BackLink from '@/components/layout/BackLink';
 import CourseLink from '@/components/courses/CourseLink';
@@ -83,7 +85,15 @@ function CourseHeading({ course }: { course: Course }) {
           whose every attempt failed can be added again, as a retake. */}
       {!plan.hasCourse(course.code) && (
         <div className="mt-3">
-          <AddToPlan code={course.code} label="Add to plan" />
+          <AddToPlan
+            code={course.code}
+            after={plan.attempts(course.code).at(-1)?.quarter}
+            trigger={
+              <Button variant="outline" size="sm">
+                <Plus /> Add to plan
+              </Button>
+            }
+          />
         </div>
       )}
     </div>

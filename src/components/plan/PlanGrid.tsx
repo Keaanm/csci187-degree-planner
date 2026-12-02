@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from 'cn';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { TERMS, calendarTerm } from '@/domain/DegreePlan';
+import { TERMS, calendarTerm, schoolYear } from '@/domain/DegreePlan';
 
 // Read-only pieces of the 4-year grid, shared by the plan page and a shared plan, so the
 // two look the same.
@@ -9,15 +9,12 @@ import { TERMS, calendarTerm } from '@/domain/DegreePlan';
 // A year's name in its heading, labeling its section by `id`, with its school year (like
 // 2025–26) once the start year is known.
 export function YearTitle({ id, year, startYear }: { id: string; year: number; startYear: number | null }) {
-  const fall = startYear === null ? null : startYear + year;
   return (
     <span className="text-lg font-semibold">
       {/* Only "Year 1" names the section, so screen readers hear it as before. */}
       <span id={id}>Year {year + 1}</span>{' '}
-      {fall !== null && (
-        <span className="ml-2 text-sm font-normal text-muted-foreground">
-          {fall}–{String(fall + 1).slice(-2)}
-        </span>
+      {startYear !== null && (
+        <span className="ml-2 text-sm font-normal text-muted-foreground">{schoolYear(startYear, year)}</span>
       )}
     </span>
   );

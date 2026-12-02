@@ -139,5 +139,25 @@ describe('course page', () => {
     renderAt('/courses/CSCI 999');
     expect((await screen.findByRole('link', { name: 'Search all courses' })).getAttribute('href')).toBe('/courses');
   });
+
+  it("offers a failed course's retake only in the quarters after it", async () => {
+    fakeBackend({ saved: { lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 61', quarter: 3, status: 'failed' }] } });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/courses/CSCI 61']}>
+          <Suspense fallback={<p>Loading…</p>}>
+            <PlansProvider student={ACCOUNT}>
+              <Routes>
+                <Route path="/courses/:code" element={<CoursePage />} />
+              </Routes>
+            </PlansProvider>
+          </Suspense>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to plan' }));
+    expect(screen.queryByRole('button', { name: /^Year 2 Fall/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Year 2 Winter/ })).toBeTruthy();
+  });
 });
 

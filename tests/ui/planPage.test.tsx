@@ -122,6 +122,10 @@ describe('plan page', () => {
     expect(fall.getByRole('status').textContent).toContain('Removed MATH 11.');
     fireEvent.click(fall.getByRole('button', { name: 'Undo' }));
     expect(screen.getByRole('button', { name: 'MATH 11 status: Planned' })).toBeTruthy();
+    // The Undo button goes, so focus moves to the quarter's "Add course".
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add a course to Year 1 Fall' })),
+    );
     expect(fall.queryByRole('button', { name: 'Undo' })).toBeNull();
 
     // A completed course asks first, and can be undone too, result and all.
@@ -232,7 +236,7 @@ describe('plan page', () => {
 
   it('shows the save status on the plan page', async () => {
     renderPage();
-    expect(await screen.findByRole('status')).toBeTruthy();
-    expect(screen.getByRole('status', { name: 'Save status' }).textContent).toBe('');
+    // Each quarter has a status region of its own too, for "Removed …".
+    expect((await screen.findByRole('status', { name: 'Save status' })).textContent).toBe('');
   });
 });

@@ -29,6 +29,7 @@ export default function PlanSwitcher() {
   const { plans, openPlan: current, planId, selectPlan, opening } = usePlans();
   const { saved } = usePlan();
   const [dialog, setDialog] = useState<OpenDialog>(null);
+  const shareLabel = current.shared ? 'Sharing' : 'Share';
   // The dialog picked from the menu, opened when the menu has closed.
   const chosen = useRef<OpenDialog>(null);
   // A plan to open as soon as the open plan's changes are saved. It never needs clearing
@@ -103,8 +104,8 @@ export default function PlanSwitcher() {
       <Button variant="outline" size="sm" onClick={() => setDialog('new')} disabled={opening} aria-label="New plan">
         <Plus /> <span className="hidden sm:inline">New plan</span>
       </Button>
-      <Button variant="outline" size="sm" onClick={() => setDialog('share')} disabled={opening} aria-label={current.shared ? 'Sharing' : 'Share'}>
-        <Link2 /> <span className="hidden sm:inline">{current.shared ? 'Sharing' : 'Share'}</span>
+      <Button variant="outline" size="sm" onClick={() => setDialog('share')} disabled={opening} aria-label={shareLabel}>
+        <Link2 /> <span className="hidden sm:inline">{shareLabel}</span>
       </Button>
       {opening && (
         <span className="text-sm text-muted-foreground" role="status">

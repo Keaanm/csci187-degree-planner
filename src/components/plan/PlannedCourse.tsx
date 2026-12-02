@@ -33,15 +33,21 @@ import { usePlan } from '@/state/PlanContext';
 import { usePlanRequirements } from '@/api/queries';
 import { TOUCH_TARGET } from '@/lib/touchTarget';
 
+// A course removed from a quarter: the plan before and the plan after, so it can be undone
+// while the plan is still the one after.
+export interface Removal {
+  code: string;
+  before: DegreePlan;
+  after: DegreePlan;
+}
+
 // `locked` is for a confirmed quarter: its results change with "Change results" instead.
-// `onRemove` gets the plan from before the course was removed and the one after, so the
-// removal can be undone while the plan is still the one after.
 export default function PlannedCourse({ course, quarter, warning, locked = false, onRemove }: {
   course: Course;
   quarter: number;
   warning?: PrerequisiteWarning;
   locked?: boolean;
-  onRemove: (before: DegreePlan, after: DegreePlan) => void;
+  onRemove: (removal: Removal) => void;
 }) {
   const { plan, changePlan } = usePlan();
   const status = plan.statusIn(quarter, course.code);
@@ -54,7 +60,7 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
   const requirements = usePlanRequirements();
   const remove = () => {
     const after = plan.removeCourse(quarter, course.code);
-    onRemove(plan, after);
+    onRemove({ code: course.code, before: plan, after });
     changePlan(after);
     // The course (and its remove button) is gone, so focus moves to the quarter's "Add course"
     // instead of falling back to the top of the page, once React has removed it.

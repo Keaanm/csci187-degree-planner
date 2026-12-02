@@ -100,6 +100,6 @@ describe('failing and retaking a course', () => {
   it('says when a failed course is the last quarter, so it has nowhere to be retaken', async () => {
     renderPage({ lastSaved: SAVED, courses: [{ code: 'CSCI 10', quarter: 11, status: 'failed' }] });
     fireEvent.click(await screen.findByRole('button', { name: 'Retake CSCI 10' }));
-    expect(screen.getByText("There's no quarter left to put it in.")).toBeTruthy();
+    expect(screen.getByText("There's no quarter left to add it to.")).toBeTruthy();
   });
 });
