@@ -81,4 +81,3 @@ describe('requirement counts', () => {
     expect(requirementCounts(progress, 2)).toEqual({ completed: 0, covered: 1, total: 2 });
   });
 });
-
