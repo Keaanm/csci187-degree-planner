@@ -297,6 +297,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 
 - **F159.** Each requirement shows whether it is completed, covered by the plan, or not covered. (requirements 22, 23)
 - **F160.** The plan says how many requirements are completed and how many more its planned courses cover. (requirements 22, 23)
+- **F160b.** On a screen too narrow for the requirements to sit beside the plan, a "Go to requirements" link under the summary jumps to them. (requirement 22)
 - **F161.** Requirements are grouped into the major, the emphasis and the University Core. (requirement 22)
 - **F162.** Each group shows how many of its requirements are completed. (requirement 22)
 - **F163.** A student can hide or show each group's requirements; the University Core's are hidden when the plan opens. (requirement 22)

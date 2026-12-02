@@ -225,6 +225,13 @@ describe('plan page', () => {
     expect(screen.getByText('166 to go, of 175')).toBeTruthy();
   });
 
+  it('links from the summary to the requirements, which are far down the page on a phone', async () => {
+    renderPage();
+    const link = await screen.findByRole('link', { name: 'Go to requirements' });
+    const target = document.getElementById(link.getAttribute('href')!.slice(1));
+    expect(target?.textContent).toMatch(/^Requirements/);
+  });
+
   it('stretches the units bar to show every unit when a plan has more than 175', async () => {
     const transfer = (description: string) => ({ kind: 'transfer' as const, description, units: 60, requirementId: null });
     renderPage({
