@@ -234,7 +234,7 @@ export function CreditDialog({ requirementId = null, editing, onClose }: {
           <DialogHeader>
             <DialogTitle>{old ? `Edit ${old.description}` : 'Add AP or transfer credit'}</DialogTitle>
             <DialogDescription>
-              It counts as completed. Community college classes, like Running Start, are transfer credit.
+              It counts as completed. Community college classes, even ones taken in high school, are transfer credit.
               A class you take at SCU goes in its quarter instead.
             </DialogDescription>
           </DialogHeader>
