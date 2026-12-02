@@ -146,7 +146,7 @@ The `.drawio` files in `docs/` are the sources; we export the PNGs from them. Ea
 
 | Path | Contents |
 | --- | --- |
-| `src/domain/` | Domain logic in plain TypeScript, kept apart from React so we can unit test it: the CRC diagram's classes (`DegreePlan`, `Catalog`, `DegreeRequirement`, `Course` and `UnlistedCourse`, a course the student adds that isn't in the course list), the prerequisite graph, and graduation and plan-name rules. `Catalog` holds the courses and requirements and does the course lookups |
+| `src/domain/` | Domain logic in plain TypeScript, kept apart from React so we can unit test it: the CRC diagram's classes (`DegreePlan`, `Catalog`, `DegreeRequirement`, `Course`), `UnlistedCourse` (a kind of `Course` the student adds that isn't in the course list), the prerequisite graph, and graduation and plan-name rules. `Catalog` holds the courses and requirements and does the course lookups |
 | `src/api/` | `client.ts` is the only file that calls the backend; `queries.ts` wraps it in TanStack Query hooks |
 | `src/state/` | React contexts for the open plan (`PlanProvider`, which autosaves) and the student's list of plans (`PlansProvider`) |
 | `src/pages/` | One file per route, following the same rule |
