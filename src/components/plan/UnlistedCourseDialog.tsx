@@ -36,7 +36,7 @@ export default function UnlistedCourseDialog({ quarter, editing, name = '', requ
   const confirmed = useConfirmedThrough();
   const requirements = usePlanRequirements();
   const progress = plan.requirementProgress(requirements);
-  const core = progress.filter((p) => p.requirement.takesCredit && p.requirement.requirementId !== null);
+  const core = progress.filter((p) => p.requirement.isCreditTarget);
   const open = Array.from({ length: QUARTER_COUNT - confirmed - 1 }, (_, i) => confirmed + 1 + i);
 
   const [fields, setFields] = useState({

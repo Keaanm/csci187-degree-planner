@@ -51,6 +51,13 @@ describe('a Core area that lists classes', () => {
     expect(new DegreeRequirement({ description: 'Mathematics', courses: [], programKind: 'major' }).takesCredit).toBe(false);
   });
 
+  it('can be picked for credit only when it takes credit and has an id', () => {
+    expect(ethicsWithClasses.isCreditTarget).toBe(true);
+    expect(ethics.isCreditTarget).toBe(true);
+    expect(math.isCreditTarget).toBe(false);
+    expect(new DegreeRequirement({ description: 'Core: Ethics', courses: [], programKind: 'core' }).isCreditTarget).toBe(false);
+  });
+
   it('falls back to "no courses means Core" without a programKind', () => {
     expect(ethics.takesCredit).toBe(true);
     expect(math.takesCredit).toBe(false);
@@ -82,6 +89,9 @@ describe('adding other credit', () => {
     );
     // An emoji counts as one character, as the server counts it.
     expect(empty().addCredit(credit({ description: '🎓'.repeat(100) })).credits).toHaveLength(1);
+    for (const units of [1, 60]) {
+      expect(empty().addCredit(credit({ units })).credits[0].units).toBe(units);
+    }
     for (const units of [0, 61, 4.5, NaN, -4]) {
       expect(() => empty().addCredit(credit({ units }))).toThrow('Units must be a whole number from 1 to 60');
     }

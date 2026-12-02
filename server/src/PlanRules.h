@@ -37,7 +37,7 @@ struct PlanRow {
 struct PlanCredit {
   std::string kind;  // "core", "elective", "ap", "transfer" or "abroad"
   std::string description;
-  int units;  // 1 to 60
+  int units;  // rules::kMinUnits to rules::kMaxCreditUnits
   std::optional<int> requirementId;  // the University Core requirement it counts toward, if any
   std::optional<std::string> courseCode;  // the catalog course it stands in for, if any
 };
@@ -50,6 +50,10 @@ constexpr int kMaxPlans = 20;
 // even with an overload approved, and the most one course can have.
 constexpr int kMaxUnitsPerQuarter = 25;
 constexpr int kMaxCourseUnits = 18;
+// A course or a credit is worth at least one unit.
+constexpr int kMinUnits = 1;
+// Far more than any one credit is worth, so a bigger number is a typo.
+constexpr int kMaxCreditUnits = 60;
 
 // "Year 2 Winter" for quarter 4.
 std::string quarterLabel(int quarter);
@@ -69,8 +73,10 @@ void checkCourses(const std::vector<PlanRow>& rows, const std::vector<std::optio
 // listedCode[i] is the course list's code matching rows[i]'s, ignoring case, if there is one.
 // An unlisted course can't take a listed course's name: the student should add the listed
 // one, which has its prerequisites and counts toward its requirements. Unlisted names also
-// match ignoring case, so "phil 26" and "PHIL 26" can't be two courses.
-void checkUnlistedNames(const std::vector<PlanRow>& rows, const std::vector<std::optional<std::string>>& listedCode);
+// match ignoring case, so "phil 26" and "PHIL 26" can't be two courses. errorPrefix names
+// the plan when it isn't the one being saved.
+void checkUnlistedNames(const std::vector<PlanRow>& rows, const std::vector<std::optional<std::string>>& listedCode,
+                        const std::string& errorPrefix = "");
 // requirementKinds[i] is the program kind of rows[i]'s requirement (see
 // checkCreditRequirements). An unlisted course can only meet a University Core requirement.
 void checkUnlistedRequirements(const std::vector<PlanRow>& rows,

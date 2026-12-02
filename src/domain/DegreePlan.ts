@@ -522,6 +522,11 @@ export class DegreePlan {
     return this.coursesIn(quarter).reduce((sum, c) => sum + c.units, 0);
   }
 
+  // The units in a year's quarters (year 0 is Year 1), counted the same way as unitsIn.
+  unitsInYear(year: number): number {
+    return yearQuarters(year).reduce((sum, q) => sum + this.unitsIn(q), 0);
+  }
+
   // Units of the courses that aren't failed.
   totalUnits(): number {
     return this.entries()

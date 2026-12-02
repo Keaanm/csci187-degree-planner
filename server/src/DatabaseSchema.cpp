@@ -4,6 +4,19 @@
 #include "Database.h"
 #include "DatabaseDetail.h"
 
+namespace {
+
+// A CHECK that `column` is from `low` to `high`. The limits come from the server's own
+// constants, so the tables and the checks in PlanRules and Validation can't drift apart.
+std::string checkBetween(const std::string& column, int low, int high) {
+  return "CHECK (" + column + " BETWEEN " + std::to_string(low) + " AND " + std::to_string(high) + ")";
+}
+
+// Quarters are numbered from 0, a student's first Fall (see Dates.h).
+const std::string kQuarterCheck = checkBetween("quarter", 0, kLastQuarter);
+
+}  // namespace
+
 // Order matters: each step expects the tables and columns the ones before it made.
 void Database::migrate() {
   createTables();
@@ -115,7 +128,7 @@ void Database::createPlanCourse(const std::string& table) {
   exec("CREATE TABLE IF NOT EXISTS " + table + R"sql( (
       plan_id   INTEGER NOT NULL REFERENCES degree_plan(plan_id) ON DELETE CASCADE,
       course_id INTEGER NOT NULL REFERENCES course(course_id) ON DELETE CASCADE,
-      quarter   INTEGER NOT NULL CHECK (quarter BETWEEN 0 AND 11),
+      quarter   INTEGER NOT NULL )sql" + kQuarterCheck + R"sql(,
       status    TEXT NOT NULL CHECK (status IN ('planned', 'completed', 'failed')),
       position  INTEGER NOT NULL,
       PRIMARY KEY (plan_id, course_id, quarter)
@@ -131,9 +144,9 @@ void Database::createUnlistedCourseTable() {
     CREATE TABLE IF NOT EXISTS plan_unlisted_course (
       plan_id        INTEGER NOT NULL REFERENCES degree_plan(plan_id) ON DELETE CASCADE,
       name           TEXT NOT NULL,
-      units          INTEGER NOT NULL CHECK (units BETWEEN 1 AND 18),
+      units          INTEGER NOT NULL )sql" + checkBetween("units", rules::kMinUnits, rules::kMaxCourseUnits) + R"sql(,
       requirement_id INTEGER,
-      quarter        INTEGER NOT NULL CHECK (quarter BETWEEN 0 AND 11),
+      quarter        INTEGER NOT NULL )sql" + kQuarterCheck + R"sql(,
       status         TEXT NOT NULL CHECK (status IN ('planned', 'completed', 'failed')),
       position       INTEGER NOT NULL,
       PRIMARY KEY (plan_id, name, quarter)
@@ -172,7 +185,7 @@ void Database::createCreditTable() {
       plan_id        INTEGER NOT NULL REFERENCES degree_plan(plan_id) ON DELETE CASCADE,
       kind           TEXT NOT NULL CHECK (kind IN ('core', 'elective', 'ap', 'transfer', 'abroad')),
       description    TEXT NOT NULL,
-      units          INTEGER NOT NULL CHECK (units BETWEEN 1 AND 60),
+      units          INTEGER NOT NULL )sql" + checkBetween("units", rules::kMinUnits, rules::kMaxCreditUnits) + R"sql(,
       requirement_id INTEGER,
       position       INTEGER NOT NULL
     );
@@ -184,7 +197,7 @@ void Database::createCreditTable() {
 // confirm one. Added with ALTER TABLE so existing students are kept.
 void Database::addStudentColumns() {
   if (!hasColumn("student", "confirmed_through")) {
-    exec("ALTER TABLE student ADD COLUMN confirmed_through INTEGER CHECK (confirmed_through BETWEEN 0 AND 11)");
+    exec("ALTER TABLE student ADD COLUMN confirmed_through INTEGER " + checkBetween("confirmed_through", 0, kLastQuarter));
   }
 }
 

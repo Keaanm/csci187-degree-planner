@@ -52,3 +52,9 @@ export function QuarterFrame({ quarter, startYear, detail, afterGraduation, clas
     </Card>
   );
 }
+
+// What a year's or quarter's heading says once it's after graduation, with its units if it
+// has any. `unitsText` is how the heading writes them, like "12/19 units".
+export function AfterGraduationDetail({ units, unitsText = `${units} units` }: { units: number; unitsText?: string }) {
+  return units > 0 ? `After graduation · ${unitsText}` : 'After graduation';
+}

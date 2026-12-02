@@ -6,6 +6,16 @@
 
 namespace {
 
+// The last day of each term, as month and day, the same as the frontend's TERM_ENDS
+// (src/domain/DegreePlan.ts). Winter and Spring end in the calendar year after Fall.
+struct MonthDay {
+  int month;
+  int day;
+};
+constexpr MonthDay kFallEnd = {12, 15};
+constexpr MonthDay kWinterEnd = {3, 25};
+constexpr MonthDay kSpringEnd = {6, 15};
+
 // The date `days` days after 1970-01-01 (Howard Hinnant's civil_from_days).
 Date dateFromDays(long long days) {
   days += 719468;
@@ -58,9 +68,9 @@ Date santaClaraDate(std::time_t now) {
 Date quarterEnd(int startYear, int quarter) {
   int fallYear = startYear + quarter / kQuartersPerYear;
   switch (quarter % kQuartersPerYear) {
-    case 0: return {fallYear, 12, 15};
-    case 1: return {fallYear + 1, 3, 25};
-    default: return {fallYear + 1, 6, 15};
+    case 0: return {fallYear, kFallEnd.month, kFallEnd.day};
+    case 1: return {fallYear + 1, kWinterEnd.month, kWinterEnd.day};
+    default: return {fallYear + 1, kSpringEnd.month, kSpringEnd.day};
   }
 }
 

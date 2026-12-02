@@ -188,6 +188,7 @@ All or nothing: on any error below, the server confirms and copies nothing.
 - **400** `"CSCI 61 in Year 2 Winter needs a result: completed or failed"`: a course in a confirmed quarter is still `"planned"`.
 - **400** `"In \"Abroad\": CSCI 62 is in the plan more than once; only a failed attempt can be retaken"`: after the copy, another plan would break the retake rule (for example, it plans a course again that the student has now passed). The student changes that plan first.
 - **400** `"In \"Abroad\": MATH 11 is already in the plan, so a credit can't also stand in for it"`: after the copy, another plan would have both a course and a credit standing in for it (see "Other credit" below).
+- **400** `"In \"Abroad\": phil 26 is already in your plan as PHIL 26"`: after the copy, another plan would have one unlisted course under two names that differ only in case (see "Unlisted courses" below).
 - **404**: `planId` isn't one of the student's plans.
 - **401**: not logged in.
 
@@ -427,12 +428,12 @@ session             (token PK, student_id FK, expires_at)                       
 course              (course_id PK, code UNIQUE, title, units, description)
 course_prerequisite (course_id FK, prerequisite_id FK, prereq_group)                   -- requires; PK (all three)
 program             (program_id PK, name, kind)
-degree_requirement  (requirement_id PK, description, count, program_id FK, units)
+degree_requirement  (requirement_id PK, description, count, program_id FK, units)               -- belongs to (program_id)
 course_requirement  (course_id FK, requirement_id FK, position)                       -- satisfies; PK (course_id, requirement_id)
-degree_plan         (plan_id PK, student_id FK, last_saved, name, program_id FK, share_token UNIQUE) -- owns
+degree_plan         (plan_id PK, student_id FK, last_saved, name, program_id FK, share_token UNIQUE) -- owns; follows (program_id)
 plan_course         (plan_id FK, course_id FK, quarter, status, position)             -- contains; PK (plan_id, course_id, quarter)
-plan_unlisted_course (plan_id FK, name, units, requirement_id, quarter, status, position) -- PK (plan_id, name, quarter)
-plan_credit         (credit_id PK, plan_id FK, kind, description, units, requirement_id, position, course_id FK) -- includes
+plan_unlisted_course (plan_id FK, name, units, requirement_id, quarter, status, position) -- includes; counts toward (requirement_id); PK (plan_id, name, quarter)
+plan_credit         (credit_id PK, plan_id FK, kind, description, units, requirement_id, position, course_id FK) -- includes; counts toward (requirement_id); stands in for (course_id)
 ```
 
 Schema changes must keep existing students and plans: add columns with `ALTER TABLE ... ADD COLUMN`, or copy into a new table and rename it. Don't drop a table that holds student data.

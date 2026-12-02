@@ -100,9 +100,9 @@ A second plan, "Study abroad, Fall 2026", leaves that quarter free for a quarter
 
 We built the app in three stages, adding features only once the ones before them worked.
 
-1. **Walking skeleton (M1).** One path through every layer: add a course to a quarter, warn about a missing prerequisite, check which requirements the plan covers, and save. These are requirements 5, 7, 8 and 23 today.
-2. **MVP (M2).** What a student needs first: record completed courses, look up a course and its prerequisites and requirements, build a 4-year plan, and see which requirements and units remain (requirements 5, 7, 8, 10–12, 14, 22–24). We chose these because both interviewees checked requirements by hand and redid their plans when something changed. After the MVP review we moved saving from the browser to a SQL database.
-3. **Final project.** Accounts, the CS emphases, failed courses and retakes, confirming finished quarters, AP and transfer credit, the University Core and unlisted courses, several "what if" plans, the prerequisite graph, and sharing a plan with an advisor. The table below lists the feedback that shaped this stage.
+- **Walking skeleton (M1).** One path through every layer: add a course to a quarter, warn about a missing prerequisite, check which requirements the plan covers, and save it in the browser's storage. These are requirements 5, 7, 8 and 23 today.
+- **MVP (M2).** What a student needs first: record completed courses, look up a course and its prerequisites and requirements, build a 4-year plan, and see which requirements and units remain (requirements 5, 7, 8, 10–12, 14, 22–24). We chose these because both interviewees checked requirements by hand and redid their plans when something changed. From the MVP on, our C++ backend saves the plan in a SQLite database, since the professor asked for a SQL database instead of the browser's storage.
+- **Final project.** Accounts, the CS emphases, failed courses and retakes, confirming finished quarters, AP and transfer credit, the University Core and unlisted courses, several "what if" plans, the prerequisite graph, and sharing a plan with an advisor. The table below lists the feedback that shaped this stage.
 
 Beyond the proposal, we added failed courses and retakes, confirming finished quarters, the University Core, and turning off a shared link. We dropped the CS minor when Henry left the group (see [the proposal doc](docs/proposal-and-interviews.md)).
 
@@ -128,13 +128,13 @@ Beyond the proposal, we added failed courses and retakes, confirming finished qu
 | Peer review: keep "what if" plans clearly separate | Several named plans, made, copied, renamed and switched from one plan menu (specs F183, F188) |
 | Peer review: progress was on one page and adding courses on another, so it was hard to see what still needed to change | One My Plan page: the summary on top, the 4-year plan, and the requirements panel beside it, where each missing course has a button that adds it to a quarter |
 | Peer review: how does the plan handle graduating early? | The summary says which quarter the plan finishes, and the quarters after it say "After graduation" (specs F172, F181) |
-| MVP: use a SQL database, not the browser's storage | The C++ backend saves everything in SQLite |
+| Walking skeleton: use a SQL database, not the browser's storage | From the MVP on, the C++ backend saves everything in SQLite |
 
 ## Design
 
 ![CRC diagram](docs/crc-diagram-v6.png)
 
-The CRC diagram ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fcrc-diagram-v6.drawio)) shows the domain classes, their responsibilities and what each one knows. In the code, `DegreePlan`, `Catalog`, `DegreeRequirement` and `Course` are classes in `src/domain/`. PlannedCourse and OtherCredit are `Attempt` and `Credit` in `src/domain/DegreePlan.ts`, and Student and Program come from the backend (`src/api/client.ts`).
+The CRC diagram ([open in draw.io](https://viewer.diagrams.net/?highlight=0000ff&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FKeaanm%2Fcsci187-degree-planner%2Fmain%2Fdocs%2Fcrc-diagram-v6.drawio)) shows the domain classes, their responsibilities and what each one knows. In the code, `DegreePlan`, `Catalog`, `DegreeRequirement`, `Course` and `UnlistedCourse` are classes in `src/domain/`. PlannedCourse and OtherCredit are `Attempt` and `Credit` in `src/domain/DegreePlan.ts`, and Student and Program come from the backend (`src/api/client.ts`).
 
 ![ER diagram](docs/er-diagram-v4.png)
 
@@ -146,20 +146,40 @@ The `.drawio` files in `docs/` are the sources; we export the PNGs from them. Ea
 
 | Path | Contents |
 | --- | --- |
-| `src/domain/` | Domain logic in plain TypeScript, kept apart from React so we can unit test it: the CRC diagram's classes (`DegreePlan`, `Catalog`, `DegreeRequirement`, `Course`), `UnlistedCourse` (a kind of `Course` the student adds that isn't in the course list), the prerequisite graph, and graduation and plan-name rules. `Catalog` holds the courses and requirements and does the course lookups |
+| `src/domain/` | Domain logic in plain TypeScript, kept apart from React so we can unit test it: the CRC diagram's classes (`DegreePlan`, `Catalog`, `DegreeRequirement`, `Course`, and `UnlistedCourse`, a kind of `Course` the student adds that isn't in the course list), a course's chain of prerequisites (`prerequisiteChain`), and graduation and plan-name rules. `Catalog` holds the courses and requirements and does the course lookups |
 | `src/api/` | `client.ts` is the only file that calls the backend; `queries.ts` wraps it in TanStack Query hooks |
 | `src/state/` | React contexts for the open plan (`PlanProvider`, which autosaves) and the student's list of plans (`PlansProvider`) |
-| `src/pages/` | One file per route, following the same rule |
-| `src/components/` | UI components in a folder per feature: `plan/` (quarters and courses), `plans/` (making, switching, sharing plans), `requirements/`, `credits/`, `courses/`, `auth/` and `layout/` (header, menus, error states, and `skeletons/` for loading). Each file's default export is one component named after the file; small parts used only by it stay in the same file. A few files also export a close variant, such as `SharedGraduationStatus`. The one exception is `plan/PlanGrid.tsx`, which has no main component: it holds the year and quarter grid pieces that the plan page and the shared page both use. `ui/` holds the shadcn/ui components |
+| `src/pages/` | One file per route; its default export is the page's component, named after the file (`PlanPage.tsx` exports `PlanPage`) |
+| `src/components/` | UI components in a folder per feature (see [Components](#components)) |
 | `src/hooks/`, `src/lib/` | Shared React hooks and small helpers |
 | `src/App.tsx` | Routes: `/login` and `/signup` (the only pages when logged out), `/` (the plan and progress), `/courses` (course lookup), `/courses/:code` (one course), and `/shared/:token` (a shared plan, read-only, with no login) |
 | `src/data/` | Preloaded course and requirement data (see [Course data](#course-data)) |
-| `server/src/` | C++ backend. `Database.cpp` seeds the SQLite tables, loads and saves rows, and calls the plan rules before saving; it throws `RuleViolation` and `PlanNotFound`, not HTTP errors. `PlanRules.cpp` has the plan rules as pure functions (offered courses, unlisted courses, the 25-unit quarter limit, retakes, credit, confirmed quarters, plan limits). `DatabaseSchema.cpp` creates the tables and migrates older databases, `Dates.cpp` has the quarter and Santa Clara date maths, `Routes.cpp` has the HTTP routes, and its `withErrors` maps the database's errors and the request errors to status codes, `Validation.cpp` checks request input (emails, names, credits), `Auth.cpp` hashes passwords and makes random tokens for sessions and share links, `main.cpp` starts the server |
+| `server/src/` | C++ backend (see [Backend files](#backend-files)) |
 | `server/tests/api_test.cpp` | One named test per route or feature, each with its own server and in-memory database; also the migrations. `ctest` runs each test on its own, or `api_test <testName>` runs one |
 | `tests/` | Frontend unit tests. Files ending in `.test.ts` or `.test.tsx` run automatically, and `npm run build` type-checks them along with `src/`. Tests are grouped into `domain/` (the plain TypeScript classes), `api/` (the backend client) and `ui/` (pages and components rendered with Testing Library); `helpers/fakeBackend.ts` stands in for the API |
 | `scripts/demo-account.mjs` | Makes the demo student (`npm run demo`) |
 | `docs/` | The final project's documents and diagrams (see [Documentation](#documentation)) |
 | `.github/workflows/ci.yml` | CI: builds and tests the frontend and the backend on every push and pull request |
+
+### Components
+
+- One folder per feature: `plan/` (quarters and courses), `plans/` (making, switching, sharing plans), `requirements/`, `credits/`, `courses/`, `auth/` and `layout/` (header, menus, error states, and `skeletons/` for loading).
+- Each file's default export is one component named after the file. Small parts used only by it stay in the same file.
+- A few files also export a close variant, such as `SharedGraduationStatus`.
+- The one exception is `plan/PlanGrid.tsx`, which has no main component: it holds the year and quarter grid pieces that the plan page and the shared page both use.
+- `courses/prerequisiteLayout.ts` isn't a component either: it places the prerequisite chain in pixels for `PrerequisiteGraph` to draw.
+- `ui/` holds the shadcn/ui components.
+
+### Backend files
+
+- `Database.cpp` seeds the SQLite tables, loads and saves rows, and calls the plan rules before saving. It throws `RuleViolation` and `PlanNotFound`, not HTTP errors.
+- `PlanRules.cpp` has the plan rules as pure functions: listed courses, unlisted courses, the 25-unit quarter limit, retakes, credit, confirmed quarters and plan limits.
+- `DatabaseSchema.cpp` creates the tables and migrates older databases.
+- `Dates.cpp` has the quarter and Santa Clara date maths.
+- `Routes.cpp` has the HTTP routes. Its `withErrors` maps the database's errors and the request errors to status codes.
+- `Validation.cpp` checks request input (emails, names, credits).
+- `Auth.cpp` hashes passwords and makes random tokens for sessions and share links.
+- `main.cpp` starts the server.
 
 ## Course data
 
