@@ -19,8 +19,8 @@ Primary users: Computer Science students mapping out their classes to graduate o
 | University Core | Yes: every Core area, met with Core classes in their quarters (listed or added by the student) or with transfer credit (specs F44b, F155, F155b) |
 | Visualize prerequisite chains | Yes: a graph on each course's page (spec F90) and warnings in the plan (spec F46) |
 | Quickly test "what if" scenarios | Yes: several named plans, copied from each other (specs F183, F188) |
-| Changing a plan when a class fills up | Partly: a course can be removed from one quarter and added to another, the plan saves itself, and a copied "what if" plan keeps the original safe (specs F53, F188). Knowing which classes are full or offered each quarter needs schedule data we don't have, so backup classes are under "Later" |
-| Study abroad and AP/transfer credit | Yes: AP and transfer credit, which can stand in for a course (specs F137, F150) |
+| Changing a plan when a class fills up | Partly: a course can be moved to another quarter, the plan saves itself, and a copied "what if" plan keeps the original safe (specs F52c, F53, F188). Knowing which classes are full or offered each quarter needs schedule data we don't have, so backup classes are under "Later" |
+| Study abroad and AP/transfer credit | Partly: AP, transfer and study abroad credit, which can stand in for a course (specs F137, F150). A quarter can't be marked as a quarter abroad yet, so that is under "Later" |
 | Share a plan with an advisor | Yes: a read-only link that needs no login (spec F213) |
 | CS minor | No. Henry left the group after the proposal, so the three of us dropped the minor and kept everything else. It is listed under "Later" in [REQUIREMENTS.md](REQUIREMENTS.md) |
 | Advisors or staff entering other majors | No. The proposal named this as a later step |

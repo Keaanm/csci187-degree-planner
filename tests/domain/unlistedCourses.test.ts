@@ -79,6 +79,9 @@ describe('unlisted courses', () => {
     expect(empty().addUnlistedCourse(0, phil).unlistedProblems(3, phil).name).toBe('PHIL 26: Ethics is already in your plan');
     expect(empty().unlistedProblems(0, { ...phil, units: 0 }).units).toBe('Units must be a whole number from 1 to 18');
     expect(empty().unlistedProblems(0, { ...phil, units: 2.5 }).units).toBe('Units must be a whole number from 1 to 18');
+    expect(empty().unlistedProblems(0, { ...phil, units: 19 }).units).toBe('Units must be a whole number from 1 to 18');
+    expect(empty().unlistedProblems(0, { ...phil, units: 18 })).toEqual({});
+    expect(empty().unlistedProblems(0, { ...phil, units: 1 })).toEqual({});
     expect(full.unitsIn(0)).toBe(14);
     expect(full.unlistedProblems(0, phil)).toEqual({});
     expect(full.unlistedProblems(0, { ...phil, units: 12 }).units).toBe("Year 1 Fall can't have more than 25 units");
