@@ -77,6 +77,13 @@ We left these out to keep the scope right for three people (Henry left the group
 - Have their advisor see a list of their students
 - Get recommendations from their advisor in the app
 
+### From usability testing
+The first usability test (see [usability-tests.md](usability-tests.md)) found these, and each needs data or rules we don't have yet.
+- Mark a class they're taking now as in progress
+- Plan a University Core Pathway from the classes that belong to it
+- Have Second Language count only after the three quarters of a language SCU requires
+- Mark a quarter as a quarter abroad
+
 ### Other
 - Choose which study abroad program to take
 - Export their plan as a PDF
