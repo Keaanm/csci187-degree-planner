@@ -325,7 +325,7 @@ A `PUT` with a bad unlisted course gets one of these:
 
 - **400**: a row with both `code` and `name`, or not in this shape.
 - **400** `"CSCI 61 is in the course list, so search for it instead"`: the name is a catalog course's code, in any case.
-- **400** `"phil 26 is already in the plan as PHIL 26"`: two unlisted courses' names differ only in case.
+- **400** `"phil 26 is already in your plan as PHIL 26"`: two unlisted courses' names differ only in case.
 - **400** `"Requirement 99 doesn't exist"` or `"\"requirementId\" must be a University Core requirement"`: as for a credit.
 
 #### Other credit

@@ -701,9 +701,11 @@ function statusFor(
   });
 }
 
-// Course names and codes match ignoring case, so "phil 26" and "PHIL 26" are one course.
+// Course names and codes match ignoring the case of A to Z, so "phil 26" and "PHIL 26" are
+// one course. Only ASCII letters, the same as the server, so both refuse the same names.
 function sameName(a: string, b: string): boolean {
-  return a.toLowerCase() === b.toLowerCase();
+  const lower = (text: string) => text.replace(/[A-Z]/g, (c) => c.toLowerCase());
+  return lower(a) === lower(b);
 }
 
 function sameRow(a: PlanCourse, b: PlanCourse): boolean {

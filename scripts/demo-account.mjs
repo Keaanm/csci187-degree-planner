@@ -41,6 +41,10 @@ const planned = (code, quarter) => ({ code, quarter, status: 'planned' });
 const CORE_CLASS_UNITS = 4;
 // Core: Second Language, which the study abroad plan meets with credit instead.
 const SECOND_LANGUAGE = 23;
+// Program ids are positions in src/data/programs.json.
+const SOFTWARE_EMPHASIS = 2;
+// Confirmed through Year 2 Winter, leaving Year 2 Spring for "Confirm results".
+const CONFIRMED_THROUGH = 4;
 const unlisted = (name, requirementId, quarter, status = 'planned') => ({
   name,
   units: CORE_CLASS_UNITS,
@@ -75,14 +79,14 @@ async function main() {
     return;
   }
   const [main] = await call('GET', '/api/me/plans');
-  await call('PATCH', `/api/me/plans/${main.planId}`, { programId: 2 }); // Software emphasis
+  await call('PATCH', `/api/me/plans/${main.planId}`, { programId: SOFTWARE_EMPHASIS });
   await call('PUT', `/api/me/plans/${main.planId}`, { courses, credits });
-  await call('PATCH', '/api/me', { confirmedThrough: 4, planId: main.planId });
+  await call('PATCH', '/api/me', { confirmedThrough: CONFIRMED_THROUGH, planId: main.planId });
 
   // A "what if": study abroad in Year 3 Fall, with that quarter's classes moved later and
   // the abroad program's Spanish credit meeting Second Language in place of SPAN 2.
   const later = { 'CSCI 169': 11, 'CSCI 168': 10, 'ARTS 74: Digital Photography': 11 };
-  const abroad = await call('POST', '/api/me/plans', { name: 'Study abroad, Fall 2026', copyFrom: main.planId, programId: 2 });
+  const abroad = await call('POST', '/api/me/plans', { name: 'Study abroad, Fall 2026', copyFrom: main.planId, programId: SOFTWARE_EMPHASIS });
   await call('PUT', `/api/me/plans/${abroad.planId}`, {
     courses: courses
       .filter((c) => c.requirementId !== SECOND_LANGUAGE)
