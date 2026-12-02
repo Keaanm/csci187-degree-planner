@@ -52,7 +52,8 @@ describe('plan page', () => {
 
     await setStatus('CHEM 11', 'Completed');
     expect(screen.getByRole('button', { name: 'CHEM 11 status: Completed' })).toBeTruthy();
-    expect(screen.getByText('1 of 27 requirements completed')).toBeTruthy();
+    // CHEM 11 meets both the major's natural science and Core: Natural Science.
+    expect(screen.getByText('2 of 27 requirements completed')).toBeTruthy();
     expect(screen.getByText(/5 units completed/)).toBeTruthy();
     expect(within(requirement('Natural science (one course)')).getByText('Completed')).toBeTruthy();
   });
@@ -131,7 +132,7 @@ describe('plan page', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Add a course to Year 1 Fall' }));
     fireEvent.change(screen.getByPlaceholderText('Search courses…'), { target: { value: 'zzz' } });
-    expect(screen.getByText('No matching courses.')).toBeTruthy();
+    expect(screen.getByText('No matching courses in our list.')).toBeTruthy();
     expect(within(screen.getByRole('listbox')).queryByRole('option')).toBeNull();
   });
 
@@ -176,9 +177,9 @@ describe('plan page', () => {
     expect(await screen.findByText('No courses yet · 27 requirements and 175 units to go')).toBeTruthy();
     cleanup();
     renderPage({ lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 5, status: 'planned' }] });
-    // ACCOUNT started in Fall 2025.
+    // ACCOUNT started in Fall 2025. CSCI 10 also meets Core: Science, Technology & Society.
     expect(
-      await screen.findByText('Finishes Spring 2027 (Year 2 Spring) · 27 requirements and 170 units to go'),
+      await screen.findByText('Finishes Spring 2027 (Year 2 Spring) · 26 requirements and 170 units to go'),
     ).toBeTruthy();
   });
 

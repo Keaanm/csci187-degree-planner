@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import AddToPlan from '@/components/plan/AddToPlan';
 import CourseLink from '@/components/courses/CourseLink';
-import { CreditDialog } from '@/components/credits/OtherCredit';
+import { CreditDialog } from '@/components/credits/TransferCredit';
+import UnlistedCourseDialog from '@/components/plan/UnlistedCourseDialog';
 import RequirementStateIcon from '@/components/requirements/RequirementStateIcon';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import type { RequirementProgress } from '@/domain/DegreePlan';
 
 const LABELS: Record<RequirementProgress['state'], string> = {
@@ -14,14 +16,16 @@ const LABELS: Record<RequirementProgress['state'], string> = {
 };
 
 // One requirement: a single line once it's met; otherwise what would meet it. Credit that
-// replaces one of a requirement's courses is added from the Other credit card, naming the
-// course; a Core requirement, which only credit meets, also has its own "+".
+// replaces one of a requirement's courses is added from the AP and transfer credit card,
+// naming the course. A University Core requirement lists only a few of its classes, so its
+// "+" adds any other class (a course that isn't listed) or credit toward it.
 export default function RequirementItem({ progress }: { progress: RequirementProgress }) {
-  const { requirement, state, stillNeeded, missing, unitsShort, credits } = progress;
-  const [adding, setAdding] = useState(false);
-  // A University Core requirement lists no courses, so only other credit meets it.
-  const creditOnly = requirement.takesCredit;
-  const addCredit = state === 'missing' && requirement.requirementId !== null && creditOnly;
+  const { requirement, state, stillNeeded, missing, unitsShort, credits, unlisted } = progress;
+  const [adding, setAdding] = useState<'course' | 'credit' | null>(null);
+  // Some Core requirements, like the Pathway, list no classes at all.
+  const listsNone = requirement.courses.length === 0;
+  const canAddMore = state === 'missing' && requirement.requirementId !== null && requirement.takesCredit;
+  const meetsWith = [...unlisted.map((c) => c.name), ...credits.map((c) => c.description)];
 
   return (
     <li className="flex gap-2 text-sm">
@@ -31,32 +35,38 @@ export default function RequirementItem({ progress }: { progress: RequirementPro
           <span className={state === 'completed' ? 'text-muted-foreground' : 'font-medium'}>
             {shortName(requirement.description)}
           </span>
-          {addCredit && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="ml-auto size-5 shrink-0"
-              aria-label={`Add credit for ${requirement.description}`}
-              title="Add credit"
-              onClick={() => setAdding(true)}
-            >
-              <Plus />
-            </Button>
+          {canAddMore && (
+            // Not modal, so the page behind it doesn't jump while it's open.
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="ml-auto size-5 shrink-0"
+                  aria-label={`Add a course or credit for ${requirement.description}`}
+                  title="Add a course or credit"
+                >
+                  <Plus />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setAdding('course')}>Add a course that isn’t listed…</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setAdding('credit')}>Add AP or transfer credit…</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
         </div>
         {state === 'completed' && <div className="sr-only">Completed</div>}
         {state === 'planned' && <div className="text-xs text-blue-700 dark:text-blue-400">Covered by your plan</div>}
-        {credits.length > 0 && (
-          <div className="text-xs text-muted-foreground">With {credits.map((c) => c.description).join(', ')}</div>
-        )}
-        {state === 'missing' && creditOnly && (stillNeeded > 1 || unitsShort > 0) && (
+        {meetsWith.length > 0 && <div className="text-xs text-muted-foreground">With {meetsWith.join(', ')}</div>}
+        {state === 'missing' && listsNone && (stillNeeded > 1 || unitsShort > 0) && (
           <div className="text-xs text-muted-foreground">
-            {[stillNeeded > 0 && more(stillNeeded, 'credit'), unitsShort > 0 && more(unitsShort, 'unit')]
+            {[stillNeeded > 0 && more(stillNeeded, 'course'), unitsShort > 0 && more(unitsShort, 'unit')]
               .filter(Boolean)
               .join(', ')}
           </div>
         )}
-        {state === 'missing' && !creditOnly && stillNeeded > 0 && (
+        {state === 'missing' && !listsNone && stillNeeded > 0 && (
           <>
             <div className="text-xs text-muted-foreground">
               Add {stillNeeded === missing.length ? '' : `${stillNeeded === 1 ? 'one' : stillNeeded} of `}
@@ -72,7 +82,10 @@ export default function RequirementItem({ progress }: { progress: RequirementPro
             </ul>
           </>
         )}
-        {adding && <CreditDialog requirementId={requirement.requirementId} onClose={() => setAdding(false)} />}
+        {adding === 'course' && (
+          <UnlistedCourseDialog requirementId={requirement.requirementId} onClose={() => setAdding(null)} />
+        )}
+        {adding === 'credit' && <CreditDialog requirementId={requirement.requirementId} onClose={() => setAdding(null)} />}
       </div>
     </li>
   );
@@ -85,7 +98,7 @@ function shortName(description: string): string {
   return short.charAt(0).toUpperCase() + short.slice(1);
 }
 
-// "1 more credit", "4 more units".
+// "1 more course", "4 more units".
 function more(count: number, thing: string): string {
   return `${count} more ${thing}${count === 1 ? '' : 's'}`;
 }

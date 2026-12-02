@@ -10,6 +10,8 @@ import Logo from '@/components/layout/Logo';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { COURSE_STATUS_LABELS, CREDIT_KIND_LABELS, YEARS, calendarTerm, yearQuarters } from '@/domain/DegreePlan';
 import type { Credit, DegreePlan, RequirementProgress } from '@/domain/DegreePlan';
+import { UnlistedCourse } from '@/domain/UnlistedCourse';
+import UnlistedCourseNote from '@/components/plan/UnlistedCourseNote';
 import { requirementsFor, usePrograms, useRequirements, useSharedPlan } from '@/api/queries';
 
 // The same colors as the plan page's requirements panel: green completed, blue covered,
@@ -121,6 +123,8 @@ function Year({ plan, year, afterGraduation }: {
 }
 
 function Quarter({ plan, quarter, afterGraduation }: { plan: DegreePlan; quarter: number; afterGraduation: boolean }) {
+  // Every requirement, so an unlisted course names its Core requirement whatever the emphasis.
+  const requirements = useRequirements();
   const units = plan.unitsIn(quarter);
   return (
     <QuarterFrame
@@ -144,9 +148,13 @@ function Quarter({ plan, quarter, afterGraduation }: { plan: DegreePlan; quarter
                   <div className="min-w-0">
                     <span className="font-medium">{c.code}</span>{' '}
                     <span className="text-xs text-muted-foreground">{c.units}u</span>
-                    <div className="truncate text-xs text-muted-foreground" title={c.title}>
-                      {c.title}
-                    </div>
+                    {c instanceof UnlistedCourse ? (
+                      <UnlistedCourseNote course={c} requirements={requirements} />
+                    ) : (
+                      <div className="truncate text-xs text-muted-foreground" title={c.title}>
+                        {c.title}
+                      </div>
+                    )}
                   </div>
                 </li>
               );
@@ -162,7 +170,7 @@ function Credits({ credits }: { credits: readonly Credit[] }) {
   return (
     <Card className="gap-3">
       <CardHeader>
-        <CardTitle>Other credit</CardTitle>
+        <CardTitle>AP and transfer credit</CardTitle>
       </CardHeader>
       <CardContent>
         {credits.length === 0 ? (

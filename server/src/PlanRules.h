@@ -18,10 +18,18 @@ struct RuleViolation : std::runtime_error {
   using std::runtime_error::runtime_error;
 };
 
+// A course the student added that isn't in the course list, like a University Core class we
+// don't list: its units, and the University Core requirement it meets, if any.
+struct UnlistedCourse {
+  int units;
+  std::optional<int> requirementId;
+};
+
 struct PlanRow {
-  std::string code;
+  std::string code;  // for an unlisted course, the name the student gave it
   int quarter;
   std::string status;  // "planned", "completed" or "failed"
+  std::optional<UnlistedCourse> unlisted;  // set only for a course that isn't in the course list
 };
 
 // One unit of other credit on a plan: AP, transfer, study abroad, or Core/elective units
@@ -38,6 +46,8 @@ namespace rules {
 
 // Plenty for "what if" plans; stops someone filling the database with them.
 constexpr int kMaxPlans = 20;
+// Same limit as the frontend (src/domain/DegreePlan.ts). No one course can be more either.
+constexpr int kMaxUnitsPerQuarter = 18;
 
 // "Year 2 Winter" for quarter 4.
 std::string quarterLabel(int quarter);
@@ -52,8 +62,17 @@ void checkIsEmphasis(const std::optional<std::string>& programKind);
 
 // unitsOf[i] is rows[i]'s course units, or std::nullopt if it isn't an offered course.
 // Reports the first problem in row order: a course that isn't offered, or a quarter over
-// the unit limit.
+// the unit limit. For an unlisted course, unitsOf[i] is the units it was given.
 void checkCourses(const std::vector<PlanRow>& rows, const std::vector<std::optional<int>>& unitsOf);
+// listedCode[i] is the course list's code matching rows[i]'s, ignoring case, if there is one.
+// An unlisted course can't take a listed course's name: the student should add the listed
+// one, which has its prerequisites and counts toward its requirements. Unlisted names also
+// match ignoring case, so "phil 26" and "PHIL 26" can't be two courses.
+void checkUnlistedNames(const std::vector<PlanRow>& rows, const std::vector<std::optional<std::string>>& listedCode);
+// requirementKinds[i] is the program kind of rows[i]'s requirement (see
+// checkCreditRequirements). An unlisted course can only meet a University Core requirement.
+void checkUnlistedRequirements(const std::vector<PlanRow>& rows,
+                               const std::vector<std::optional<std::string>>& requirementKinds);
 // The retake rule: a course can be in a plan more than once only if every attempt but the
 // last is failed, each in a later quarter. errorPrefix names the plan when it isn't the
 // one being saved.

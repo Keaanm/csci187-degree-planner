@@ -13,6 +13,7 @@ void Database::migrate() {
   createCreditTable();
   addShareColumn();
   addCreditCourseColumn();
+  createUnlistedCourseTable();
 }
 
 bool Database::hasColumn(const std::string& table, const std::string& column) {
@@ -119,6 +120,25 @@ void Database::createPlanCourse(const std::string& table) {
       position  INTEGER NOT NULL,
       PRIMARY KEY (plan_id, course_id, quarter)
     ))sql");
+}
+
+// Courses a student added that aren't in the course list, like a University Core class we
+// don't list. Each is in a quarter like a plan_course row and shares its position numbers,
+// so the two tables together keep the order the student added courses. requirement_id is
+// the University Core requirement it meets; like plan_credit's, it has no foreign key.
+void Database::createUnlistedCourseTable() {
+  exec(R"sql(
+    CREATE TABLE IF NOT EXISTS plan_unlisted_course (
+      plan_id        INTEGER NOT NULL REFERENCES degree_plan(plan_id) ON DELETE CASCADE,
+      name           TEXT NOT NULL,
+      units          INTEGER NOT NULL CHECK (units BETWEEN 1 AND 18),
+      requirement_id INTEGER,
+      quarter        INTEGER NOT NULL CHECK (quarter BETWEEN 0 AND 11),
+      status         TEXT NOT NULL CHECK (status IN ('planned', 'completed', 'failed')),
+      position       INTEGER NOT NULL,
+      PRIMARY KEY (plan_id, name, quarter)
+    )
+  )sql");
 }
 
 // A credit can stand in for a catalog course (AP Calculus for MATH 11): course_id, NULL when

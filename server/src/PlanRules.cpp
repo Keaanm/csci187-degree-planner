@@ -2,6 +2,7 @@
 #include "PlanRules.h"
 
 #include <algorithm>
+#include <cctype>
 #include <iterator>
 #include <map>
 
@@ -9,16 +10,33 @@ namespace rules {
 
 namespace {
 
-// Same limit as the frontend (src/domain/DegreePlan.ts).
-constexpr int kMaxUnitsPerQuarter = 18;
+// ASCII letters in lowercase, so names compare ignoring case.
+std::string lowercase(std::string text) {
+  for (char& c : text) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  return text;
+}
 
-// The courses in one quarter, as a set: only which courses, not how many times.
+// The courses in one quarter, as a set: only which courses, not how many times or their
+// results. An unlisted course is also its units and requirement, so editing those in a
+// confirmed quarter counts as a change too.
 std::set<std::string> coursesIn(const std::vector<PlanRow>& rows, int quarter) {
-  std::set<std::string> codes;
+  std::set<std::string> courses;
   for (const auto& row : rows) {
-    if (row.quarter == quarter) codes.insert(row.code);
+    if (row.quarter != quarter) continue;
+    std::string course = row.code;
+    if (row.unlisted) {
+      course += "|" + std::to_string(row.unlisted->units) + "|" +
+                (row.unlisted->requirementId ? std::to_string(*row.unlisted->requirementId) : "");
+    }
+    courses.insert(course);
   }
-  return codes;
+  return courses;
+}
+
+// Throws unless `kind`, the program kind of requirement `id`, is a University Core one.
+void checkCoreRequirement(int id, const std::optional<std::string>& kind) {
+  if (!kind) throw RuleViolation("Requirement " + std::to_string(id) + " doesn't exist");
+  if (*kind != "core") throw RuleViolation("\"requirementId\" must be a University Core requirement");
 }
 
 }  // namespace
@@ -71,16 +89,35 @@ void checkAttempts(const std::vector<PlanRow>& rows, const std::string& errorPre
   }
 }
 
-// Only a Core requirement: Core courses aren't in our catalog, so credit is the only way to
-// meet them. A credit toward a course-list requirement names the course instead.
+// Only a Core requirement: a Core area lists just a few of the classes that meet it, so a
+// credit can count toward the area itself. A credit toward a major or emphasis requirement
+// names the course instead.
 void checkCreditRequirements(const std::vector<PlanCredit>& credits,
                              const std::vector<std::optional<std::string>>& requirementKinds) {
   for (size_t i = 0; i < credits.size(); ++i) {
-    if (!credits[i].requirementId) continue;
-    if (!requirementKinds[i]) {
-      throw RuleViolation("Requirement " + std::to_string(*credits[i].requirementId) + " doesn't exist");
+    if (credits[i].requirementId) checkCoreRequirement(*credits[i].requirementId, requirementKinds[i]);
+  }
+}
+
+void checkUnlistedNames(const std::vector<PlanRow>& rows, const std::vector<std::optional<std::string>>& listedCode) {
+  std::map<std::string, std::string> byLowercase;  // lowercased name -> the name as saved first
+  for (size_t i = 0; i < rows.size(); ++i) {
+    if (!rows[i].unlisted) continue;
+    const std::string& name = rows[i].code;
+    if (listedCode[i]) throw RuleViolation(*listedCode[i] + " is in the course list, so search for it instead");
+    auto [first, added] = byLowercase.try_emplace(lowercase(name), name);
+    if (!added && first->second != name) {
+      throw RuleViolation(name + " is already in your plan as " + first->second);
     }
-    if (*requirementKinds[i] != "core") throw RuleViolation("\"requirementId\" must be a University Core requirement");
+  }
+}
+
+void checkUnlistedRequirements(const std::vector<PlanRow>& rows,
+                               const std::vector<std::optional<std::string>>& requirementKinds) {
+  for (size_t i = 0; i < rows.size(); ++i) {
+    if (rows[i].unlisted && rows[i].unlisted->requirementId) {
+      checkCoreRequirement(*rows[i].unlisted->requirementId, requirementKinds[i]);
+    }
   }
 }
 

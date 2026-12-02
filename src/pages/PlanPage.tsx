@@ -1,4 +1,4 @@
-import OtherCredit from '@/components/credits/OtherCredit';
+import TransferCredit from '@/components/credits/TransferCredit';
 import PlanSummary from '@/components/plan/PlanSummary';
 import PlanSwitcher from '@/components/plans/PlanSwitcher';
 import RequirementsPanel from '@/components/requirements/RequirementsPanel';
@@ -18,8 +18,8 @@ export default function PlanPage() {
       <PlanSummary />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="space-y-6">
-          {/* AP and transfer credit come before Year 1, so other credit starts the timeline. */}
-          <OtherCredit />
+          {/* AP and transfer credit come before Year 1, so that credit starts the timeline. */}
+          <TransferCredit />
           {Array.from({ length: YEARS }, (_, year) => (
             <YearRow key={year} year={year} />
           ))}

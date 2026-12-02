@@ -55,6 +55,18 @@ std::int64_t integerOf(const nlohmann::json& value);
 // for an int). Callers decide whether that's a 400 or a 404.
 std::optional<int> parseId(const nlohmann::json& value);
 
+// "requirementId" from a credit or an unlisted course: an id, or std::nullopt when it's
+// missing or null. Throws BadRequest for a value no requirement could have.
+std::optional<int> parseRequirementId(const nlohmann::json& c);
+
+// An unlisted course's "name", checked like a credit's description: trimmed, not empty, not
+// too long, with no control characters.
+// Throws BadRequest if the row also has a "code".
+std::string parseUnlistedName(const nlohmann::json& c);
+// An unlisted course's units (1 to the quarter's unit limit) and requirementId. savePlan
+// checks that the requirement is a University Core one.
+UnlistedCourse parseUnlistedCourse(const nlohmann::json& c);
+
 // One credit: { kind, description, units, requirementId (an id or null, optional),
 // courseCode (a course code or null, optional) }. Throws BadRequest with the message the
 // API returns. savePlan checks that the ids and codes exist.

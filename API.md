@@ -38,7 +38,7 @@ A course with no prerequisites has `"prerequisites": []`. `[["CSCI 60"], ["CSCI 
 Every degree requirement, for every program.
 
 - `count` is how many of `courses` a student needs. When a student needs every listed course, `count` equals the number of courses.
-- `programId` is the program it belongs to (see `GET /api/programs`).
+- `programId` is the program it belongs to (see `GET /api/programs`), and `programKind` that program's kind: `"major"`, `"emphasis"` or `"core"`. Credit can count toward a requirement by its id only when `programKind` is `"core"`.
 - `units` is the minimum units, for the requirements the bulletin also measures in units, and otherwise `null`.
 
 ```json
@@ -48,25 +48,37 @@ Every degree requirement, for every program.
     "description": "Software emphasis: electives (two courses)",
     "count": 2,
     "programId": 2,
+    "programKind": "emphasis",
     "units": null,
     "courses": ["CSCI 168", "CSCI 180", "CSCI 183"]
+  },
+  {
+    "requirementId": 27,
+    "description": "Core: Ethics",
+    "count": 1,
+    "programId": 6,
+    "programKind": "core",
+    "units": null,
+    "courses": ["ENGR 19"]
   },
   {
     "requirementId": 33,
     "description": "Core: Pathway (four courses, at least 16 units)",
     "count": 4,
     "programId": 6,
+    "programKind": "core",
     "units": 16,
     "courses": []
   }
 ]
 ```
 
-University Core requirements list no courses, because Core courses aren't in our catalog.
+Each University Core area lists a few real SCU classes that meet it, which are in `GET /api/courses` like any other course.
 
-- Each Core area needs one course (a Pathway needs four), which comes from other credit (see "Other credit" below).
+- Each Core area needs one course (a Pathway needs four). Either one of its classes in the plan or a credit toward it (see "Other credit" below, shown in the app as "Transfer credit") meets it.
+- The Pathway lists no classes, since a pathway is a theme the student picks, so only credit meets it.
+- Some major courses also meet a Core area, as the Core site lists them: MATH 11 and MATH 12 (Mathematics), PHYS 31, CHEM 11, ENVS 21 and ENVS 23 (Natural Science), and CSCI 10 (Science, Technology & Society).
 - The frontend checks the major's requirements, the open plan's emphasis's, and the Core's.
-- Only other credit can meet the Core's requirements.
 
 The data follows the 2026-27 SCU Undergraduate Bulletin (College of Arts and Sciences, B.S. in Computer Science), with these simplifications:
 
@@ -74,6 +86,8 @@ The data follows the 2026-27 SCU Undergraduate Bulletin (College of Arts and Sci
 - Electives list only the courses the bulletin names. Its "or any other upper-division CSCI course below 190 or CSEN course below 188" option isn't modeled yet.
 - Prerequisites only name courses in our catalog. For example, CSCI 164's "CSCI 163 or CSEN 179" is just CSCI 163, and MATH 175 has none, because MATH 52 isn't in the catalog.
 - The Core areas follow the bulletin's list for Arts and Sciences students, for students who start as first-years.
+- Each Core area lists only a few of the classes that meet it, taken from the Core Curriculum site (scu.edu/provost/core), with titles and units from the bulletin. Any other Core class can be added as credit toward the area.
+- A language class's prerequisite (SPAN 3, say, or a placement test) isn't modeled, since the lower language classes aren't in the catalog.
 
 ## Accounts and sessions
 
@@ -239,6 +253,7 @@ One plan.
 - A failed course counts toward nothing. The student can then plan the same course again in a later quarter.
 - So a course is in a plan more than once when every earlier attempt is `"failed"`.
 - Within each quarter, courses come back in the order the student added them.
+- A course that isn't in our catalog (an *unlisted course*, like most University Core classes) has a `name` instead of a `code`, with its `units` and the University Core `requirementId` it meets, or `null`. See "Unlisted courses" below.
 - `lastSaved` is `null` until the student first saves the plan.
 
 ```json
@@ -247,7 +262,8 @@ One plan.
   "lastSaved": "2026-10-30T20:00:00.000Z",
   "courses": [
     { "code": "CSCI 10", "quarter": 0, "status": "completed" },
-    { "code": "CSCI 60", "quarter": 1, "status": "planned" }
+    { "code": "CSCI 60", "quarter": 1, "status": "planned" },
+    { "name": "PHIL 26: Ethics", "units": 4, "requirementId": 27, "quarter": 1, "status": "planned" }
   ],
   "credits": [
     { "kind": "ap", "description": "AP Calculus BC", "units": 8, "requirementId": null, "courseCode": "MATH 11" },
@@ -283,7 +299,7 @@ Rows can be in any order. The frontend shows an error for any non-2xx response.
 
 - **400**: the body isn't in this shape.
 - **400** `"FAKE 1 is not an offered course"`: a course that isn't offered.
-- **400** `"Year 1 Fall can't have more than 18 units"`: a quarter over 18 units. A failed course still counts toward them.
+- **400** `"Year 1 Fall can't have more than 18 units"`: a quarter over 18 units. A failed course, and an unlisted course, still count toward them.
 - **400**: a course listed twice in the same quarter.
 - **400**: a course listed more than once where an earlier attempt isn't `"failed"`.
 
@@ -292,12 +308,29 @@ Confirmed quarters (0 through the student's `confirmedThrough`, see `PATCH /api/
 - For each confirmed quarter, the `PUT` must send exactly the courses already saved there, each `"completed"` or `"failed"`, in any order.
 - The "Change results" dialog sends new results this way, then calls `PATCH /api/me`.
 - Quarters after `confirmedThrough` change freely.
-- **400** `"Year 1 Fall is confirmed: only its results can change"`: a confirmed quarter gains, loses or moves a course.
+- **400** `"Year 1 Fall is confirmed: only its results can change"`: a confirmed quarter gains, loses or moves a course, or an unlisted course there changes its name, units or `requirementId`.
 - **400** `"CSCI 10 in Year 1 Fall needs a result: completed or failed"`: a course in a confirmed quarter is `"planned"`.
 
 A rejected `PUT` saves nothing, neither courses nor credits.
 
+#### Unlisted courses
+
+A course row with `name` instead of `code` is a course that isn't in our catalog, in its quarter like any other. It counts toward the quarter's 18 units, follows the retake rule by its name, and is copied when quarters are confirmed or a plan is copied.
+
+- `name`: what the student calls it, like "PHIL 26: Ethics". Trimmed like a plan name, 1 to 100 characters, with no control characters. It can't be a catalog course's code, in any case. Names match ignoring case, so a retake must use the same name, letter for letter.
+- `units`: an integer from 1 to 18.
+- `requirementId`: the University Core requirement it meets, as for a credit, or `null`. It can be left out, which means `null`.
+
+A `PUT` with a bad unlisted course gets one of these:
+
+- **400**: a row with both `code` and `name`, or not in this shape.
+- **400** `"CSCI 61 is in the course list, so search for it instead"`: the name is a catalog course's code, in any case.
+- **400** `"phil 26 is already in your plan as PHIL 26"`: two unlisted courses' names differ only in case.
+- **400** `"Requirement 99 doesn't exist"` or `"\"requirementId\" must be a University Core requirement"`: as for a credit.
+
 #### Other credit
+
+The app calls this "AP and transfer credit"; the API keeps the name `credits`. The app offers `"ap"`, `"transfer"` and `"abroad"` for new credit. `"core"` and `"elective"` are from before unlisted courses, and the server still accepts them.
 
 Each credit is:
 
@@ -319,7 +352,7 @@ A `PUT` with bad credits gets one of these:
 - **400** `"MATH 11 is already in the plan, so a credit can't also stand in for it"`: the course is also one of the plan's courses, with any status.
 - A `PUT` without `credits` checks its courses against the saved credits.
 
-Each credit counts as one course toward its requirement, so one credit meets a Core area. A Pathway also needs its credits to add up to its `units`. Counting credits toward requirements and the 175 units is up to the frontend.
+Each credit, like each unlisted course, counts as one course toward its requirement, so one credit meets a Core area. A Pathway also needs its credits to add up to its `units`. Counting credits toward requirements and the 175 units is up to the frontend.
 
 We removed `GET` and `PUT /api/me/plan` (a student's first plan, with no id in the URL) once the frontend moved to these routes.
 
@@ -398,6 +431,7 @@ degree_requirement  (requirement_id PK, description, count, program_id FK, units
 course_requirement  (course_id FK, requirement_id FK, position)                       -- satisfies; PK (course_id, requirement_id)
 degree_plan         (plan_id PK, student_id FK, last_saved, name, program_id FK, share_token UNIQUE) -- owns
 plan_course         (plan_id FK, course_id FK, quarter, status, position)             -- contains; PK (plan_id, course_id, quarter)
+plan_unlisted_course (plan_id FK, name, units, requirement_id, quarter, status, position) -- PK (plan_id, name, quarter)
 plan_credit         (credit_id PK, plan_id FK, kind, description, units, requirement_id, position, course_id FK) -- includes
 ```
 
@@ -405,14 +439,14 @@ Schema changes must keep existing students and plans: add columns with `ALTER TA
 
 Implementation notes:
 
-- `position` keeps the order of courses within a requirement, of courses within a plan's quarter, and of a plan's credits.
+- `position` keeps the order of courses within a requirement, of courses within a plan's quarter, and of a plan's credits. `plan_course` and `plan_unlisted_course` share one count per plan, so a quarter's listed and unlisted courses keep the order they were added in.
 - Program and requirement ids are their position in `programs.json` and `requirements.json`, starting at 1, so they only stay the same if we add new entries at the end. Course ids survive a reseed, because the server upserts courses by `code`.
 - `degree_plan.plan_id` and `plan_credit.credit_id` are `AUTOINCREMENT`, so the database never reuses a deleted plan's id, and a browser that still has a deleted plan open can't save over a newer one.
 - `session.expires_at` is Unix time in seconds. The server deletes expired sessions the next time anyone logs in or signs up.
 - `degree_plan.last_saved` is `""` until the student first saves the plan (the API sends `null`). `share_token` is NULL while the plan isn't shared; a unique index keeps two plans from having the same token.
-- `plan_credit.requirement_id` has no foreign key, because the server reloads `degree_requirement` on every start. `PUT` checks it instead.
+- `plan_credit.requirement_id` and `plan_unlisted_course.requirement_id` have no foreign key, because the server reloads `degree_requirement` on every start. `PUT` checks it instead.
 - `plan_credit.course_id` is the course the credit stands in for, or NULL. If we drop a course from `courses.json`, its credits stay and stand in for nothing (`ON DELETE SET NULL`).
-- Deleting a student deletes their sessions and plans, and deleting a plan deletes its courses and credits (`ON DELETE CASCADE`).
+- Deleting a student deletes their sessions and plans, and deleting a plan deletes its courses, unlisted courses and credits (`ON DELETE CASCADE`).
 - Migrations run on every start and keep every saved row:
   - They use `ALTER TABLE` to add the columns added since the first version: `student.confirmed_through`, `degree_plan.name`, `program_id` and `share_token`, `degree_requirement.program_id` and `units`, `plan_credit.course_id`.
   - They copy `plan_course` from before retakes (keyed by `plan_id, course_id`, no `"failed"`) into a new table.

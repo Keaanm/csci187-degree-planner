@@ -7,7 +7,11 @@ import requirementData from '@/data/requirements.json';
 
 export interface SavedPlan {
   lastSaved: string;
-  courses: { code: string; quarter: number; status: string }[];
+  // A listed course by its code, or an unlisted one by its name (see API.md).
+  courses: (({ code: string } | { name: string; units: number; requirementId: number | null }) & {
+    quarter: number;
+    status: string;
+  })[];
   credits?: unknown[];
 }
 
@@ -175,6 +179,7 @@ export function fakeBackend({
           count: r.courses.length,
           units: null,
           programId: programData.findIndex((p) => p.name === program) + 1,
+          programKind: programData.find((p) => p.name === program)?.kind,
           ...r,
         })),
       );

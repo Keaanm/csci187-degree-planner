@@ -7,12 +7,13 @@ import { DegreeRequirement } from '@/domain/DegreeRequirement';
 import { catalog } from '../helpers/catalog';
 
 // Real ids from requirements.json, so they match what the API sends.
-const ethics = new DegreeRequirement({ description: 'Core: Ethics', courses: [], count: 1, programId: 6, requirementId: 27 });
+const ethics = new DegreeRequirement({ description: 'Core: Ethics', courses: [], count: 1, programId: 6, programKind: 'core', requirementId: 27 });
 const pathway = new DegreeRequirement({
   description: 'Core: Pathway (four courses, at least 16 units)',
   courses: [],
   count: 4,
   programId: 6,
+  programKind: 'core',
   requirementId: 33,
   units: 16,
 });
@@ -33,6 +34,36 @@ const credit = (overrides: Partial<Credit> = {}): Credit => ({
   ...overrides,
 });
 const empty = () => DegreePlan.empty(catalog);
+
+// William Tran-Nguyen: a Core area that lists SCU classes, as the API sends it now.
+const ethicsWithClasses = new DegreeRequirement({
+  description: 'Core: Ethics',
+  courses: ['ENGR 19'],
+  count: 1,
+  programId: 6,
+  programKind: 'core',
+  requirementId: 27,
+});
+
+describe('a Core area that lists classes', () => {
+  it('still takes credit, because it is a University Core requirement', () => {
+    expect(ethicsWithClasses.takesCredit).toBe(true);
+    expect(new DegreeRequirement({ description: 'Mathematics', courses: [], programKind: 'major' }).takesCredit).toBe(false);
+  });
+
+  it('falls back to "no courses means Core" without a programKind', () => {
+    expect(ethics.takesCredit).toBe(true);
+    expect(math.takesCredit).toBe(false);
+  });
+
+  it('is met by one of its classes or by a credit toward it', () => {
+    const byClass = empty().addCourse(0, 'ENGR 19');
+    expect(byClass.requirementStatus([ethicsWithClasses])[0].satisfied).toBe(true);
+    const byCredit = empty().addCredit(credit());
+    expect(byCredit.requirementStatus([ethicsWithClasses])[0].satisfied).toBe(true);
+    expect(empty().requirementStatus([ethicsWithClasses])[0].satisfied).toBe(false);
+  });
+});
 
 describe('adding other credit', () => {
   it('keeps credits in the order they were added, trimmed, and leaves the original plan unchanged', () => {

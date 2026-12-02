@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Plus, X } from 'lucide-react';
+import { Pencil, Plus, X } from 'lucide-react';
 import Field from '@/components/auth/Field';
 import {
   AlertDialog,
@@ -24,7 +24,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { CREDIT_KINDS, CREDIT_KIND_LABELS, MAX_CREDITS, MAX_CREDIT_UNITS, MIN_CREDIT_UNITS } from '@/domain/DegreePlan';
+import { CREDIT_KIND_LABELS, MAX_CREDITS, MAX_CREDIT_UNITS, MIN_CREDIT_UNITS, NEW_CREDIT_KINDS } from '@/domain/DegreePlan';
 import type { Credit, CreditKind } from '@/domain/DegreePlan';
 import { usePlan } from '@/state/PlanContext';
 import { useCourses, usePlanRequirements } from '@/api/queries';
@@ -42,12 +42,14 @@ function useCoreRequirements() {
   return usePlanRequirements().filter((r) => r.takesCredit && r.requirementId !== null);
 }
 
-// Other credit: units that aren't a course in the plan, like AP, transfer or study abroad
-// credit, or a Core class. Each is saved with the plan and counts as completed.
-export default function OtherCredit() {
+// AP and transfer credit ("other credit" in the API): units earned outside the student's
+// SCU quarters, like AP, transfer or study abroad credit. Each is saved with the plan and
+// counts as completed. Classes taken at SCU go in their quarter instead.
+export default function TransferCredit() {
   const { plan } = usePlan();
   const core = useCoreRequirements();
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
   // The credit being removed, asked about first: what the student typed would be lost.
   const [removing, setRemoving] = useState<number | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -58,9 +60,9 @@ export default function OtherCredit() {
   return (
     <Card className="gap-3 py-4">
       <CardHeader>
-        <CardTitle>Other credit</CardTitle>
+        <CardTitle>AP and transfer credit</CardTitle>
         <CardDescription>
-          AP, transfer and study abroad credit, and classes that aren't in the course list.
+          AP, transfer and study abroad credit. It counts as completed before Year 1.
           {plan.credits.length > 0 && ` ${plan.creditUnits()} units in all.`}
         </CardDescription>
         <CardAction>
@@ -77,7 +79,7 @@ export default function OtherCredit() {
       </CardHeader>
       <CardContent>
         {plan.credits.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No other credit yet.</p>
+          <p className="text-sm text-muted-foreground">No AP or transfer credit yet.</p>
         ) : (
           <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {shown.map((credit, i) => (
@@ -86,6 +88,7 @@ export default function OtherCredit() {
                 key={i}
                 credit={credit}
                 toward={core.find((r) => r.requirementId === credit.requirementId)?.description}
+                onEdit={() => setEditing(i)}
                 onRemove={() => setRemoving(i)}
               />
             ))}
@@ -97,6 +100,7 @@ export default function OtherCredit() {
           </Button>
         )}
         {adding && <CreditDialog onClose={() => setAdding(false)} />}
+        {editing !== null && <CreditDialog editing={editing} onClose={() => setEditing(null)} />}
         <RemoveCreditDialog index={removing} onClose={() => setRemoving(null)} />
       </CardContent>
     </Card>
@@ -105,7 +109,12 @@ export default function OtherCredit() {
 
 // One credit in the list: what it is, and what it counts as or toward (`toward`, a Core
 // requirement's description).
-function CreditRow({ credit, toward, onRemove }: { credit: Credit; toward: string | undefined; onRemove: () => void }) {
+function CreditRow({ credit, toward, onEdit, onRemove }: {
+  credit: Credit;
+  toward: string | undefined;
+  onEdit: () => void;
+  onRemove: () => void;
+}) {
   return (
     <li className="flex items-start gap-2 rounded-md border p-2 text-sm">
       <div className="min-w-0 flex-1">
@@ -115,6 +124,15 @@ function CreditRow({ credit, toward, onRemove }: { credit: Credit; toward: strin
         </span>
         <div className="text-xs text-muted-foreground">{countsAs(credit, toward)}</div>
       </div>
+      <Button
+        variant="ghost"
+        size="icon"
+        className={`${TOUCH_TARGET} size-5`}
+        aria-label={`Edit ${credit.description}`}
+        onClick={onEdit}
+      >
+        <Pencil />
+      </Button>
       <Button
         variant="ghost"
         size="icon"
@@ -164,16 +182,24 @@ function countsAs(credit: Credit, toward: string | undefined): string {
   return "Doesn't count toward a requirement";
 }
 
-// Adds a credit to the open plan. `requirementId` picks the Core requirement it counts toward.
-export function CreditDialog({ requirementId = null, onClose }: { requirementId?: number | null; onClose: () => void }) {
+// Adds a credit to the open plan, or edits the one at index `editing`. `requirementId` picks
+// the Core requirement a new credit counts toward.
+export function CreditDialog({ requirementId = null, editing, onClose }: {
+  requirementId?: number | null;
+  editing?: number;
+  onClose: () => void;
+}) {
   const { plan, changePlan } = usePlan();
   const core = useCoreRequirements();
   const courses = useCourses();
-  const [kind, setKind] = useState<CreditKind>(requirementId === null ? 'ap' : 'core');
-  const [description, setDescription] = useState('');
-  const [units, setUnits] = useState(String(DEFAULT_CREDIT_UNITS));
-  const [courseCode, setCourseCode] = useState('');
-  const [toward, setToward] = useState(requirementId === null ? '' : String(requirementId));
+  const old = editing === undefined ? undefined : plan.credits[editing];
+  const [kind, setKind] = useState<CreditKind>(old?.kind ?? (requirementId === null ? 'ap' : 'transfer'));
+  const [description, setDescription] = useState(old?.description ?? '');
+  const [units, setUnits] = useState(String(old?.units ?? DEFAULT_CREDIT_UNITS));
+  const [courseCode, setCourseCode] = useState(old?.courseCode ?? '');
+  const [toward, setToward] = useState(String(old?.requirementId ?? requirementId ?? ''));
+  // A credit saved as a Core class or elective keeps that kind while it's edited.
+  const kinds = old && !NEW_CREDIT_KINDS.includes(old.kind) ? [old.kind, ...NEW_CREDIT_KINDS] : NEW_CREDIT_KINDS;
   // Problems show once the student tries to add it, each under its own field.
   const [submitted, setSubmitted] = useState(false);
   const credit: Credit = {
@@ -183,7 +209,7 @@ export function CreditDialog({ requirementId = null, onClose }: { requirementId?
     requirementId: toward === '' ? null : Number(toward),
     courseCode: courseCode === '' ? null : courseCode,
   };
-  const problems = plan.creditProblems(credit);
+  const problems = plan.creditProblems(credit, editing);
   const shown = submitted ? problems : {};
   const { ref, focusInvalid } = useFocusFirstInvalid();
 
@@ -194,7 +220,7 @@ export function CreditDialog({ requirementId = null, onClose }: { requirementId?
       focusInvalid();
       return;
     }
-    changePlan(plan.addCredit(credit));
+    changePlan(editing === undefined ? plan.addCredit(credit) : plan.replaceCredit(editing, credit));
     onClose();
   };
 
@@ -203,15 +229,15 @@ export function CreditDialog({ requirementId = null, onClose }: { requirementId?
       <DialogContent>
         <form ref={ref} onSubmit={submit} className="space-y-4" noValidate>
           <DialogHeader>
-            <DialogTitle>Add credit</DialogTitle>
+            <DialogTitle>{old ? `Edit ${old.description}` : 'Add AP or transfer credit'}</DialogTitle>
             <DialogDescription>
               It counts as completed. If it replaces a course, pick the course, and it meets that course's
-              prerequisites and requirements.
+              prerequisites and requirements. A class you take at SCU goes in its quarter instead.
             </DialogDescription>
           </DialogHeader>
           <Field label="Kind">
             <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as CreditKind)}>
-              {CREDIT_KINDS.map((k) => (
+              {kinds.map((k) => (
                 <NativeSelectOption key={k} value={k}>
                   {CREDIT_KIND_LABELS[k]}
                 </NativeSelectOption>
@@ -253,7 +279,7 @@ export function CreditDialog({ requirementId = null, onClose }: { requirementId?
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit">Add credit</Button>
+            <Button type="submit">{old ? 'Save' : 'Add credit'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

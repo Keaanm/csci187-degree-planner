@@ -1,21 +1,33 @@
+export type ProgramKind = 'major' | 'emphasis' | 'core';
+
 // A degree requirement, satisfied when enough of the courses it lists have been taken
 // or planned. By default every listed course is needed; `count` allows "choose N of these".
 // `programId` is the program it belongs to (the major, an emphasis or the University Core),
-// and `requirementId` its id from the API, when known. `units` is the fewest units it needs,
-// for the Core Pathway; other requirements have none.
+// `programKind` that program's kind, and `requirementId` its id from the API, when known.
+// `units` is the fewest units it needs, for the Core Pathway; other requirements have none.
 export class DegreeRequirement {
   readonly description: string;
   readonly courses: string[];
   readonly count: number;
   readonly programId: number | null;
+  readonly programKind: ProgramKind | null;
   readonly requirementId: number | null;
   readonly units: number | null;
 
-  constructor({ description, courses, count = courses.length, programId = null, requirementId = null, units = null }: {
+  constructor({
+    description,
+    courses,
+    count = courses.length,
+    programId = null,
+    programKind = null,
+    requirementId = null,
+    units = null,
+  }: {
     description: string;
     courses: string[];
     count?: number;
     programId?: number | null;
+    programKind?: ProgramKind | null;
     requirementId?: number | null;
     units?: number | null;
   }) {
@@ -23,15 +35,17 @@ export class DegreeRequirement {
     this.courses = courses;
     this.count = count;
     this.programId = programId;
+    this.programKind = programKind;
     this.requirementId = requirementId;
     this.units = units;
   }
 
-  // Whether a credit can count toward it by its id. Only a University Core requirement can:
-  // Core classes aren't in our catalog, so it lists no courses. Credit toward any other
-  // requirement names one of its courses instead (Credit.courseCode), so it's clear which.
+  // Whether a credit or an unlisted course can count toward it by its id. Only a University
+  // Core requirement can, the same rule as the server's: we list only a few of a Core area's
+  // classes. Credit toward any other requirement names one of its courses instead
+  // (Credit.courseCode), so it's clear which.
   get takesCredit(): boolean {
-    return this.courses.length === 0;
+    return this.programKind === 'core';
   }
 
   // Each credit toward it counts as one of the listed courses.
@@ -55,4 +69,11 @@ export class DegreeRequirement {
     const have = new Set(codes);
     return this.courses.filter((c) => !have.has(c));
   }
+}
+
+// The courses that only University Core requirements list, like ENGL 1A. MATH 11 meets the
+// Core's Mathematics but is a major course too, so it isn't one.
+export function coreOnlyCourses(requirements: readonly DegreeRequirement[]): Set<string> {
+  const forMajor = new Set(requirements.filter((r) => !r.takesCredit).flatMap((r) => r.courses));
+  return new Set(requirements.filter((r) => r.takesCredit).flatMap((r) => r.courses.filter((c) => !forMajor.has(c))));
 }
