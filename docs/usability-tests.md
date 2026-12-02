@@ -13,14 +13,14 @@ Both participants were Computer Science students in their second year or later, 
 
 ## Summary
 
-In test 1, Rahul Datta, a third-year CS student who plans in an Excel sheet and checks Workday for what he's missing, made an account, chose his emphasis, saw what he still needed, retook a failed class, found a course's prerequisites and shared his plan with no help. He said "I can see exactly which requirements I need to fulfill and which classes I can take to fulfill them," and that compared with his spreadsheet, "this is the system doing everything, and it is very readable and nice." He got stuck in three places. The 18-unit limit refused a 19-unit quarter he really took, so he had to enter wrong units. The lists in the AP and transfer credit dialog couldn't be searched ("the no-search thing is so annoying"). And he gave his chemistry credit the Core's Natural Science requirement, then thought the app had lost it when the major's "Natural science (one course)" still showed as missing. He also hesitated when "Confirm results" appeared on his empty plan, when "CSCI161" found nothing, and over whether Running Start is AP or transfer credit. Entering all his past classes took the longest. We learned that the app has to fit students' real records, overloads included, and that every long list needs search. We changed all six of these (listed under test 1's processed notes). We left out a status for a class in progress, Core pathways, the three-quarter Second Language rule and marking a quarter as abroad, since each needs data or rules we don't have yet.
+In test 1, Rahul Datta, a third-year CS student who plans in an Excel sheet and checks Workday for what he's missing, made an account, chose his emphasis, saw what he still needed, retook a failed class, found a course's prerequisites and shared his plan with no help. He said "I can see exactly which requirements I need to fulfill and which classes I can take to fulfill them," and that compared with his spreadsheet, "this is the system doing everything, and it is very readable and nice." He got stuck in three places. The 18-unit limit refused a 19-unit quarter he really took, so he had to enter wrong units. The lists in the AP and transfer credit dialog couldn't be searched ("the no-search thing is so annoying"). And he gave his chemistry credit the Core's Natural Science requirement, then thought the app had lost it when the major's "Natural science (one course)" still showed as missing. He also hesitated when "Confirm results" appeared on his empty plan, when "CSCI161" found nothing, and over whether the community college classes he took in high school are AP or transfer credit. Entering all his past classes took the longest. We learned that the app has to fit students' real records, overloads included, and that every long list needs search. We changed all six of these (listed under test 1's processed notes). We left out a status for a class in progress, Core pathways, the three-quarter Second Language rule and marking a quarter as abroad, since each needs data or rules we don't have yet.
 
 - **Layout and Structure:** The plan's quarters, summary and requirements panel made sense to him; he found Retake, the prerequisite chain and Share where he looked. No change.
 - **Visual Hierarchy:** "Confirm results" was the most prominent thing on an empty plan, before he had anything to confirm. It now shows only once ended quarters have courses.
 - **Input & Controls:** The credit dialog's course and requirement lists had to be scrolled. They're now searchable like "Add course", and course search finds "CSCI161" without the space.
 - **System Feedback & State:** The 18-unit error blocked a real overload. A quarter now shows its units out of SCU's usual 19, says "(overload)" above that, and refuses only over 25.
 - **Visual Style:** He didn't mention the look, and nothing slowed him down because of it. No change.
-- **Information:** He couldn't tell whether Running Start is transfer credit, whether credit can meet no requirement, or that picking a course for credit also meets the major's requirements. The credit dialog now says each of these.
+- **Information:** He couldn't tell whether community college classes taken in high school are transfer credit, whether credit can meet no requirement, or that picking a course for credit also meets the major's requirements. The credit dialog now says each of these.
 
 ## How we ran each test
 
@@ -100,7 +100,7 @@ By signing, the participant agrees to take part and to our notes being used for 
 
 **Task 4, add AP credit.**
 
-- He did community college classes in high school (Running Start) and wasn't sure whether that is AP or transfer credit. He chose transfer.
+- He took community college classes in high school and wasn't sure whether those are AP or transfer credit. He chose transfer.
 - Adding the credit itself was easy ("that was great"), but the course and requirement lists in the dialog can't be searched, so he scrolled to find each one (MATH 11, MATH 13, CHEM 11). "The no-search thing is so annoying." "It should be more like the adding a course UI."
 - He couldn't tell how to add credit that only counts as an elective, or a course like precalculus that meets no requirement. He left the requirement empty, which works, but he wasn't sure it was right.
 - Typing the units by hand felt odd at first, until he remembered a transfer class can have different units than SCU's version.
@@ -139,7 +139,7 @@ By signing, the participant agrees to take part and to our notes being used for 
 5. **"Confirm results" shows on an empty plan,** before there is anything to confirm.
 6. **Search needs the space:** "CSCI161" finds nothing.
 7. **No status for a class in progress.** He wasn't sure Planned was right for a class he's taking now.
-8. **Smaller questions:** whether Running Start is AP or transfer credit; how to add credit that meets no requirement; whether unlisted classes can count for a requirement; pathways; one language class covering Second Language; and a quarter abroad looking empty.
+8. **Smaller questions:** whether community college classes from high school are AP or transfer credit; how to add credit that meets no requirement; whether unlisted classes can count for a requirement; pathways; one language class covering Second Language; and a quarter abroad looking empty.
 
 **What we changed.**
 
@@ -148,7 +148,7 @@ By signing, the participant agrees to take part and to our notes being used for 
 3. "Counts as course" now says it meets that course's prerequisites and requirements, so picking CHEM 11 for chemistry credit meets the major's natural science requirement too.
 4. "Confirm results" shows only once the quarters that ended have courses in them.
 5. A search without the space, like "CSCI161", finds the course.
-6. The credit dialog says community college classes, like Running Start, are transfer credit, and that "None" is for credit that only counts toward units, like an elective.
+6. The credit dialog says community college classes, even ones taken in high school, are transfer credit, and that "None" is for credit that only counts toward units, like an elective.
 
 We're leaving these as known limits: a status for a class in progress, Core pathways, needing three quarters of a language for Second Language, and marking a quarter as abroad.
 
