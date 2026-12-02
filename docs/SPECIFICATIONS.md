@@ -50,7 +50,6 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F18.** After a student chooses Log out, the next login opens My Plan, not the page the previous student was on. (requirements 2, 3)
 - **F19.** Logging in as a different student never shows the last student's plans. (requirement 4)
 - **F20.** A student sees and saves only their own plans. (requirement 4)
-- **F21.** (Removed: covered by N18.)
 
 **Account menu and logging out**
 
@@ -66,7 +65,6 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 
 - **F29.** A login lasts 30 days. (requirement 2)
 - **F30.** If the login ends while the app is open (it expired, or the student logged out in another tab), the next time the app reaches the server (a save, opening a page, or the window coming back into focus) it opens the login page, which says "You were logged out because your session ended. Log in again to keep planning. Changes made after your last save weren't kept." (requirements 2, 4)
-- **F31.** (Removed: covered by F32.)
 - **F32.** When the window comes back into focus after another tab logged out or logged in as someone else, this tab opens the login page, so it never shows another student's plans under this one's name. (requirement 4)
 - **F33.** In that case, edits that hadn't saved yet are lost. (requirement 8)
 
@@ -131,14 +129,12 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F56.** Edits made while a save is running are saved as soon as it finishes. (requirement 8)
 - **F57.** If edits put the plan back exactly as it was last saved before the save starts, the save status shows it as saved and no save is sent. (requirement 8)
 - **F58.** Closing the tab with unsaved changes asks first. (requirement 8)
-- **F59.** (Removed: covered by F20 and F186.)
 - **F60.** The save status shows "Unsaved changes", "Saving…", or when the plan was last saved (the time if it was today, otherwise the date). (requirement 8)
 - **F61.** If saving fails, the page shows why ("The server can't be reached. Check your connection and try again." when it can't be reached). (requirement 8)
 - **F62.** A failed save keeps the edits and offers "Try again". (requirement 8)
 - **F63.** A failed save isn't retried until the plan changes again. (requirement 8)
 - **F63b.** The save error goes away when the plan changes. (requirement 8)
 - **F64.** If a page can't load, it says "Couldn't load this page" and why, with "Try again". (requirement 8)
-- **F65.** (Removed: moved to N24.)
 
 **Loading**
 
@@ -158,7 +154,6 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F74.** A plan's emphasis can be cleared, leaving the plan with no emphasis (F72). (requirement 9)
 - **F75.** Each plan has its own emphasis, so a "what if" plan can try a different one. (requirements 9, 28)
 - **F76.** A new plan, empty or a copy, starts with the open plan's emphasis. (requirements 9, 27, 28)
-- **F77.** (Removed: not something a student can see or do.)
 
 ### Finding courses
 
@@ -277,7 +272,6 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F148.** A plan can have up to 100 credits; at 100, "Add credit" can't be used, and it says "A plan can have at most 100 credits". (requirement 19)
 - **F149.** Credit counts as completed, since it's already earned. (requirement 19)
 - **F150.** A credit that stands in for a course counts as that course, completed before Year 1, so it meets that course's requirements and the prerequisites of later courses. (requirement 20)
-- **F151.** (Removed: covered by F169.)
 - **F152.** Credit is saved with the plan. (requirements 8, 19)
 - **F153.** A copied plan starts with the same credit. (requirements 19, 28)
 - **F153b.** Changing one plan's credit doesn't change another plan's. (requirements 19, 28)
@@ -311,9 +305,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 
 **Summary**
 
-- **F168.** (Removed: covered by F172.)
 - **F169.** The summary shows units completed (completed courses and AP and transfer credit), units planned, and how many are still to go, out of the 175 units needed to graduate. (requirement 24)
-- **F170.** (Removed: covered by F114.)
 - **F171.** When a plan has no courses and no AP and transfer credit, the summary says "Start by adding the courses you've already taken, and any AP or transfer credit:" with three steps: pick an emphasis, add each course to its quarter ("Add course") and credit ("Add credit"), and set each course taken to Completed or Failed with its "Planned" button. (requirements 5, 9, 14, 19)
 
 **When the plan finishes**
@@ -340,7 +332,6 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 
 - **F183.** The student can open any of their plans from a list of all their plans by name. (requirements 27, 29)
 - **F183b.** Beside the plan's name, "New plan" and "Share" ("Sharing" while the plan has a link) open the same dialogs as the plan menu's "New plan…" and "Share…". (requirements 27, 28, 32)
-- **F184.** (Removed: covered by F188, F197, F198 and F207.)
 - **F185.** An opened plan shows its own courses, requirements and save status. (requirement 29)
 - **F186.** Every edit saves to the plan it was made in. (requirements 8, 29)
 - **F187.** Signing up makes the student's first plan, an empty plan named "Main plan", so every student has at least one plan. (requirement 27)
