@@ -7,7 +7,7 @@ We ran two usability tests of the finished app, each with one SCU student. With 
 | Test | Primary interviewer (leads) | Secondary interviewer (notes, asks what the primary misses) | Participant (name, year, major) |
 | --- | --- | --- | --- |
 | 1 | Keaan Mirchandani | None | Rahul Datta, third year, Computer Science |
-| 2 | William Tran-Nguyen | Darren Hu | Gavin Lee, Junior, Computer Science|
+| 2 | William Tran-Nguyen | Darren Hu | Gavin Lee, second year, Computer Science|
 
 Both participants were Computer Science students in their second year or later, since the app covers the CS major, so they had real courses to enter and quarters that had ended.
 
@@ -161,7 +161,37 @@ By signing, the participant agrees to take part and to our notes being used for 
 
 ### Individual notes: primary interviewer
 
-_(What they did and said, task by task, with times and quotes.)_
+Warm Up:
+1. They are a Sophmore and study computer science
+2. They planned their courses by doing research and manually inputting what courses they needed for their major by looking it up on school websites
+3. They kept track by putting the courses they need to take and what they've taken already in a spreadsheet
+4. They had to change plans when there were courses that were only available in certain quarters
+5. They go to an academic advisor if they are unsure about their plans
+
+Tasks:
+1. Easily created the account by following the instructions.
+2. Had some confusion on how to do this part. They added the CS courses easily. But when they added a non CS class to a quarter as one that isn't listed, it counted toward that quarter's units, but not toward any requirement.
+3. Easily did this by selecting their emphasis and saw all the classes they needed and added it to their plan by pressing the add button.
+4. A little confusing. They easily found where to add credit, but weren't sure what kind of credit to pick, or whether to link it to MATH 11 or a requirement.
+5. Easily able to see what classes they needed because it was shown under emphasis and the bar that shows progress until graduation
+6. Easily able to add courses to future quarters as the same as before
+7. Was a little confusing because they had to figure out they needed to set the class to failed but after that it was smooth sailing.
+8. Struggled a little. They were able to make a copy of their plan with "New plan…" but there's no side by side view, so they had to keep switching between the two plans and remember the units and requirements from each. The credit also shows up with AP and transfer credit instead of in the quarter they'd be away.
+9. Easy to do because they added an advanced course and created a warning and listed all the prerequisites that need to be taken.
+10. Had to realize they needed to click the dropdown on the plan but after that they got the link to share the plan easily.
+
+Follow up:
+1. Most of the tasks were easy to do but it was a little unclear on how to do certain things
+2. The part that took the longest was AP credit choices. They weren't sure what kind of credit was linked to category.
+3. They found the Retake part interesting because they had to mark a class as failed first before seeing it.
+4. Makes it easier for them to know what classes they need to take for graduation and their major and keep track of everything.
+5. The parts that slowed them down were usually parts where they didn't know how to get to the place they needed but once they did it was smooth sailing.
+
+PROCESSED NOTES
+What went smooth: Making an account, setting up the emphasis, seeing what's left to graduate, planning next year, and finding prerequisites.
+What to change: Put a Share button next to the plan name instead of only in the dropdown, Explain in the "isn't listed" dialog that the class counts only toward units unless a Core requirement is picked, Make a course's status a labeled button that says Planned, Completed or Failed, so it's clear how to mark a class Failed and retake it, Explain in the credit dialog what each kind of credit is and when to pick a course or a requirement.
+
+
 
 ### Individual notes: secondary interviewer
 
