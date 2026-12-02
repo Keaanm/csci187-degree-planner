@@ -204,6 +204,13 @@ describe('the shared page', () => {
     expect(screen.queryByText('Log in')).toBeNull();
   });
 
+  it('counts choosing an emphasis as a requirement for a plan without one, like the plan page', async () => {
+    fakeBackend({ shared: true, programId: null });
+    renderAt(`/shared/${TOKEN}`);
+    expect(await screen.findByText(/No emphasis chosen/)).toBeTruthy();
+    expect(screen.getByText(/^0 of 26 requirements completed/)).toBeTruthy();
+  });
+
   it("names the Core requirement an unlisted course meets", async () => {
     fakeBackend({
       shared: true,

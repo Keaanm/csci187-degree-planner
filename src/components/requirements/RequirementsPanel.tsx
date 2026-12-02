@@ -9,6 +9,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import type { RequirementProgress } from '@/domain/DegreePlan';
 import { usePlan } from '@/state/PlanContext';
 import { usePlans } from '@/state/PlansContext';
+import { requirementCounts } from '@/domain/graduation';
 import { usePlanRequirements, usePrograms } from '@/api/queries';
 
 // The plan's requirements in three groups (the major, the emphasis, the University Core),
@@ -24,9 +25,7 @@ export default function RequirementsPanel() {
   const progress = plan.requirementProgress(requirements);
   const kindOf = (p: RequirementProgress) => programs.find((g) => g.programId === p.requirement.programId)?.kind;
   const emphasis = programs.find((p) => p.programId === openPlan.programId);
-  const completed = progress.filter((p) => p.state === 'completed').length;
-  const covered = progress.filter((p) => p.state === 'planned').length;
-  const total = progress.length + (emphasis ? 0 : 1);
+  const { completed, covered, total } = requirementCounts(progress, openPlan.programId);
 
   return (
     // On wide screens the panel is always the window's height, beside the plan: opening or
@@ -45,7 +44,7 @@ export default function RequirementsPanel() {
           <Group
             title={emphasis ? `${emphasis.name} emphasis` : 'Emphasis'}
             items={progress.filter((p) => kindOf(p) === 'emphasis')}
-            unchosen={!emphasis}
+            unmet={emphasis ? undefined : <ChooseEmphasis />}
           >
             <EmphasisPicker />
           </Group>
@@ -61,19 +60,20 @@ export default function RequirementsPanel() {
   );
 }
 
-// `children` come first inside it, like the emphasis picker. `unchosen` is for the emphasis
-// group before one is chosen: its one requirement is to choose it.
-function Group({ title, hint, items, children, unchosen = false, startOpen = true }: {
+// `children` come first inside it, like the emphasis picker; a group with them always
+// shows. `unmet` is one more requirement, not met, listed first and counted, like choosing
+// an emphasis.
+function Group({ title, hint, items, children, unmet, startOpen = true }: {
   title: string;
   hint?: string;
   items: RequirementProgress[];
   children?: ReactNode;
-  unchosen?: boolean;
+  unmet?: ReactNode;
   startOpen?: boolean;
 }) {
   const [open, setOpen] = useState(startOpen);
-  const count = items.length + (unchosen ? 1 : 0);
-  if (count === 0) return null;
+  const count = items.length + (unmet ? 1 : 0);
+  if (count === 0 && !children) return null;
   const done = items.filter((p) => p.state === 'completed').length;
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="border-t pt-3">
@@ -91,20 +91,25 @@ function Group({ title, hint, items, children, unchosen = false, startOpen = tru
         {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         {children}
         <ul className="space-y-3">
-          {unchosen && (
-            <li className="flex gap-2 text-sm">
-              <RequirementStateIcon state="missing" className="mt-0.5 size-4 shrink-0" label="Not covered" />
-              <div>
-                <div className="font-medium">Choose your emphasis</div>
-                <div className="text-xs text-muted-foreground">The B.S. needs one. Its requirements show here once you do.</div>
-              </div>
-            </li>
-          )}
+          {unmet}
           {items.map((p) => (
             <RequirementItem key={p.requirement.description} progress={p} />
           ))}
         </ul>
       </CollapsibleContent>
     </Collapsible>
+  );
+}
+
+// The emphasis group's one requirement while the plan has no emphasis.
+function ChooseEmphasis() {
+  return (
+    <li className="flex gap-2 text-sm">
+      <RequirementStateIcon state="missing" className="mt-0.5 size-4 shrink-0" label="Not covered" />
+      <div>
+        <div className="font-medium">Choose your emphasis</div>
+        <div className="text-xs text-muted-foreground">The B.S. needs one. Its requirements show here once you do.</div>
+      </div>
+    </li>
   );
 }
