@@ -7,7 +7,7 @@ We ran two usability tests of the finished app, each with one SCU student. With 
 | Test | Primary interviewer (leads) | Secondary interviewer (notes, asks what the primary misses) | Participant (name, year, major) |
 | --- | --- | --- | --- |
 | 1 | Keaan Mirchandani | None | Rahul Datta, third year, Computer Science |
-| 2 | William Tran-Nguyen | Darren Hu | |
+| 2 | William Tran-Nguyen | Darren Hu | Gavin Lee, Junior, Computer Science|
 
 Both participants were Computer Science students in their second year or later, since the app covers the CS major, so they had real courses to enter and quarters that had ended.
 
@@ -155,9 +155,9 @@ By signing, the participant agrees to take part and to our notes being used for 
 
 | Role | Name | Signature |
 | --- | --- | --- |
-| Participant | | |
-| Primary interviewer | | |
-| Secondary interviewer | | |
+| Participant |Gavin Lee |Gavin Lee|
+| Primary interviewer |William Tran-Nguyen |William Tran-Nguyen |
+| Secondary interviewer |Darren Hu |Darren Hu |
 
 ### Individual notes: primary interviewer
 
