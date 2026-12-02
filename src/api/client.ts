@@ -45,8 +45,7 @@ interface RequirementJson {
   description: string;
   count: number;
   programId: number;
-  // Left out by a backend from before it.
-  programKind?: ProgramKind;
+  programKind: ProgramKind;
   units: number | null;
   courses: string[];
 }

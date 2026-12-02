@@ -317,14 +317,15 @@ A rejected `PUT` saves nothing, neither courses nor credits.
 
 A course row with `name` instead of `code` is a course that isn't in our catalog, in its quarter like any other. It counts toward the quarter's 18 units, follows the retake rule by its name, and is copied when quarters are confirmed or a plan is copied.
 
-- `name`: what the student calls it, like "PHIL 26: Ethics". Trimmed like a plan name, 1 to 100 characters, with no control characters. It can't be a catalog course's code, in any case.
+- `name`: what the student calls it, like "PHIL 26: Ethics". Trimmed like a plan name, 1 to 100 characters, with no control characters. It can't be a catalog course's code, in any case. Names match ignoring case, so a retake must use the same name, letter for letter.
 - `units`: an integer from 1 to 18.
 - `requirementId`: the University Core requirement it meets, as for a credit, or `null`. It can be left out, which means `null`.
 
 A `PUT` with a bad unlisted course gets one of these:
 
 - **400**: a row with both `code` and `name`, or not in this shape.
-- **400** `"csci 61 is in the course list, so add it from there"`: the name is a catalog course's code.
+- **400** `"CSCI 61 is in the course list, so search for it instead"`: the name is a catalog course's code, in any case.
+- **400** `"phil 26 is already in the plan as PHIL 26"`: two unlisted courses' names differ only in case.
 - **400** `"Requirement 99 doesn't exist"` or `"\"requirementId\" must be a University Core requirement"`: as for a credit.
 
 #### Other credit

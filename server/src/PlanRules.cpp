@@ -2,12 +2,19 @@
 #include "PlanRules.h"
 
 #include <algorithm>
+#include <cctype>
 #include <iterator>
 #include <map>
 
 namespace rules {
 
 namespace {
+
+// ASCII letters in lowercase, so names compare ignoring case.
+std::string lowercase(std::string text) {
+  for (char& c : text) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  return text;
+}
 
 // The courses in one quarter, as a set: only which courses, not how many times or their
 // results. An unlisted course is also its units and requirement, so editing those in a
@@ -92,10 +99,15 @@ void checkCreditRequirements(const std::vector<PlanCredit>& credits,
   }
 }
 
-void checkUnlistedNames(const std::vector<PlanRow>& rows, const std::vector<bool>& listed) {
+void checkUnlistedNames(const std::vector<PlanRow>& rows, const std::vector<std::optional<std::string>>& listedCode) {
+  std::map<std::string, std::string> byLowercase;  // lowercased name -> the name as saved first
   for (size_t i = 0; i < rows.size(); ++i) {
-    if (rows[i].unlisted && listed[i]) {
-      throw RuleViolation(rows[i].code + " is in the course list, so add it from there");
+    if (!rows[i].unlisted) continue;
+    const std::string& name = rows[i].code;
+    if (listedCode[i]) throw RuleViolation(*listedCode[i] + " is in the course list, so search for it instead");
+    auto [first, added] = byLowercase.try_emplace(lowercase(name), name);
+    if (!added && first->second != name) {
+      throw RuleViolation(name + " is already in the plan as " + first->second);
     }
   }
 }

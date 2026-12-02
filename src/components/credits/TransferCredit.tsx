@@ -45,11 +45,10 @@ function useCoreRequirements() {
 // AP and transfer credit ("other credit" in the API): units earned outside the student's
 // SCU quarters, like AP, transfer or study abroad credit. Each is saved with the plan and
 // counts as completed. Classes taken at SCU go in their quarter instead.
-export default function OtherCredit() {
+export default function TransferCredit() {
   const { plan } = usePlan();
   const core = useCoreRequirements();
   const [adding, setAdding] = useState(false);
-  // The credit being edited.
   const [editing, setEditing] = useState<number | null>(null);
   // The credit being removed, asked about first: what the student typed would be lost.
   const [removing, setRemoving] = useState<number | null>(null);

@@ -64,10 +64,11 @@ void checkIsEmphasis(const std::optional<std::string>& programKind);
 // Reports the first problem in row order: a course that isn't offered, or a quarter over
 // the unit limit. For an unlisted course, unitsOf[i] is the units it was given.
 void checkCourses(const std::vector<PlanRow>& rows, const std::vector<std::optional<int>>& unitsOf);
-// listed[i] says whether rows[i]'s code is in the course list, ignoring case. An unlisted
-// course can't take a listed course's name: the student should add the listed one, which
-// has its prerequisites and counts toward its requirements.
-void checkUnlistedNames(const std::vector<PlanRow>& rows, const std::vector<bool>& listed);
+// listedCode[i] is the course list's code matching rows[i]'s, ignoring case, if there is one.
+// An unlisted course can't take a listed course's name: the student should add the listed
+// one, which has its prerequisites and counts toward its requirements. Unlisted names also
+// match ignoring case, so "phil 26" and "PHIL 26" can't be two courses.
+void checkUnlistedNames(const std::vector<PlanRow>& rows, const std::vector<std::optional<std::string>>& listedCode);
 // requirementKinds[i] is the program kind of rows[i]'s requirement (see
 // checkCreditRequirements). An unlisted course can only meet a University Core requirement.
 void checkUnlistedRequirements(const std::vector<PlanRow>& rows,

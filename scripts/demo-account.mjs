@@ -37,7 +37,17 @@ async function call(method, path, body) {
 // Society.
 const done = (code, quarter) => ({ code, quarter, status: 'completed' });
 const planned = (code, quarter) => ({ code, quarter, status: 'planned' });
-const unlisted = (name, requirementId, quarter, status = 'planned') => ({ name, units: 4, requirementId, quarter, status });
+// Most Core classes are 4 units.
+const CORE_CLASS_UNITS = 4;
+// Core: Second Language, which the study abroad plan meets with credit instead.
+const SECOND_LANGUAGE = 23;
+const unlisted = (name, requirementId, quarter, status = 'planned') => ({
+  name,
+  units: CORE_CLASS_UNITS,
+  requirementId,
+  quarter,
+  status,
+});
 const courses = [
   done('CSCI 10', 0), done('MATH 12', 0), done('MATH 51', 0), done('ENGL 1A', 0),
   done('CSCI 60', 1), { code: 'MATH 13', quarter: 1, status: 'failed' }, done('PHYS 31', 1), done('ENGL 2A', 1),
@@ -45,7 +55,7 @@ const courses = [
   done('CSCI 62', 3), done('MATH 14', 3), done('CSEN 20', 3), done('HIST 12A', 3),
   done('MATH 53', 4), done('CSCI 161', 4), done('CSEN 146', 4), unlisted('TESP 65: Religion, Theology and Culture II', 21, 4, 'completed'),
   done('CSCI 163', 5), done('MATH 122', 5), done('CSEN 177', 5),
-  planned('CSCI 169', 6), planned('CSCI 168', 6), unlisted('SPAN 2: Elementary Spanish II', 23, 6), unlisted('ARTS 74: Digital Photography', 24, 6),
+  planned('CSCI 169', 6), planned('CSCI 168', 6), unlisted('SPAN 2: Elementary Spanish II', SECOND_LANGUAGE, 6), unlisted('ARTS 74: Digital Photography', 24, 6),
   planned('CSCI 183', 7), planned('RSOC 9', 7), unlisted('POLI 1: Introduction to U.S. Politics', 25, 7), unlisted('ETHN 5: Introduction to Ethnic Studies', 26, 7),
   planned('CSCI 187', 8), unlisted('PHIL 6: Ethics in the Digital Age', 27, 8), unlisted('ECON 1: Principles of Microeconomics', 30, 8),
   unlisted('ENGL 181: Writing for Technical Professions', 31, 8),
@@ -75,11 +85,11 @@ async function main() {
   const abroad = await call('POST', '/api/me/plans', { name: 'Study abroad, Fall 2026', copyFrom: main.planId, programId: 2 });
   await call('PUT', `/api/me/plans/${abroad.planId}`, {
     courses: courses
-      .filter((c) => c.requirementId !== 23)
+      .filter((c) => c.requirementId !== SECOND_LANGUAGE)
       .map((c) => ({ ...c, quarter: later[c.code ?? c.name] ?? c.quarter })),
     credits: [
       ...credits,
-      { kind: 'abroad', description: 'Spanish language and culture, Barcelona', units: 8, requirementId: 23, courseCode: null },
+      { kind: 'abroad', description: 'Spanish language and culture, Barcelona', units: 8, requirementId: SECOND_LANGUAGE, courseCode: null },
     ],
   });
 

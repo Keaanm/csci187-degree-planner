@@ -59,7 +59,8 @@ std::optional<int> parseId(const nlohmann::json& value);
 // missing or null. Throws BadRequest for a value no requirement could have.
 std::optional<int> parseRequirementId(const nlohmann::json& c);
 
-// An unlisted course's "name": trimmed, 1 to 100 characters, with no control characters.
+// An unlisted course's "name", checked like a credit's description: trimmed, not empty, not
+// too long, with no control characters.
 // Throws BadRequest if the row also has a "code".
 std::string parseUnlistedName(const nlohmann::json& c);
 // An unlisted course's units (1 to the quarter's unit limit) and requirementId. savePlan

@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
-import { MAX_UNITS_PER_QUARTER, MIN_COURSE_UNITS, QUARTER_COUNT, quarterLabel } from '@/domain/DegreePlan';
+import { MAX_UNITS_PER_QUARTER, MIN_COURSE_UNITS, QUARTER_COUNT, UNITS_TO_GRADUATE, quarterLabel } from '@/domain/DegreePlan';
 import { UnlistedCourse } from '@/domain/UnlistedCourse';
 import { usePlan } from '@/state/PlanContext';
 import { useConfirmedThrough, usePlanRequirements } from '@/api/queries';
@@ -44,7 +44,7 @@ export default function UnlistedCourseDialog({ quarter, editing, name = '', requ
     units: String(editing?.units ?? DEFAULT_UNITS),
     requirementId: String(editing?.requirementId ?? requirementId ?? ''),
     // The first open quarter with room for it, so the default is one that works.
-    quarter: String(quarter ?? open.find((q) => plan.unitsIn(q) + DEFAULT_UNITS <= MAX_UNITS_PER_QUARTER) ?? open[0] ?? ''),
+    quarter: String(quarter ?? plan.firstWithRoom(open, DEFAULT_UNITS) ?? ''),
   });
   const change = (field: keyof typeof fields) => (value: string) => setFields({ ...fields, [field]: value });
   const course = {
@@ -79,7 +79,7 @@ export default function UnlistedCourseDialog({ quarter, editing, name = '', requ
             <DialogTitle>{editing ? `Edit ${editing.name}` : 'Add a course that isn’t listed'}</DialogTitle>
             <DialogDescription>
               For a class we don’t list, like most University Core classes. It counts toward its quarter’s units and
-              the 175 units, and toward the Core requirement you pick.
+              the {UNITS_TO_GRADUATE} units, and toward the Core requirement you pick.
             </DialogDescription>
           </DialogHeader>
           <Field label="Course" hint="Its code and title, like PHIL 26: Ethics" error={shown.name}>

@@ -194,6 +194,23 @@ describe('the shared page', () => {
     expect(screen.queryByText('Log in')).toBeNull();
   });
 
+  it("names the Core requirement an unlisted course meets", async () => {
+    fakeBackend({
+      shared: true,
+      saved: {
+        lastSaved: '2026-11-01T18:00:00.000Z',
+        courses: [
+          { name: 'PHIL 26: Ethics', units: 4, requirementId: 27, quarter: 0, status: 'planned' },
+          { name: 'Dance', units: 2, requirementId: null, quarter: 0, status: 'planned' },
+        ],
+      },
+    });
+    renderAt(`/shared/${TOKEN}`);
+    const year1 = within(await screen.findByRole('region', { name: 'Year 1' }));
+    expect(year1.getByText('Counts toward Core: Ethics')).toBeTruthy();
+    expect(year1.getByText('Not in the course list')).toBeTruthy();
+  });
+
   it('says so when the link was turned off', async () => {
     fakeBackend({ loggedIn: false });
     renderAt(`/shared/${'f'.repeat(64)}`);

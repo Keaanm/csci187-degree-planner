@@ -7,12 +7,13 @@ import { DegreeRequirement } from '@/domain/DegreeRequirement';
 import { catalog } from '../helpers/catalog';
 
 // Real ids from requirements.json, so they match what the API sends.
-const ethics = new DegreeRequirement({ description: 'Core: Ethics', courses: [], count: 1, programId: 6, requirementId: 27 });
+const ethics = new DegreeRequirement({ description: 'Core: Ethics', courses: [], count: 1, programId: 6, programKind: 'core', requirementId: 27 });
 const pathway = new DegreeRequirement({
   description: 'Core: Pathway (four courses, at least 16 units)',
   courses: [],
   count: 4,
   programId: 6,
+  programKind: 'core',
   requirementId: 33,
   units: 16,
 });

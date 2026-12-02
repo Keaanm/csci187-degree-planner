@@ -1114,7 +1114,11 @@ static void testUnlistedCourseRules() {
 
   // The plan rules.
   CHECK(error(R"({"name": "csci 61", "units": 4, "quarter": 0, "status": "planned"})") ==
-        "csci 61 is in the course list, so add it from there");
+        "CSCI 61 is in the course list, so search for it instead");
+  // Names match ignoring case, so these would be one course twice.
+  CHECK(error(R"({"name": "PHIL 26", "units": 4, "quarter": 0, "status": "planned"},
+                 {"name": "phil 26", "units": 4, "quarter": 1, "status": "planned"})") ==
+        "phil 26 is already in the plan as PHIL 26");
   CHECK(error(R"({"name": "x", "units": 4, "requirementId": 1, "quarter": 0, "status": "planned"})") ==
         "\"requirementId\" must be a University Core requirement");
   CHECK(error(R"({"name": "x", "units": 4, "requirementId": 999, "quarter": 0, "status": "planned"})") ==

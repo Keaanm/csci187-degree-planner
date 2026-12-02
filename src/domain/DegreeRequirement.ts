@@ -40,14 +40,12 @@ export class DegreeRequirement {
     this.units = units;
   }
 
-  // Whether a credit can count toward it by its id. Only a University Core requirement can,
-  // the same rule as the server's: a Core area can be met with transfer credit (Core taken
-  // elsewhere, say) as well as with the SCU classes it lists. Credit toward any other
-  // requirement names one of its courses instead (Credit.courseCode), so it's clear which.
-  // Without a programKind (a backend from before it), a requirement with no courses is a
-  // Core one, as it was then.
+  // Whether a credit or an unlisted course can count toward it by its id. Only a University
+  // Core requirement can, the same rule as the server's: we list only a few of a Core area's
+  // classes. Credit toward any other requirement names one of its courses instead
+  // (Credit.courseCode), so it's clear which.
   get takesCredit(): boolean {
-    return this.programKind === null ? this.courses.length === 0 : this.programKind === 'core';
+    return this.programKind === 'core';
   }
 
   // Each credit toward it counts as one of the listed courses.
@@ -71,4 +69,11 @@ export class DegreeRequirement {
     const have = new Set(codes);
     return this.courses.filter((c) => !have.has(c));
   }
+}
+
+// The courses that only University Core requirements list, like ENGL 1A. MATH 11 meets the
+// Core's Mathematics but is a major course too, so it isn't one.
+export function coreOnlyCourses(requirements: readonly DegreeRequirement[]): Set<string> {
+  const forMajor = new Set(requirements.filter((r) => !r.takesCredit).flatMap((r) => r.courses));
+  return new Set(requirements.filter((r) => r.takesCredit).flatMap((r) => r.courses.filter((c) => !forMajor.has(c))));
 }

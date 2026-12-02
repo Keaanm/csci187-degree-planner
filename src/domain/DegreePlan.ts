@@ -126,6 +126,17 @@ export function hasControlCharacter(text: string): boolean {
   // oxlint-disable-next-line no-control-regex
   return /[\u0000-\u001f\u007f]/.test(text);
 }
+
+// What's wrong with a name or description the student typed (`field`), as the server checks
+// it, or undefined if nothing is. It's trimmed, and counted in code points, so an emoji is
+// one character. `empty` asks for one when it's blank.
+export function textProblem(text: string, maxLength: number, field: string, empty: string): string | undefined {
+  const trimmed = text.trim();
+  if (!trimmed) return empty;
+  if ([...trimmed].length > maxLength) return `Use at most ${maxLength} characters`;
+  if (hasControlCharacter(trimmed)) return `Remove the tab or line break from the ${field}`;
+  return undefined;
+}
 export const MIN_CREDIT_UNITS = 1;
 export const MAX_CREDIT_UNITS = 60;
 
@@ -209,13 +220,13 @@ export class DegreePlan {
   // index of the credit being edited, which this one replaces. The server checks the same rules.
   creditProblems(credit: Credit, replacing?: number): CreditProblems {
     const problems: CreditProblems = {};
-    const description = credit.description.trim();
-    if (!description) problems.description = 'Describe the credit, like "AP Calculus BC"';
-    else if ([...description].length > MAX_CREDIT_DESCRIPTION_LENGTH) {
-      problems.description = `Use at most ${MAX_CREDIT_DESCRIPTION_LENGTH} characters`;
-    } else if (hasControlCharacter(description)) {
-      problems.description = 'Remove the tab or line break from the description';
-    }
+    const description = textProblem(
+      credit.description,
+      MAX_CREDIT_DESCRIPTION_LENGTH,
+      'description',
+      'Describe the credit, like "AP Calculus BC"',
+    );
+    if (description) problems.description = description;
     if (!Number.isInteger(credit.units) || credit.units < MIN_CREDIT_UNITS || credit.units > MAX_CREDIT_UNITS) {
       problems.units = `Units must be a whole number from ${MIN_CREDIT_UNITS} to ${MAX_CREDIT_UNITS}`;
     }
@@ -225,8 +236,7 @@ export class DegreePlan {
       if (!this.offered.some((c) => c.code === code)) problems.courseCode = `${code} isn't in the course list`;
       else if (this.credits.some((c, i) => c.courseCode === code && i !== replacing)) {
         problems.courseCode = `Another credit already counts as ${code}`;
-      }
-      else if (this.attempts(code).length > 0) {
+      } else if (this.attempts(code).length > 0) {
         problems.courseCode = `${code} is already in your plan. Remove it from the plan first.`;
       }
     }
@@ -356,21 +366,13 @@ export class DegreePlan {
     this.checkQuarter(quarter);
     const problems: UnlistedCourseProblems = {};
     const name = fields.name.trim();
-    const listed = this.offered.find((c) => c.code.toLowerCase() === name.toLowerCase());
-    // Earlier attempts, for a retake: the one being edited isn't one.
-    const attempts = this.attempts(name).filter((a) => !(name === replacing && a.quarter === quarter));
-    const last = attempts.at(-1);
-    if (!name) problems.name = 'Name the course, like "PHIL 26: Ethics"';
-    else if ([...name].length > MAX_UNLISTED_NAME_LENGTH) {
-      problems.name = `Use at most ${MAX_UNLISTED_NAME_LENGTH} characters`;
-    } else if (hasControlCharacter(name)) problems.name = 'Remove the tab or line break from the name';
-    else if (listed) problems.name = `${listed.code} is in the course list, so search for it instead`;
-    else if (attempts.some((a) => a.status !== 'failed')) problems.name = `${name} is already in your plan`;
-    else if (last && quarter <= last.quarter) {
-      problems.name = `Retake ${name} after ${quarterLabel(last.quarter)}, when it was failed`;
-    }
+    const nameProblem =
+      textProblem(name, MAX_UNLISTED_NAME_LENGTH, 'name', 'Name the course, like "PHIL 26: Ethics"') ??
+      // Keeping the same name only changes its units or requirement, so its retakes still fit.
+      (name === replacing ? undefined : this.nameTaken(quarter, name, replacing));
+    if (nameProblem) problems.name = nameProblem;
 
-    const replaced = replacing === undefined ? 0 : (this.unlistedCourse(replacing)?.units ?? 0);
+    const replaced = replacing === undefined ? 0 : (this.coursesIn(quarter).find((c) => c.code === replacing)?.units ?? 0);
     if (!Number.isInteger(fields.units) || fields.units < MIN_COURSE_UNITS || fields.units > MAX_UNITS_PER_QUARTER) {
       problems.units = `Units must be a whole number from ${MIN_COURSE_UNITS} to ${MAX_UNITS_PER_QUARTER}`;
     } else if (this.unitsIn(quarter) - replaced + fields.units > MAX_UNITS_PER_QUARTER) {
@@ -399,6 +401,23 @@ export class DegreePlan {
       statuses,
       this.credits,
     );
+  }
+
+  // Why `name` can't be a new unlisted course in `quarter`, or undefined if it can: it's a
+  // listed course, or the plan already has a course by that name (ignoring case) that
+  // wasn't failed in an earlier quarter. `replacing` is the course in `quarter` it replaces.
+  private nameTaken(quarter: number, name: string, replacing?: string): string | undefined {
+    const listed = this.offered.find((c) => sameName(c.code, name));
+    if (listed) return `${listed.code} is in the course list, so search for it instead`;
+    const others = this.entries().filter(
+      (e) => sameName(e.course.code, name) && !(e.quarter === quarter && e.course.code === replacing),
+    );
+    const other = others.find((e) => e.course.code !== name);
+    if (other) return `${name} is already in your plan as ${other.course.code}`;
+    if (others.some((e) => e.status !== 'failed')) return `${name} is already in your plan`;
+    const last = others.at(-1);
+    if (last && quarter <= last.quarter) return `Retake ${name} after ${quarterLabel(last.quarter)}, when it was failed`;
+    return undefined;
   }
 
   // The unlisted course with that name, from any quarter, or undefined.
@@ -440,6 +459,11 @@ export class DegreePlan {
   // Whether any attempt was passed, or a credit stands in for it.
   isCompleted(code: string): boolean {
     return this.attempts(code).some((a) => a.status === 'completed') || this.creditFor(code) !== undefined;
+  }
+
+  // The first of `quarters` with room for `units` more, or the first of them if none has.
+  firstWithRoom(quarters: readonly number[], units: number): number | undefined {
+    return quarters.find((q) => this.unitsIn(q) + units <= MAX_UNITS_PER_QUARTER) ?? quarters[0];
   }
 
   // Every course in the quarter, failed ones too: a failed course was still taken that quarter.
@@ -675,6 +699,11 @@ function statusFor(
       unlisted: meeting,
     };
   });
+}
+
+// Course names and codes match ignoring case, so "phil 26" and "PHIL 26" are one course.
+function sameName(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
 }
 
 function sameRow(a: PlanCourse, b: PlanCourse): boolean {

@@ -3,6 +3,7 @@ import { Pencil, TriangleAlert, X } from 'lucide-react';
 import AddToPlan from '@/components/plan/AddToPlan';
 import CourseStatusIcon from '@/components/plan/CourseStatusIcon';
 import UnlistedCourseDialog from '@/components/plan/UnlistedCourseDialog';
+import UnlistedCourseNote from '@/components/plan/UnlistedCourseNote';
 import CourseLink from '@/components/courses/CourseLink';
 import { Button } from '@/components/ui/button';
 import {
@@ -46,7 +47,7 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const [editing, setEditing] = useState(false);
   const unlisted = course instanceof UnlistedCourse ? course : null;
-  const meets = usePlanRequirements().find((r) => unlisted && r.requirementId === unlisted.requirementId);
+  const requirements = usePlanRequirements();
   const remove = () => {
     changePlan(plan.removeCourse(quarter, course.code));
     // The course (and its remove button) is gone, so focus moves to the quarter's "Add course"
@@ -62,9 +63,7 @@ export default function PlannedCourse({ course, quarter, warning, locked = false
         {unlisted ? <span className="font-medium break-words">{unlisted.name}</span> : <CourseLink code={course.code} />}{' '}
         <span className="text-xs text-muted-foreground">{course.units}u</span>
         {unlisted ? (
-          <div className={`text-xs text-muted-foreground ${failed ? 'line-through' : ''}`}>
-            {meets ? `Counts toward ${meets.description}` : 'Not in the course list'}
-          </div>
+          <UnlistedCourseNote course={unlisted} requirements={requirements} failed={failed} />
         ) : (
           <div className={`truncate text-xs text-muted-foreground ${failed ? 'line-through' : ''}`} title={course.title}>
             {course.title}

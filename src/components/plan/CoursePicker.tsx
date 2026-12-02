@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { Course } from '@/domain/Course';
+import { coreOnlyCourses } from '@/domain/DegreeRequirement';
 import { usePlan } from '@/state/PlanContext';
 import { useCatalog, usePlanRequirements } from '@/api/queries';
 
@@ -36,10 +37,8 @@ export default function CoursePicker({ label, onPick, onAddUnlisted }: {
     changeOpen(false);
   }
 
-  // A course only a Core requirement lists. MATH 11 meets Core: Mathematics but is also a
-  // major course, so it stays with the major's.
-  const forMajor = new Set(requirements.filter((r) => !r.takesCredit).flatMap((r) => r.courses));
-  const isCore = (c: Course) => !forMajor.has(c.code) && requirements.some((r) => r.takesCredit && r.courses.includes(c.code));
+  const coreOnly = coreOnlyCourses(requirements);
+  const isCore = (c: Course) => coreOnly.has(c.code);
   // Filter with catalog.search so this matches the course lookup page.
   const found = catalog.search(search).filter((c) => !plan.hasCourse(c.code));
   const groups = [

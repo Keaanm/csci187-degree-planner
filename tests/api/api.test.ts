@@ -65,9 +65,9 @@ describe('API client', () => {
 
   it("keeps each requirement's program, so a plan can check its own emphasis", async () => {
     const { fetchFn } = fakeFetch(200, [
-      { requirementId: 1, description: 'Major', count: 1, programId: 1, units: null, courses: ['CSCI 10'] },
-      { requirementId: 8, description: 'Security', count: 1, programId: 5, units: null, courses: ['CSCI 181'] },
-      { requirementId: 14, description: 'Core: Ethics', count: 1, programId: 6, units: null, courses: [] },
+      { requirementId: 1, description: 'Major', count: 1, programId: 1, programKind: 'major', units: null, courses: ['CSCI 10'] },
+      { requirementId: 8, description: 'Security', count: 1, programId: 5, programKind: 'emphasis', units: null, courses: ['CSCI 181'] },
+      { requirementId: 14, description: 'Core: Ethics', count: 1, programId: 6, programKind: 'core', units: null, courses: [] },
     ]);
     const requirements = await fetchRequirements(fetchFn);
     expect(requirements.map((r) => [r.description, r.programId])).toEqual([
@@ -172,7 +172,14 @@ describe('API client', () => {
 
   it("drops a saved credit's link to a requirement that lists courses, given the requirements", async () => {
     const math = new DegreeRequirement({ description: 'Mathematics', courses: ['MATH 11'], count: 1, programId: 1, requirementId: 2 });
-    const ethics = new DegreeRequirement({ description: 'Core: Ethics', courses: [], count: 1, programId: 6, requirementId: 27 });
+    const ethics = new DegreeRequirement({
+      description: 'Core: Ethics',
+      courses: [],
+      count: 1,
+      programId: 6,
+      programKind: 'core',
+      requirementId: 27,
+    });
     const credit = (requirementId: number) => ({ kind: 'ap', description: 'Old', units: 4, requirementId });
     const { fetchFn } = fakeFetch(200, { planId: 1, lastSaved: null, courses: [], credits: [credit(2), credit(27)] });
     const { plan } = await fetchPlan(1, catalog, fetchFn, [math, ethics]);

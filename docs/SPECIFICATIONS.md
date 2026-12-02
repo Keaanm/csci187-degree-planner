@@ -93,12 +93,13 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F44b.** "Add a course that isn’t listed" asks for the course's name ("Its code and title, like PHIL 26: Ethics"), its units (starting at 4) and "Meets a University Core requirement" ("None" or one of the University Core's requirements, with "(met)" or "(covered by your plan)" after ones already met). From a quarter's search, it is added to that quarter. (requirements 5, 21)
 - **F44c.** An unlisted course's name is 1 to 100 characters, surrounding spaces ignored, with no tabs or line breaks. (requirement 21)
 - **F44d.** An unlisted course can't have a listed course's code as its name, in any case ("CSCI 10 is in the course list, so search for it instead"). (requirement 21)
+- **F44d2.** Unlisted course names match ignoring case, so "phil 26" can't be added while "PHIL 26" is in the plan ("phil 26 is already in your plan as PHIL 26"), and a retake uses the same name. (requirements 16, 21)
 - **F44e.** An unlisted course's units are a whole number from 1 to 18, and they count toward its quarter's 18 units ("Year 1 Fall would have more than 18 units"). (requirements 5, 21)
 - **F44f.** An unlisted course with a problem isn't added; each problem shows with its field. (requirement 21)
-- **F44g.** An unlisted course shows in its quarter with its name, its units and "Counts toward Core: Ethics", or "Not in the course list" when it meets no requirement. (requirements 5, 21)
+- **F44g.** An unlisted course shows in its quarter, on the plan page and the shared page, with its name, its units and "Counts toward Core: Ethics", or "Not in the course list" when it meets no requirement. (requirements 5, 21, 32)
 - **F44h.** An unlisted course has a status, is retaken, removed, saved, confirmed and copied into other plans like any course (F95, F102, F49, F53, F120b, F188). (requirements 6, 14, 15, 16, 17, 21, 28)
-- **F44i.** An unlisted course's edit button changes its name, units and Core requirement, keeping its place and status. It has none in a confirmed quarter. (requirements 18, 21)
-- **F44j.** A save with an unlisted course that breaks F44c, F44d or F44e, names a requirement that isn't a University Core one, or changes a confirmed quarter's unlisted course other than its result, is refused. (requirements 17, 21)
+- **F44i.** An unlisted course's edit button changes its name, units and Core requirement, keeping its place and status, including a failed one that was retaken later. It has none in a confirmed quarter. (requirements 18, 21)
+- **F44j.** A save with an unlisted course that breaks F44c, F44d, F44d2 or F44e, names a requirement that isn't a University Core one, or changes a confirmed quarter's unlisted course other than its result, is refused. (requirements 17, 21)
 
 **Prerequisites**
 
@@ -257,7 +258,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F143b.** A credit's edit button opens "Add credit"'s fields (F140) with its values; saving keeps its place. A credit being edited doesn't count against itself for F146 or F148. (requirements 19, 20)
 - **F144.** Removing a credit asks first ("Remove “PHIL 6”?", with "Keep it" and "Remove credit"). (requirement 19)
 - **F145.** A user cannot make a credit stand in for a course that's in the plan ("MATH 11 is already in your plan. Remove it from the plan first."). (requirement 20)
-- **F146.** A user cannot make a credit stand in for a course anAP and transfer credit stands in for ("AnAP and transfer credit already counts as MATH 11"). (requirement 20)
+- **F146.** A user cannot make a credit stand in for a course another credit stands in for ("Another credit already counts as MATH 11"). (requirement 20)
 - **F147.** A user cannot add a course to the plan that a credit stands in for ("You already have credit for MATH 11"). (requirement 20)
 - **F148.** A plan can have up to 100 credits; at 100, "Add credit" can't be used, and it says "A plan can have at most 100 credits". (requirement 19)
 - **F149.** Credit counts as completed, since it's already earned. (requirement 19)

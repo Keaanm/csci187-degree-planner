@@ -96,6 +96,33 @@ describe('unlisted courses', () => {
     expect(retaken.coursesIn(4)[0]).toBeInstanceOf(UnlistedCourse);
   });
 
+  it('matches names ignoring case, so one course is never in the plan twice', () => {
+    const plan = empty().addUnlistedCourse(0, { ...phil, name: 'PHIL 26' });
+    expect(plan.unlistedProblems(3, { ...phil, name: 'phil 26' }).name).toBe('phil 26 is already in your plan as PHIL 26');
+    const failed = plan.setStatus(0, 'PHIL 26', 'failed');
+    expect(failed.unlistedProblems(3, { ...phil, name: 'phil 26' }).name).toBe('phil 26 is already in your plan as PHIL 26');
+    expect(failed.unlistedProblems(3, { ...phil, name: 'PHIL 26' })).toEqual({});
+  });
+
+  it('edits a failed attempt that was retaken, checking units against its own quarter', () => {
+    const retaken = empty()
+      .addUnlistedCourse(1, { ...phil, units: 5 })
+      .setStatus(1, phil.name, 'failed')
+      .addCourse(4, phil.name)
+      .addCourse(1, 'CSCI 10')
+      .addCourse(1, 'CSCI 60');
+    expect(retaken.unitsIn(1)).toBe(15);
+    // Only its units change, so the retake still fits.
+    const edited = retaken.editUnlistedCourse(1, phil.name, { ...phil, units: 8 });
+    expect(edited.unitsIn(1)).toBe(18);
+    expect(edited.statusIn(1, phil.name)).toBe('failed');
+    expect(retaken.unlistedProblems(1, { ...phil, units: 9 }, phil.name).units).toBe('Year 1 Winter would have more than 18 units');
+    // The retake in Year 2 Winter has 5 units of its own, not the 8 the failed attempt has now.
+    const full = edited.addCourse(4, 'CSCI 161').addCourse(4, 'CSCI 163');
+    expect(full.unitsIn(4)).toBe(15);
+    expect(full.unlistedProblems(4, { ...phil, units: 9 }, phil.name).units).toBe('Year 2 Winter would have more than 18 units');
+  });
+
   it('is edited in place, keeping its status, and checked against the rest of its quarter', () => {
     const plan = empty()
       .addUnlistedCourse(0, phil)

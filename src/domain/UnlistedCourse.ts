@@ -22,8 +22,4 @@ export class UnlistedCourse extends Course {
   get name(): string {
     return this.code;
   }
-
-  get fields(): UnlistedCourseFields {
-    return { name: this.name, units: this.units, requirementId: this.requirementId };
-  }
 }

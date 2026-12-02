@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import AddToPlan from '@/components/plan/AddToPlan';
 import CourseLink from '@/components/courses/CourseLink';
-import { CreditDialog } from '@/components/credits/OtherCredit';
+import { CreditDialog } from '@/components/credits/TransferCredit';
 import UnlistedCourseDialog from '@/components/plan/UnlistedCourseDialog';
 import RequirementStateIcon from '@/components/requirements/RequirementStateIcon';
 import { Button } from '@/components/ui/button';
