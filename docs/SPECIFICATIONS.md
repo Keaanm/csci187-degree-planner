@@ -186,6 +186,7 @@ These specifications say how the final project behaves, as built. [REQUIREMENTS.
 - **F93.** Each course in the graph shows whether it is completed, in the plan, failed with no other attempt, or none of these. (requirements 13, 14, 15)
 - **F93b.** A legend under the graph shows a box for each of those four, and the course the page is about has a ring around its box, also in the legend. (requirement 13)
 - **F94.** Each course in the graph links to its own page. (requirement 13)
+- **F94b.** On a narrow screen the graph shrinks to fit. When that would make its course codes too small to read, it scrolls sideways instead and says "Scroll sideways to see the whole chain." (requirement 13)
 
 ### Recording what's done
 

@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { usePlan } from '@/state/PlanContext';
 import { NODE_HEIGHT, NODE_WIDTH, OR_RADIUS, prerequisiteGraph } from '@/domain/prerequisiteGraph';
@@ -19,6 +19,9 @@ const BOX: Record<Status, string> = {
   none: 'fill-card stroke-border',
 };
 const STATUSES = Object.keys(LABEL) as Status[];
+// On a narrow screen the graph shrinks to fit, but not below this share of its full size, so
+// its course codes stay readable. Past that it scrolls sideways and says so.
+const MIN_SCALE = 0.8;
 // How far the ring around the page's own course sits outside its box.
 const RING_GAP = 3;
 // A legend swatch: a course box, drawn small.
@@ -31,6 +34,7 @@ export default function PrerequisiteGraph({ code }: { code: string }) {
   const catalog = useCatalog();
   const { plan } = usePlan();
   const arrow = useId();
+  const [scroller, scrolls] = useScrolls();
   const graph = prerequisiteGraph(catalog, code);
   const at = new Map(graph.nodes.map((n) => [n.code, n]));
   const statusOf = (c: string): Status => {
@@ -41,15 +45,21 @@ export default function PrerequisiteGraph({ code }: { code: string }) {
 
   return (
     <div className="space-y-2">
-      <div className="overflow-x-auto">
+      {/* Focusable only while it scrolls, so a keyboard can scroll it too. */}
+      <div
+        ref={scroller}
+        className="overflow-x-auto"
+        tabIndex={scrolls ? 0 : undefined}
+        role={scrolls ? 'region' : undefined}
+        aria-label={scrolls ? 'Prerequisite chain, scrolls sideways' : undefined}
+      >
         <svg
-          width={graph.width}
-          height={graph.height}
           viewBox={`0 0 ${graph.width} ${graph.height}`}
+          style={{ maxWidth: graph.width, minWidth: graph.width * MIN_SCALE }}
           // A group, not an image, so screen readers can still reach each course's link.
           role="group"
           aria-label={`Prerequisite chain for ${code}`}
-          className="mx-auto block text-xs"
+          className="mx-auto block h-auto w-full text-xs"
         >
           <defs>
             <marker id={arrow} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
@@ -75,6 +85,7 @@ export default function PrerequisiteGraph({ code }: { code: string }) {
           ))}
         </svg>
       </div>
+      {scrolls && <p className="text-xs text-muted-foreground">Scroll sideways to see the whole chain.</p>}
       <ul aria-label="Legend" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {STATUSES.map((s) => (
           <li key={s} className="flex items-center gap-1.5">
@@ -93,6 +104,21 @@ export default function PrerequisiteGraph({ code }: { code: string }) {
       </p>
     </div>
   );
+}
+
+// Whether the element at the returned ref is wider than it shows, checked again whenever it
+// resizes.
+function useScrolls() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setScrolls(el.scrollWidth > el.clientWidth));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, scrolls] as const;
 }
 
 // A course box in miniature for the legend, with the ring the page's own course has when

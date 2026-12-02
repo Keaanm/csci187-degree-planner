@@ -47,6 +47,7 @@ const card = (code: string) => screen.getByRole('link', { name: cardName(code) }
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('course lookup page', () => {
@@ -131,6 +132,25 @@ describe('course page', () => {
       'not in your plan',
       'CSCI 61, this course',
     ]);
+  });
+
+  it('says to scroll sideways when the graph is too wide for the screen', async () => {
+    // jsdom has no layout, so the graph is made wider than the space it shows in.
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(500);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+    vi.stubGlobal('ResizeObserver', class {
+      callback: () => void;
+      constructor(callback: () => void) {
+        this.callback = callback;
+      }
+      observe() {
+        this.callback();
+      }
+      disconnect() {}
+    });
+    renderAt('/courses/CSCI%20183');
+    expect(await screen.findByText('Scroll sideways to see the whole chain.')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Prerequisite chain, scrolls sideways' }).tabIndex).toBe(0);
   });
 
   it('has no graph for a course without prerequisites', async () => {
