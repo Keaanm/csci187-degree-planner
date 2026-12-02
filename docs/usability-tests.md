@@ -7,7 +7,7 @@ We ran two usability tests of the finished app, each with two of us interviewing
 | Test | Primary interviewer (leads) | Secondary interviewer (notes, asks what the primary misses) | Participant (name, year, major) |
 | --- | --- | --- | --- |
 | 1 | Keaan Mirchandani | Darren Hu | |
-| 2 | William Tran-Nguyen | Darren Hu | |
+| 2 | William Tran-Nguyen | Darren Hu |Gavin Lee, 3rd year, computer science |
 
 Both participants were Computer Science students in their second year or later, since the app covers the CS major, so they had real courses to enter and quarters that had ended.
 
@@ -91,9 +91,9 @@ By signing, the participant agrees to take part and to our notes being used for 
 
 | Role | Name | Signature | Date |
 | --- | --- | --- | --- |
-| Participant | | | |
-| Primary interviewer | | | |
-| Secondary interviewer | | | |
+| Participant |Gavin Lee |Gavin Lee |12/1/2026 |
+| Primary interviewer |William Tran-Nguyen |William Tran-Nguyen |12/1/2026 |
+| Secondary interviewer |Darren Hu |Darren Hu |12/1/2026 |
 
 _(Photo of the signed page.)_
 
