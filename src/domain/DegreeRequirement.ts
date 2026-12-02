@@ -77,3 +77,16 @@ export function coreOnlyCourses(requirements: readonly DegreeRequirement[]): Set
   const forMajor = new Set(requirements.filter((r) => !r.takesCredit).flatMap((r) => r.courses));
   return new Set(requirements.filter((r) => r.takesCredit).flatMap((r) => r.courses.filter((c) => !forMajor.has(c))));
 }
+
+// Courses in the two groups course lists show them in: the major's (and anything else), then
+// the University Core classes we list (only a few of them).
+export function courseGroups<C extends { code: string }>(
+  courses: readonly C[],
+  requirements: readonly DegreeRequirement[],
+): { heading: string; courses: C[] }[] {
+  const coreOnly = coreOnlyCourses(requirements);
+  return [
+    { heading: 'Major and other courses', courses: courses.filter((c) => !coreOnly.has(c.code)) },
+    { heading: 'University Core (a few of the classes)', courses: courses.filter((c) => coreOnly.has(c.code)) },
+  ];
+}

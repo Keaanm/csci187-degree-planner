@@ -69,7 +69,7 @@ describe('when quarters end', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       vi.setSystemTime(new Date(2025, 11, 1, 12));
-      fakeBackend();
+      fakeBackend({ saved: { lastSaved: '2025-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 0, status: 'planned' }] } });
       renderPlan(undefined);
       await screen.findByRole('region', { name: 'Year 1' });
       expect(screen.queryByRole('button', { name: 'Confirm results' })).toBeNull();
@@ -81,6 +81,13 @@ describe('when quarters end', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("doesn't ask about ended quarters until they have courses", async () => {
+    fakeBackend();
+    renderPlan(new Date(2026, 3, 1));
+    await screen.findByRole('region', { name: 'Year 1' });
+    expect(screen.queryByRole('button', { name: 'Confirm results' })).toBeNull();
   });
 
   it('asks nothing before the first quarter ends', async () => {
@@ -231,10 +238,16 @@ describe('confirming results', () => {
   it('only asks about new quarters, and "Change results" fixes a confirmed one', async () => {
     const backend = fakeBackend({
       confirmedThrough: 0,
-      saved: { lastSaved: '2026-11-01T18:00:00.000Z', courses: [{ code: 'CSCI 10', quarter: 0, status: 'completed' }] },
+      saved: {
+        lastSaved: '2026-11-01T18:00:00.000Z',
+        courses: [
+          { code: 'CSCI 10', quarter: 0, status: 'completed' },
+          { code: 'CSCI 60', quarter: 1, status: 'completed' },
+        ],
+      },
     });
     renderPlan(new Date(2026, 3, 1));
-    // Year 1 Winter has ended too, and it has no courses.
+    // Year 1 Winter has ended too.
     expect(await screen.findByText(/Year 1 Winter \(Winter 2026\) has ended/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm results' }));
     expect(within(dialog()).queryByRole('region', { name: 'Year 1 Fall' })).toBeNull();
@@ -246,7 +259,10 @@ describe('confirming results', () => {
     choose('CSCI 10 in Year 1 Fall', 'Failed');
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(backend.plans()[0].courses).toEqual([{ code: 'CSCI 10', quarter: 0, status: 'failed' }]);
+    expect(backend.plans()[0].courses).toEqual([
+      { code: 'CSCI 10', quarter: 0, status: 'failed' },
+      { code: 'CSCI 60', quarter: 1, status: 'completed' },
+    ]);
     expect(backend.requests.filter((r) => r === 'PATCH /api/me')).toHaveLength(2);
   });
 

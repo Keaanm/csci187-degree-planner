@@ -3,9 +3,8 @@ import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import type { Course } from '@/domain/Course';
 import { quarterLabel } from '@/domain/DegreePlan';
-import { coreOnlyCourses } from '@/domain/DegreeRequirement';
+import { courseGroups } from '@/domain/DegreeRequirement';
 import { usePlan } from '@/state/PlanContext';
 import { useCatalog, usePlanRequirements } from '@/api/queries';
 
@@ -38,8 +37,6 @@ export default function CoursePicker({ label, onPick, onAddUnlisted }: {
     changeOpen(false);
   }
 
-  const coreOnly = coreOnlyCourses(requirements);
-  const isCore = (c: Course) => coreOnly.has(c.code);
   // Filter with catalog.search so this matches the course lookup page. A course already in
   // the plan still shows, greyed out with where it is, so a search for it doesn't come up
   // empty and look like it needs adding as an unlisted course.
@@ -49,10 +46,7 @@ export default function CoursePicker({ label, onPick, onAddUnlisted }: {
     const quarter = plan.plannedIn(code);
     return quarter === undefined ? null : `In ${quarterLabel(quarter)}`;
   };
-  const groups = [
-    { heading: 'Major and other courses', courses: found.filter((c) => !isCore(c)) },
-    { heading: 'University Core (a few of the classes)', courses: found.filter(isCore) },
-  ];
+  const groups = courseGroups(found, requirements);
 
   return (
     <Popover open={open} onOpenChange={changeOpen}>

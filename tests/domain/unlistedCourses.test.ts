@@ -81,8 +81,8 @@ describe('unlisted courses', () => {
     expect(empty().unlistedProblems(0, { ...phil, units: 2.5 }).units).toBe('Units must be a whole number from 1 to 18');
     expect(full.unitsIn(0)).toBe(14);
     expect(full.unlistedProblems(0, phil)).toEqual({});
-    expect(full.unlistedProblems(0, { ...phil, units: 5 }).units).toBe("Year 1 Fall can\'t have more than 18 units");
-    expect(() => full.addUnlistedCourse(0, { ...phil, units: 5 })).toThrow("Year 1 Fall can\'t have more than 18 units");
+    expect(full.unlistedProblems(0, { ...phil, units: 12 }).units).toBe("Year 1 Fall can't have more than 25 units");
+    expect(() => full.addUnlistedCourse(0, { ...phil, units: 12 })).toThrow("Year 1 Fall can't have more than 25 units");
   });
 
   it('can be retaken after it fails, like any course', () => {
@@ -116,11 +116,11 @@ describe('unlisted courses', () => {
     const edited = retaken.editUnlistedCourse(1, phil.name, { ...phil, units: 8 });
     expect(edited.unitsIn(1)).toBe(18);
     expect(edited.statusIn(1, phil.name)).toBe('failed');
-    expect(retaken.unlistedProblems(1, { ...phil, units: 9 }, phil.name).units).toBe("Year 1 Winter can\'t have more than 18 units");
+    expect(retaken.unlistedProblems(1, { ...phil, units: 16 }, phil.name).units).toBe("Year 1 Winter can't have more than 25 units");
     // The retake in Year 2 Winter has 5 units of its own, not the 8 the failed attempt has now.
     const full = edited.addCourse(4, 'CSCI 161').addCourse(4, 'CSCI 163');
     expect(full.unitsIn(4)).toBe(15);
-    expect(full.unlistedProblems(4, { ...phil, units: 9 }, phil.name).units).toBe("Year 2 Winter can\'t have more than 18 units");
+    expect(full.unlistedProblems(4, { ...phil, units: 16 }, phil.name).units).toBe("Year 2 Winter can't have more than 25 units");
   });
 
   it('is edited in place, keeping its status, and checked against the rest of its quarter', () => {
@@ -133,9 +133,11 @@ describe('unlisted courses', () => {
     expect(edited.statusIn(0, 'PHIL 6')).toBe('completed');
     expect(edited.unitsIn(0)).toBe(10);
     // Its own units don't count against it.
-    expect(plan.unlistedProblems(0, { ...phil, units: 13 }, phil.name)).toEqual({});
-    expect(plan.unlistedProblems(0, { ...phil, units: 14 }, phil.name).units).toBe(
-      "Year 1 Fall can\'t have more than 18 units",
+    const fuller = plan.addCourse(0, 'CSCI 60').addCourse(0, 'MATH 11');
+    expect(fuller.unitsIn(0)).toBe(18);
+    expect(fuller.unlistedProblems(0, { ...phil, units: 11 }, phil.name)).toEqual({});
+    expect(fuller.unlistedProblems(0, { ...phil, units: 12 }, phil.name).units).toBe(
+      "Year 1 Fall can't have more than 25 units",
     );
   });
 

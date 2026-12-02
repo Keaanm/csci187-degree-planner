@@ -46,8 +46,10 @@ namespace rules {
 
 // Plenty for "what if" plans; stops someone filling the database with them.
 constexpr int kMaxPlans = 20;
-// Same limit as the frontend (src/domain/DegreePlan.ts). No one course can be more either.
-constexpr int kMaxUnitsPerQuarter = 18;
+// Same limits as the frontend (src/domain/DegreePlan.ts): the most units a quarter can have,
+// even with an overload approved, and the most one course can have.
+constexpr int kMaxUnitsPerQuarter = 25;
+constexpr int kMaxCourseUnits = 18;
 
 // "Year 2 Winter" for quarter 4.
 std::string quarterLabel(int quarter);

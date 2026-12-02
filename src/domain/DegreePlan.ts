@@ -6,7 +6,11 @@ import type { UnlistedCourseFields } from '@/domain/UnlistedCourse';
 export const YEARS = 4;
 export const TERMS = ['Fall', 'Winter', 'Spring'] as const;
 export const QUARTER_COUNT = YEARS * TERMS.length;
-export const MAX_UNITS_PER_QUARTER = 18;
+// SCU's usual limit for a quarter. Going over it is an overload, which needs approval.
+export const USUAL_UNITS_PER_QUARTER = 19;
+// The most units a quarter can have, even with an overload approved. The server has the same
+// limits (kMaxUnitsPerQuarter and kMaxCourseUnits in server/src/PlanRules.h).
+export const MAX_UNITS_PER_QUARTER = 25;
 // SCU's B.S. needs 175 units in all, counting courses outside the requirements too.
 export const UNITS_TO_GRADUATE = 175;
 
@@ -169,6 +173,8 @@ export interface Credit {
 // The longest name an unlisted course can have: the same as a credit's description.
 export const MAX_UNLISTED_NAME_LENGTH = MAX_CREDIT_DESCRIPTION_LENGTH;
 export const MIN_COURSE_UNITS = 1;
+// The most units one course can have.
+export const MAX_COURSE_UNITS = 18;
 
 // What's wrong with each field of an unlisted course, as the server checks it. A field
 // that's fine has no entry.
@@ -385,8 +391,8 @@ export class DegreePlan {
     if (nameProblem) problems.name = nameProblem;
 
     const replaced = replacing === undefined ? 0 : (this.coursesIn(quarter).find((c) => c.code === replacing)?.units ?? 0);
-    if (!Number.isInteger(fields.units) || fields.units < MIN_COURSE_UNITS || fields.units > MAX_UNITS_PER_QUARTER) {
-      problems.units = `Units must be a whole number from ${MIN_COURSE_UNITS} to ${MAX_UNITS_PER_QUARTER}`;
+    if (!Number.isInteger(fields.units) || fields.units < MIN_COURSE_UNITS || fields.units > MAX_COURSE_UNITS) {
+      problems.units = `Units must be a whole number from ${MIN_COURSE_UNITS} to ${MAX_COURSE_UNITS}`;
     } else if (this.unitsIn(quarter) - replaced + fields.units > MAX_UNITS_PER_QUARTER) {
       problems.units = `${quarterLabel(quarter)} can't have more than ${MAX_UNITS_PER_QUARTER} units`;
     }
@@ -494,9 +500,21 @@ export class DegreePlan {
     return this.attempts(code).some((a) => a.status === 'completed') || this.creditFor(code) !== undefined;
   }
 
-  // The first of `quarters` with room for `units` more, or the first of them if none has.
+  // The first of `quarters` with room for `units` more without an overload, or the first of
+  // them if none has.
   firstWithRoom(quarters: readonly number[], units: number): number | undefined {
-    return quarters.find((q) => this.unitsIn(q) + units <= MAX_UNITS_PER_QUARTER) ?? quarters[0];
+    return quarters.find((q) => this.unitsIn(q) + units <= USUAL_UNITS_PER_QUARTER) ?? quarters[0];
+  }
+
+  // Over SCU's usual units: allowed, since a student can get an overload approved.
+  isOverloaded(quarter: number): boolean {
+    return this.unitsIn(quarter) > USUAL_UNITS_PER_QUARTER;
+  }
+
+  // Whether any quarter from `first` to `last` has a course in it.
+  hasCoursesBetween(first: number, last: number): boolean {
+    for (let q = first; q <= last; q++) if (this.coursesIn(q).length > 0) return true;
+    return false;
   }
 
   // Every course in the quarter, failed ones too: a failed course was still taken that quarter.

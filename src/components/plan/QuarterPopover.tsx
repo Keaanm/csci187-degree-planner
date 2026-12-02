@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { MAX_UNITS_PER_QUARTER, quarterLabel } from '@/domain/DegreePlan';
+import { USUAL_UNITS_PER_QUARTER, quarterLabel } from '@/domain/DegreePlan';
 import type { DegreePlan } from '@/domain/DegreePlan';
 import { usePlan } from '@/state/PlanContext';
 
@@ -51,7 +51,8 @@ export default function QuarterPopover({ trigger, heading, quarters, empty, choo
               >
                 {quarterLabel(q)}
                 <span className="text-muted-foreground">
-                  {plan.unitsIn(q)}/{MAX_UNITS_PER_QUARTER}
+                  {plan.unitsIn(q)}/{USUAL_UNITS_PER_QUARTER}
+                  {plan.isOverloaded(q) && ' (overload)'}
                 </span>
               </button>
             </li>

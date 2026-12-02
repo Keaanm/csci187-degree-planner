@@ -30,20 +30,36 @@ describe('DegreePlan.addCourse and removeCourse', () => {
     expect(() => plan.addCourse(5, 'CSCI 10')).toThrow('is already in the plan');
   });
 
-  it('allows exactly 18 units in a quarter', () => {
-    // CSCI 10 (5) + CSCI 60 (5) + MATH 11 (4) + MATH 12 (4) = 18 units.
+  it('allows an overload, up to 25 units in a quarter', () => {
+    // CSCI 10 (5) + CSCI 60 (5) + MATH 11 (4) + MATH 12 (4) + 7 = 25 units.
     const plan = DegreePlan.empty(catalog)
       .addCourse(0, 'CSCI 10')
       .addCourse(0, 'CSCI 60')
       .addCourse(0, 'MATH 11')
-      .addCourse(0, 'MATH 12');
+      .addCourse(0, 'MATH 12')
+      .addUnlistedCourse(0, { name: 'Overload', units: 7, requirementId: null });
     expect(plan.unitsIn(0)).toBe(MAX_UNITS_PER_QUARTER);
+    expect(plan.isOverloaded(0)).toBe(true);
+    // 19 is SCU's usual limit, so it isn't an overload.
+    const usual = DegreePlan.empty(catalog).addCourse(1, 'CSCI 10').addUnlistedCourse(1, { name: 'Usual', units: 14, requirementId: null });
+    expect(usual.isOverloaded(1)).toBe(false);
   });
 
-  it('throws when a course would put the quarter over 18 units', () => {
-    // CSCI 10 (5) + CSCI 60 (5) + CSCI 161 (5) = 15 units; adding MATH 11 (4) would make 19.
-    const plan = DegreePlan.empty(catalog).addCourse(0, 'CSCI 10').addCourse(0, 'CSCI 60').addCourse(0, 'CSCI 161');
-    expect(() => plan.addCourse(0, 'MATH 11')).toThrow("can't have more than 18 units");
+  it('knows whether any quarter in a range has courses', () => {
+    const plan = DegreePlan.empty(catalog).addCourse(2, 'CSCI 10');
+    expect(plan.hasCoursesBetween(0, 1)).toBe(false);
+    expect(plan.hasCoursesBetween(0, 2)).toBe(true);
+    expect(plan.hasCoursesBetween(3, 2)).toBe(false);
+  });
+
+  it('throws when a course would put the quarter over 25 units', () => {
+    // CSCI 10 (5) + CSCI 60 (5) + CSCI 161 (5) + 7 = 22 units; adding MATH 11 (4) would make 26.
+    const plan = DegreePlan.empty(catalog)
+      .addCourse(0, 'CSCI 10')
+      .addCourse(0, 'CSCI 60')
+      .addCourse(0, 'CSCI 161')
+      .addUnlistedCourse(0, { name: 'Overload', units: 7, requirementId: null });
+    expect(() => plan.addCourse(0, 'MATH 11')).toThrow("can't have more than 25 units");
     expect(plan.addCourse(1, 'MATH 11').hasCourse('MATH 11')).toBe(true);
   });
 

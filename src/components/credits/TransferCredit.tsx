@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Pencil, Plus, X } from 'lucide-react';
 import Field from '@/components/auth/Field';
+import SearchSelect from '@/components/credits/SearchSelect';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,8 +27,9 @@ import { Input } from '@/components/ui/input';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { CREDIT_KIND_LABELS, MAX_CREDITS, MAX_CREDIT_UNITS, MIN_CREDIT_UNITS, NEW_CREDIT_KINDS } from '@/domain/DegreePlan';
 import type { Credit, CreditKind } from '@/domain/DegreePlan';
+import { courseGroups } from '@/domain/DegreeRequirement';
 import { usePlan } from '@/state/PlanContext';
-import { useCourses, usePlanRequirements } from '@/api/queries';
+import { useCatalog, usePlanRequirements } from '@/api/queries';
 import { TOUCH_TARGET } from '@/lib/touchTarget';
 import { useFocusFirstInvalid } from '@/hooks/useFocusFirstInvalid';
 
@@ -191,7 +193,8 @@ export function CreditDialog({ requirementId = null, editing, onClose }: {
 }) {
   const { plan, changePlan } = usePlan();
   const core = useCoreRequirements();
-  const courses = useCourses();
+  const catalog = useCatalog();
+  const requirements = usePlanRequirements();
   const old = editing === undefined ? undefined : plan.credits[editing];
   const [kind, setKind] = useState<CreditKind>(old?.kind ?? (requirementId === null ? 'ap' : 'transfer'));
   const [description, setDescription] = useState(old?.description ?? '');
@@ -231,8 +234,8 @@ export function CreditDialog({ requirementId = null, editing, onClose }: {
           <DialogHeader>
             <DialogTitle>{old ? `Edit ${old.description}` : 'Add AP or transfer credit'}</DialogTitle>
             <DialogDescription>
-              It counts as completed. If it replaces a course, pick the course, and it meets that course's
-              prerequisites and requirements. A class you take at SCU goes in its quarter instead.
+              It counts as completed. Community college classes, like Running Start, are transfer credit.
+              A class you take at SCU goes in its quarter instead.
             </DialogDescription>
           </DialogHeader>
           <Field label="Kind">
@@ -250,25 +253,43 @@ export function CreditDialog({ requirementId = null, editing, onClose }: {
           <Field label="Units" error={shown.units}>
             <Input type="number" min={MIN_CREDIT_UNITS} max={MAX_CREDIT_UNITS} step={1} value={units} onChange={(e) => setUnits(e.target.value)} />
           </Field>
-          <Field label="Counts as course" hint="Like MATH 11 for AP Calculus AB" error={shown.courseCode}>
-            <NativeSelect value={courseCode} onChange={(e) => setCourseCode(e.target.value)}>
-              <NativeSelectOption value="">No course</NativeSelectOption>
-              {courses.map((c) => (
-                <NativeSelectOption key={c.code} value={c.code}>
-                  {c.code}: {c.title}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+          <Field
+            label="Counts as course"
+            hint="Like MATH 11 for AP Calculus AB. It then meets that course's prerequisites and requirements."
+            error={shown.courseCode}
+          >
+            <SearchSelect
+              value={courseCode}
+              onChange={setCourseCode}
+              none="No course"
+              placeholder="Search courses…"
+              groups={(search) =>
+                // catalog.search, so this finds what "Add course" does, like "csci161".
+                courseGroups(catalog.search(search), requirements).map(({ heading, courses }) => ({
+                  heading,
+                  options: courses.map((c) => ({ value: c.code, label: `${c.code}: ${c.title}` })),
+                }))
+              }
+            />
           </Field>
-          <Field label="Counts toward a Core requirement">
-            <NativeSelect value={toward} onChange={(e) => setToward(e.target.value)}>
-              <NativeSelectOption value="">None</NativeSelectOption>
-              {core.map((r) => (
-                <NativeSelectOption key={r.requirementId} value={String(r.requirementId)}>
-                  {r.description}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+          <Field
+            label="Counts toward a Core requirement"
+            hint="Optional. Leave it as None for credit that only counts toward your units, like an elective."
+          >
+            <SearchSelect
+              value={toward}
+              onChange={setToward}
+              none="None"
+              placeholder="Search Core requirements…"
+              groups={(search) => [
+                {
+                  heading: 'University Core',
+                  options: core
+                    .filter((r) => r.description.toLowerCase().includes(search.toLowerCase()))
+                    .map((r) => ({ value: String(r.requirementId), label: r.description })),
+                },
+              ]}
+            />
           </Field>
           {shown.count && (
             <p className="text-sm text-destructive" role="alert">

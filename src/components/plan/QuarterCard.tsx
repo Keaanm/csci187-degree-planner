@@ -7,13 +7,13 @@ import { QuarterFrame } from '@/components/plan/PlanGrid';
 import { Button } from '@/components/ui/button';
 import { CardContent } from '@/components/ui/card';
 import { afterGraduationText } from '@/domain/graduation';
-import { MAX_UNITS_PER_QUARTER, quarterLabel } from '@/domain/DegreePlan';
+import { USUAL_UNITS_PER_QUARTER, quarterLabel } from '@/domain/DegreePlan';
 import type { DegreePlan, PrerequisiteWarning } from '@/domain/DegreePlan';
 import { usePlan } from '@/state/PlanContext';
 import { useConfirmedThrough, useMe } from '@/api/queries';
 
 // `afterGraduation` is for a quarter after the plan meets everything to graduate: it's
-// muted and says so instead of "0/18 units", but courses can still be added.
+// muted and says so instead of "0/19 units", but courses can still be added.
 export default function QuarterCard({ quarter, warnings, afterGraduation = false }: {
   quarter: number;
   warnings: PrerequisiteWarning[];
@@ -51,11 +51,16 @@ export default function QuarterCard({ quarter, warnings, afterGraduation = false
   }
 
   const units = plan.unitsIn(quarter);
-  const unitsText = `${units}/${MAX_UNITS_PER_QUARTER} units`;
+  // Over SCU's usual limit is an overload: allowed, since students can get one approved, but
+  // flagged so it isn't a surprise.
+  const overload = plan.isOverloaded(quarter);
+  const unitsText = `${units}/${USUAL_UNITS_PER_QUARTER} units${overload ? ' (overload)' : ''}`;
   const detail = (
     <>
       {locked && 'Confirmed · '}
-      {afterGraduation ? afterGraduationText(units, unitsText) : unitsText}
+      <span className={overload ? 'text-amber-700 dark:text-amber-500' : undefined}>
+        {afterGraduation ? afterGraduationText(units, unitsText) : unitsText}
+      </span>
     </>
   );
 

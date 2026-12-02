@@ -228,6 +228,22 @@ describe('the shared page', () => {
     expect(year1.getByText('Not in the course list')).toBeTruthy();
   });
 
+  it('says when a quarter is an overload, like the plan page', async () => {
+    fakeBackend({
+      shared: true,
+      saved: {
+        lastSaved: '2026-11-01T18:00:00.000Z',
+        courses: [
+          { code: 'CSCI 10', quarter: 0, status: 'planned' },
+          { name: 'Heavy quarter', units: 16, requirementId: null, quarter: 0, status: 'planned' },
+        ],
+      },
+    });
+    renderAt(`/shared/${TOKEN}`);
+    const year1 = within(await screen.findByRole('region', { name: 'Year 1' }));
+    expect(year1.getByText('21 units (overload)')).toBeTruthy();
+  });
+
   it('says so when the link was turned off', async () => {
     fakeBackend({ loggedIn: false });
     renderAt(`/shared/${'f'.repeat(64)}`);
