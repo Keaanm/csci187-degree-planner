@@ -1,4 +1,3 @@
-// William Tran-Nguyen
 #pragma once
 
 // The rules a degree plan has to follow. Pure functions: they don't touch the database.
