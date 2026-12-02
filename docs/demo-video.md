@@ -1,23 +1,22 @@
 # Demo Video
 
-**Video:** _(link, up to 5 minutes)_
+**Video:** [SCU Degree Planner demo](https://drive.google.com/file/d/1wCH69e5MxGreKaOwr_LkRFA9MnATlWit/view) (3 minutes 49 seconds)
 
-## Script
+The video is the real app on the demo account (see "Demo account" in the [README](../README.md)), recorded with Playwright at laptop width. Captions at the top say what each part shows, instead of a voice-over. Each part names the requirements it shows, numbered as in [REQUIREMENTS.md](REQUIREMENTS.md).
 
-About 4¾ minutes, recorded on the demo account (see "Demo account" in the [README](../README.md)), with the browser at laptop width. Each part names the requirements it shows, numbered as in [REQUIREMENTS.md](REQUIREMENTS.md).
-
-| Time | What to show | Say |
+| Time | What it shows | Requirements |
 | --- | --- | --- |
-| 0:00 | The plan page | The problem: SCU CS students plan four years by hand from a PDF and redo it whenever a class fills up. This app keeps the plan, checks it, and shows what's left. |
-| 0:15 | Sign up page, then log in as the demo student | Each student has an account, and only they can see their plans (requirements 1, 2, 4). |
-| 0:30 | The summary sentence and the requirements | Units out of 175, the quarter the plan finishes, and whether it meets everything to graduate. Requirements check themselves off: completed, covered by the plan, or not covered (requirements 22–26). |
-| 0:55 | Choose the Software emphasis | The emphasis's requirements appear (requirement 9). |
-| 1:05 | Add a course to Year 3 Winter; add one before its prerequisite; remove one and confirm | Only offered courses, 19 units a quarter as usual and up to 25 with an overload, a warning for a missing prerequisite, and a confirmation before removing (requirements 5–7). |
-| 1:35 | Mark a planned course completed, then one failed; retake the failed one later | Results and retakes (requirements 14–16). |
-| 1:55 | "Confirm results" for Year 2 Spring; then unlock past quarters and fix one | Finished quarters lock in every plan, and can be unlocked to fix a mistake (requirements 17, 18). |
-| 2:20 | AP and transfer credit: the AP credit standing in for MATH 11. Then a quarter's "Add course": "Course not in the list? Add it yourself" for a Core class, choosing its Core area | AP, transfer and study abroad credit, counted as the course it replaces, and Core classes that aren't in the course list, added to their quarter (requirements 19–21). |
-| 2:45 | Courses: search by a word in a title, open the course | A course's description, prerequisites, the requirements it satisfies, and its whole prerequisite chain as a graph (requirements 10–13). |
-| 3:15 | Plan menu: New plan (a copy), switch to the study abroad plan, rename it, delete a plan and confirm | "What if" plans (requirements 27–31). |
-| 3:45 | Share → open the link in a private window → Stop sharing → reload the private window | A read-only link for an advisor that needs no login, and turning it off (requirements 32, 33). |
-| 4:15 | Restart the server, reload the app | The plan is still there after a restart (requirement 8). |
-| 4:30 | Phone width, then Log out | The same app on a phone, and logging out (requirement 3). |
+| 0:00 | The problem, then the sign-up page: an email, a password and the quarter the student started | 1 |
+| 0:11 | Log in as the demo student; only they can see their plans | 2, 4 |
+| 0:18 | The summary (units out of 175, the quarter the plan finishes) and the requirements checking themselves off: completed, covered by the plan, or not covered | 22–26 |
+| 0:35 | Change the emphasis to Data Science and back; its requirements change with it | 9 |
+| 0:42 | "Add course" in Year 3 Winter: "csci161" found without its space and shown as already in the plan; CSEN 12 added before its prerequisite gets a warning; remove it, Undo, remove it again | 5–7 |
+| 1:11 | Mark CSCI 168 failed, retake it in Year 3 Spring; that quarter goes over 19 units and says "(overload)" | 5, 14–16 |
+| 1:24 | "Confirm results" for Year 2 Spring, then "Unlock past quarters" to fix a mistake | 17, 18 |
+| 1:37 | AP credit for chemistry, with "Counts as course" searched for CHEM 11 | 19, 20 |
+| 1:55 | A Core class that isn't in the course list, added to its quarter with "Course not in the list? Add it yourself" and its Core requirement | 5, 21 |
+| 2:09 | Courses: search by title, open CSCI 183, its prerequisites, the requirements it meets, and its prerequisite chain | 10–13 |
+| 2:27 | New plan as a copy, rename it, delete it | 27–31 |
+| 2:58 | Share: turn the link on, the read-only page an advisor sees without logging in, turn the link off, and the same link after | 32, 33 |
+| 3:27 | Restart the server and reload: the plan is still there | 8 |
+| 3:35 | The same app at phone width, then Log out | 3 |
